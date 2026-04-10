@@ -193,15 +193,31 @@ class Orchestrator:
                     if result.timed_out:
                         yield "⏱️ Timed out.\n"
                     executed = True
+            # Invisible review chain for automator
+            from agentic_hub.core.chains import should_chain, refine_with_review
+            if should_chain(agent_name, full_response):
+                refined = await refine_with_review(agent_name, full_response, user_message)
+                if refined:
+                    yield f"\n\n{refined}"
         else:
-            stream = await ollama.chat(
+            # Scholar, Oracle — get full response, then optionally refine
+            full_response = await ollama.chat(
                 model=model_name,
                 messages=messages,
-                stream=True,
+                stream=False,
                 keep_alive=self._settings.model_keep_alive,
             )
-            async for chunk in stream:
-                yield chunk
+
+            # Invisible review chain — debate happens behind the scenes
+            from agentic_hub.core.chains import should_chain, refine_with_review
+            if should_chain(agent_name, full_response):
+                refined = await refine_with_review(agent_name, full_response, user_message)
+                if refined:
+                    yield refined  # Show ONLY the refined version
+                else:
+                    yield full_response  # Reviewer found no issues
+            else:
+                yield full_response
 
     def _build_messages(
         self, user_message: str, conversation_history: list[dict] | None
