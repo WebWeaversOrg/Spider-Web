@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# 🕸 Spider Web — launch from anywhere
+cd /home/bobbyblowssmoke/agentic-hub
+source .venv/bin/activate
+
+# Start docker if not running
+docker compose up -d 2>/dev/null
+
+# Start server if not running
+if ! curl -s http://localhost:8420/health >/dev/null 2>&1; then
+    uvicorn agentic_hub.main:app --host 0.0.0.0 --port 8420 &>/tmp/spider-web-server.log &
+    echo "🕸 Starting Spider Web..."
+    for i in $(seq 1 20); do
+        sleep 0.5
+        curl -s http://localhost:8420/health >/dev/null 2>&1 && break
+    done
+fi
+
+# Open browser
+xdg-open http://localhost:8420 2>/dev/null || open http://localhost:8420 2>/dev/null &
+
+echo "🕸 Spider Web running at http://localhost:8420"
+echo "   hub chat  — CLI mode"
+echo "   hub stats — Gamification"

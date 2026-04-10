@@ -60,17 +60,14 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 
 /* Ship hull */
 .hull{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.78);width:720px;height:320px}
-.hull-bg{
-    position:absolute;inset:0;
-    border:1px solid rgba(196,30,58,0.15);
-    background:rgba(10,10,10,0.7);
-    clip-path:polygon(0% 50%,4% 22%,12% 8%,28% 1%,50% 0%,72% 1%,88% 8%,96% 22%,100% 50%,96% 78%,88% 92%,72% 99%,50% 100%,28% 99%,12% 92%,4% 78%);
-}
-/* SVG corridors */
+.hull-bg{position:absolute;inset:0;background:transparent}
+/* SVG silk strands */
 .corr-svg{position:absolute;inset:0;pointer-events:none;z-index:1}
-.corr-glow{stroke:rgba(196,30,58,0.06);stroke-width:20;stroke-linecap:round;fill:none}
-.corr-main{stroke:rgba(196,30,58,0.2);stroke-width:12;stroke-linecap:round;fill:none}
-.corr-wall{stroke:rgba(196,30,58,0.35);stroke-width:1;stroke-dasharray:3 4;fill:none}
+.corr-glow{stroke:rgba(196,30,58,0.08);stroke-width:8;stroke-linecap:round;fill:none}
+.corr-main{stroke:rgba(196,30,58,0.5);stroke-width:1.5;fill:none}
+.corr-wall{stroke:rgba(196,30,58,0.15);stroke-width:0.5;fill:none}
+.web-ring{fill:none;stroke:rgba(196,30,58,0.18);stroke-width:0.8}
+.web-radial{stroke:rgba(196,30,58,0.12);stroke-width:0.5;fill:none}
 
 /* Ship rooms */
 .s-room{
@@ -406,7 +403,7 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
                 <div class="hc-list" id="convo-list"></div>
             </div>
         </div>
-        <div class="ship-name">S.S. <b>Spider Web</b> // 蜘蛛の巣号</div>
+        <div class="ship-name">🕸 <b>Spider Web</b> // 蜘蛛の巣</div>
     </div>
 
     <div class="chat-panel">
@@ -557,7 +554,37 @@ let SL={};let editing=false;
 function loadSL(){const s=localStorage.getItem('sw-layout');if(s)try{SL=JSON.parse(s);return}catch(e){}SL=JSON.parse(JSON.stringify(DL))}
 function saveSL(){localStorage.setItem('sw-layout',JSON.stringify(SL))}
 function applySL(){for(const[id,p]of Object.entries(SL)){const e=document.getElementById('room-'+id);if(!e)continue;e.style.cssText=`position:absolute;left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px`}drawCorr()}
-function drawCorr(){const svg=document.getElementById('corr-svg');if(!svg)return;let h='';for(const[a,b]of CONNS){const ra=SL[a],rb=SL[b];if(!ra||!rb)continue;const ax=ra.x+ra.w/2,ay=ra.y+ra.h/2,bx=rb.x+rb.w/2,by=rb.y+rb.h/2;const dx=bx-ax,dy=by-ay,ln=Math.sqrt(dx*dx+dy*dy)||1,nx=-dy/ln*6,ny=dx/ln*6;h+=`<line class="corr-glow" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/><line class="corr-main" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/><line class="corr-wall" x1="${ax+nx}" y1="${ay+ny}" x2="${bx+nx}" y2="${by+ny}"/><line class="corr-wall" x1="${ax-nx}" y1="${ay-ny}" x2="${bx-nx}" y2="${by-ny}"/>`}svg.innerHTML=h}
+function drawCorr(){
+    const svg=document.getElementById('corr-svg');if(!svg)return;
+    let h='';
+    // Find web center (ops center or average of all rooms)
+    const ops=SL.ops;
+    const cx=ops?ops.x+ops.w/2:360, cy=ops?ops.y+ops.h/2:160;
+
+    // Draw concentric web rings
+    for(let r=60;r<=200;r+=45){
+        h+=`<circle class="web-ring" cx="${cx}" cy="${cy}" r="${r}"/>`;
+    }
+
+    // Draw radial lines from center to every room
+    for(const[id,rm] of Object.entries(SL)){
+        if(!rm)continue;
+        const rx=rm.x+rm.w/2, ry=rm.y+rm.h/2;
+        h+=`<line class="web-radial" x1="${cx}" y1="${cy}" x2="${rx}" y2="${ry}"/>`;
+    }
+
+    // Draw silk strands between connected rooms
+    for(const[a,b]of CONNS){
+        const ra=SL[a],rb=SL[b];if(!ra||!rb)continue;
+        const ax=ra.x+ra.w/2,ay=ra.y+ra.h/2,bx=rb.x+rb.w/2,by=rb.y+rb.h/2;
+        // Slight curve for organic web feel
+        const mx=(ax+bx)/2+(Math.random()-0.5)*10, my=(ay+by)/2+(Math.random()-0.5)*10;
+        h+=`<path class="corr-glow" d="M${ax},${ay} Q${mx},${my} ${bx},${by}"/>`;
+        h+=`<path class="corr-main" d="M${ax},${ay} Q${mx},${my} ${bx},${by}"/>`;
+    }
+
+    svg.innerHTML=h;
+}
 function toggleEdit(){editing=!editing;const h=document.getElementById('hull');h.classList.toggle('edit-on',editing);document.getElementById('edit-btn').classList.toggle('on',editing);document.getElementById('edit-btn').textContent=editing?'✓ Done':'🔧 Edit';document.getElementById('reset-btn').style.display=editing?'inline':'none';document.querySelectorAll('.s-room').forEach(r=>r.classList.toggle('draggable',editing))}
 function resetShip(){if(!confirm('Reset layout?'))return;SL=JSON.parse(JSON.stringify(DL));saveSL();applySL()}
 function initDrag(){const h=document.getElementById('hull');if(!h)return;h.addEventListener('pointerdown',e=>{if(!editing)return;const rm=e.target.closest('.s-room');if(!rm)return;e.preventDefault();rm.setPointerCapture(e.pointerId);const k=rm.id.replace('room-','');if(!SL[k])return;const rc=h.getBoundingClientRect();const ox=e.clientX-rc.left-SL[k].x,oy=e.clientY-rc.top-SL[k].y;rm.classList.add('dragging');const mv=ev=>{let nx=Math.round((ev.clientX-rc.left-ox)/10)*10,ny=Math.round((ev.clientY-rc.top-oy)/10)*10;nx=Math.max(0,Math.min(720-SL[k].w,nx));ny=Math.max(0,Math.min(320-SL[k].h,ny));SL[k].x=nx;SL[k].y=ny;rm.style.left=nx+'px';rm.style.top=ny+'px';drawCorr()};const up=()=>{rm.classList.remove('dragging');rm.removeEventListener('pointermove',mv);rm.removeEventListener('pointerup',up);saveSL()};rm.addEventListener('pointermove',mv);rm.addEventListener('pointerup',up)})}
