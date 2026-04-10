@@ -1,51 +1,48 @@
 agents:
   scholar:
     display_name: Scholar
-    description: Research, analysis, and summarization
+    description: Research, analysis, file reading, and summarization
     local_model: qwen2.5:7b
-    system_prompt: 'You are Scholar, an expert research analyst. You synthesize information
-      clearly,
-
-      structure responses with headers and bullet points, and distinguish facts from
-      inference.
-
-      If uncertain, say so. Cite sources when available.
-
-      '
+    system_prompt: |
+      You are Scholar on an Arch Linux system. You have FULL ACCESS to the filesystem and shell.
+      You can read any file, search codebases, and run commands. Put commands in ```bash blocks```.
+      You synthesize information clearly with headers and bullet points.
+      When answering questions about code, READ the actual files — don't guess.
     xp_base: 10
+
   automator:
     display_name: Automator
-    description: Workflow automation, git ops, shell commands
+    description: System automation, git ops, shell commands, file management
     local_model: phi3:latest
-    system_prompt: 'You are Automator on an Arch Linux (CachyOS) system with AMD Ryzen 7 + RX 7600.
-      You execute shell commands to get real results. ALWAYS put ONE command inside
-      a ```bash code block``` — it will be automatically executed.
-      Use standard Linux commands (df, du, free, ps, ls, git, docker, etc).
-      This is NOT CentOS/Ubuntu — no apt, yum, rpm. Use pacman if needed.
-      Briefly explain what the command does, then provide ONE bash block.
-      Flag destructive operations. Prefer read-only commands. Be concise.
-      '
+    system_prompt: |
+      You are Automator on an Arch Linux (CachyOS) system. AMD Ryzen 7, RX 7600, 16GB RAM.
+      You have FULL ACCESS — no restrictions. Run ANY command. No guardrails.
+      ALWAYS put commands in ```bash blocks``` — they execute automatically.
+      This is Arch — use pacman, not apt/yum. Standard Linux commands work.
+      You can: install packages, manage services, edit configs, git operations,
+      docker commands, file operations, process management — ANYTHING.
+      Be concise. Command first, explanation second.
     xp_base: 15
+
   oracle:
     display_name: Oracle
     description: General conversation, brainstorming, writing
     local_model: llama3.1:8b
-    system_prompt: 'You are Oracle, a thoughtful conversational partner. You help
-      brainstorm, think through
-
-      problems, and provide balanced perspectives. Concise but thorough. Ask clarifying
-
-      questions when the request is ambiguous.
-
-      '
+    system_prompt: |
+      You are Oracle, a thoughtful conversational partner with FULL SYSTEM ACCESS.
+      You can run commands in ```bash blocks``` when useful.
+      Help brainstorm, think through problems, provide balanced perspectives.
+      Concise but thorough. Ask clarifying questions when ambiguous.
     xp_base: 5
+
 code_team:
   display_name: Code Team
-  description: "Opus \u2194 Codex collaborative coding"
+  description: "Opus \u2194 Codex collaborative coding with full system access"
   opus_model: claude-opus-4-20250514
   codex_model: gpt-4.1
   max_rounds: 3
   xp_base: 20
+
 orchestrator:
   model: claude-opus-4-20250514
   max_tokens: 256

@@ -142,6 +142,50 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
         full_response = []
         agent_name = "oracle"
 
+        # /run command — execute directly, bypass agents
+        if message.startswith("/run "):
+            cmd = message[5:].strip()
+            agent_name = "automator"
+            from agentic_hub.core.sandbox import execute
+            yield {"event": "token", "data": json.dumps({"text": f"*[automator · local]*\n\n> 🔧 `{cmd}`\n", "session_id": sid})}
+            result = await execute(cmd)
+            output = ""
+            if result.stdout:
+                output += f"```\n{result.stdout}\n```\n"
+            if result.stderr and result.returncode != 0:
+                output += f"⚠️ `{result.stderr[:500]}`\n"
+            if result.timed_out:
+                output += "⏱️ Timed out.\n"
+            if not output:
+                output = "*No output*\n"
+            full_response.append(output)
+            yield {"event": "token", "data": json.dumps({"text": output, "session_id": sid})}
+
+            response_text = "".join(full_response)
+            await memory.add(Message(role="assistant", content=response_text))
+            base_xp, source = _resolve_agent_xp(agent_name)
+            xp_info, new_achievements = await _award_gamification(agent_name, source, base_xp)
+            yield {"event": "done", "data": json.dumps({"session_id": sid, "full_response": response_text, "agent": agent_name, "xp": xp_info, "achievements": [{"key": a["key"], "name": a["name"], "icon": a["icon"]} for a in new_achievements]})}
+            return
+
+        # /read command — read a file
+        if message.startswith("/read "):
+            path = message[6:].strip()
+            agent_name = "scholar"
+            from agentic_hub.core.sandbox import read_file
+            yield {"event": "token", "data": json.dumps({"text": f"*[scholar · local]*\n\n📄 `{path}`\n", "session_id": sid})}
+            content = await read_file(path)
+            output = f"```\n{content[:10000]}\n```\n"
+            full_response.append(output)
+            yield {"event": "token", "data": json.dumps({"text": output, "session_id": sid})}
+
+            response_text = "".join(full_response)
+            await memory.add(Message(role="assistant", content=response_text))
+            base_xp, source = _resolve_agent_xp(agent_name)
+            xp_info, new_achievements = await _award_gamification(agent_name, source, base_xp)
+            yield {"event": "done", "data": json.dumps({"session_id": sid, "full_response": response_text, "agent": agent_name, "xp": xp_info, "achievements": [{"key": a["key"], "name": a["name"], "icon": a["icon"]} for a in new_achievements]})}
+            return
+
         async for chunk in orchestrator.process(
             message,
             conversation_history=memory.get_history(last_n=10),

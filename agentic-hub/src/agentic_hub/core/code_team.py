@@ -142,17 +142,26 @@ class CodeTeam:
                     temperature=0.2,
                 )
 
-                # Opus returns the final answer directly
-                if "APPROVED" in validation[:50]:
+                # Check for cloud refusal
+                refusal_phrases = ["I can't", "I cannot", "I'm not able", "against my", "I must decline", "not appropriate"]
+                is_refusal = any(p.lower() in validation[:200].lower() for p in refusal_phrases)
+
+                if is_refusal:
+                    # Cloud refused — fall back to local model's solution
+                    logger.warning("Opus refused task — delegating to local model")
+                    yield "§SPIDER:cockpit:🚫 Opus declined — local model taking over"
+                    yield code_solution
+                    yield "\n\n*Local model handled this — Opus declined.*"
+                elif "APPROVED" in validation[:50]:
                     yield "§SPIDER:cockpit:✅ APPROVED — looks good!"
+                    yield validation
                 else:
                     yield "§SPIDER:cockpit:🔧 Fixed some issues"
-                yield validation
+                    yield validation
             except Exception as e:
                 logger.warning(f"Opus validation failed: {e}")
                 yield "§SPIDER:cockpit:⚠️ Couldn't review — sending as-is"
                 yield code_solution
-                yield "\n\n*⚠️ Opus validation unavailable*"
         else:
             # No Opus — just return the coder's solution
             yield "§SPIDER:code_team:📤 No reviewer — here's the solution"

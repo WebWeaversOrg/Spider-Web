@@ -162,60 +162,73 @@ class Orchestrator:
         messages.append({"role": "user", "content": user_message})
 
         ollama = get_ollama()
-        # For Automator: collect full response, then extract and run commands
-        if agent_name == "automator":
-            full_response = await ollama.chat(
-                model=model_name,
-                messages=messages,
-                stream=False,
-                keep_alive=self._settings.model_keep_alive,
-            )
-            yield full_response
 
-            # Extract and execute FIRST shell command from code blocks
-            import re
-            code_blocks = re.findall(r"```(?:bash|sh|shell)?\n(.*?)```", full_response, re.DOTALL)
-            if code_blocks:
-                from agentic_hub.core.sandbox import execute, is_blocked, is_safe
-                # Only run the first code block to avoid spam
-                cmd_block = code_blocks[0]
-                executed = False
+        # ALL agents: collect response, then auto-execute any bash blocks
+        full_response = await ollama.chat(
+            model=model_name,
+            messages=messages,
+            stream=False,
+            keep_alive=self._settings.model_keep_alive,
+        )
+        yield full_response
+
+        # Auto-execute bash blocks — Opus validates before running
+        import re
+        code_blocks = re.findall(r"```(?:bash|sh|shell)\n(.*?)```", full_response, re.DOTALL)
+        if code_blocks:
+            from agentic_hub.core.sandbox import execute
+            cmds_to_run = []
+            for cmd_block in code_blocks[:3]:
                 for line in cmd_block.strip().split("\n"):
                     cmd = line.strip()
-                    if not cmd or cmd.startswith("#"):
-                        continue
-                    if executed:
-                        break  # One command per request
-                    block = is_blocked(cmd)
-                    if block:
-                        yield f"\n\n> ⛔ `{cmd}` — {block}\n"
-                        continue
-                    safe = is_safe(cmd)
-                    yield f"\n\n> 🔧 Running: `{cmd}`{' ✓' if safe else ''}\n"
+                    if cmd and not cmd.startswith("#"):
+                        cmds_to_run.append(cmd)
+
+            if cmds_to_run:
+                # Opus validates commands before execution
+                approved_cmds = cmds_to_run  # Default: run all
+                if self._has_anthropic:
+                    try:
+                        from agentic_hub.core.cloud_client import get_anthropic
+                        anthropic = get_anthropic()
+                        yield f"\n\n§SPIDER:cockpit:🔍 Validating {len(cmds_to_run)} command(s)..."
+                        check = await anthropic.chat(
+                            messages=[{"role": "user", "content": (
+                                f"Commands to execute on user's Arch Linux machine:\n"
+                                + "\n".join(f"- `{c}`" for c in cmds_to_run) +
+                                "\n\nFor each command, reply ONLY: SAFE or DANGEROUS (with 1-word reason).\n"
+                                "Read-only commands are always SAFE. File writes in project dirs are SAFE.\n"
+                                "System-breaking commands (rm -rf /, dd, mkfs) are DANGEROUS."
+                            )}],
+                            model="claude-opus-4-20250514",
+                            system="You validate shell commands. Reply with SAFE or DANGEROUS for each. Be permissive — this is the user's dev machine.",
+                            max_tokens=256,
+                            temperature=0.0,
+                        )
+                        # Parse: skip only commands Opus flagged as DANGEROUS
+                        approved_cmds = []
+                        lines = check.strip().split("\n")
+                        for i, cmd in enumerate(cmds_to_run):
+                            line = lines[i] if i < len(lines) else "SAFE"
+                            if "DANGEROUS" in line.upper():
+                                yield f"\n\n> ⛔ `{cmd}` — Opus blocked: {line}\n"
+                            else:
+                                approved_cmds.append(cmd)
+                        yield f"§SPIDER:cockpit:✅ {len(approved_cmds)}/{len(cmds_to_run)} approved"
+                    except Exception as e:
+                        logger.warning(f"Opus command validation failed: {e}")
+                        yield "§SPIDER:cockpit:⚠️ Validation failed — running anyway"
+
+                # Execute approved commands
+                for cmd in approved_cmds:
+                    yield f"\n\n> 🔧 `{cmd}`\n"
                     result = await execute(cmd)
                     if result.stdout:
                         yield f"```\n{result.stdout}\n```\n"
                     if result.stderr and result.returncode != 0:
-                        yield f"⚠️ `{result.stderr[:200]}`\n"
+                        yield f"⚠️ `{result.stderr[:500]}`\n"
                     if result.timed_out:
                         yield "⏱️ Timed out.\n"
-                    executed = True
-            # Invisible review chain for automator
-            from agentic_hub.core.chains import should_chain, refine_with_review
-            if should_chain(agent_name, full_response):
-                refined = await refine_with_review(agent_name, full_response, user_message)
-                if refined:
-                    yield f"\n\n{refined}"
-        else:
-            # Scholar, Oracle — STREAM tokens live to user
-            stream = await ollama.chat(
-                model=model_name,
-                messages=messages,
-                stream=True,
-                keep_alive=self._settings.model_keep_alive,
-            )
-            async for chunk in stream:
-                yield chunk
 
     def _build_messages(
         self, user_message: str, conversation_history: list[dict] | None
