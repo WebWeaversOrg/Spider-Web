@@ -302,6 +302,7 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
     <div class="n-jp">スパイダーウェブ</div>
     <div class="n-tabs">
         <div class="n-tab active" data-t="bridge" onclick="go('bridge')">Bridge</div>
+        <div class="n-tab" data-t="settings" onclick="go('settings')">Settings</div>
     </div>
     <div class="n-stats">
         <span class="streak" id="n-streak">🔥 0</span>
@@ -414,6 +415,91 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
     </div>
 </div>
 
+<!-- ===== SETTINGS ===== -->
+<div class="page" id="v-settings" style="max-width:700px">
+    <div class="sec-t">Settings</div>
+    <div class="sec-s">設定 — Configure Spider Web to your workflow</div>
+
+    <div style="display:flex;flex-direction:column;gap:1.5rem" id="settings-form">
+        <!-- Profile -->
+        <fieldset style="border:1px solid var(--border);padding:1rem;border-radius:4px">
+            <legend style="color:var(--red);font-family:'Space Grotesk';font-size:0.7rem;letter-spacing:1px;padding:0 0.5rem">PROFILE</legend>
+            <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">USERNAME</label>
+            <input id="pref-username" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.5rem;margin-bottom:0.8rem;font-family:'JetBrains Mono';font-size:0.8rem"/>
+            <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">PREFERRED LANGUAGE</label>
+            <select id="pref-language" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.5rem;margin-bottom:0.8rem;font-family:'JetBrains Mono';font-size:0.8rem">
+                <option>Python</option><option>JavaScript</option><option>TypeScript</option><option>Rust</option><option>Go</option><option>Java</option><option>C</option><option>C++</option><option>GDScript</option><option>Apex</option><option>Bash</option>
+            </select>
+            <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">CURRENT FOCUS <span style="color:var(--dim)">(what are you working on?)</span></label>
+            <input id="pref-focus" placeholder="e.g. Salesforce LWC migration, UWM API integration..." style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.5rem;margin-bottom:0.8rem;font-family:'JetBrains Mono';font-size:0.8rem"/>
+            <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">PROJECT DIRECTORIES <span style="color:var(--dim)">(comma-separated)</span></label>
+            <input id="pref-dirs" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.5rem;font-family:'JetBrains Mono';font-size:0.8rem"/>
+        </fieldset>
+
+        <!-- Response Style -->
+        <fieldset style="border:1px solid var(--border);padding:1rem;border-radius:4px">
+            <legend style="color:var(--red);font-family:'Space Grotesk';font-size:0.7rem;letter-spacing:1px;padding:0 0.5rem">RESPONSE STYLE</legend>
+            <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">STYLE</label>
+            <select id="pref-style" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.5rem;margin-bottom:0.8rem;font-family:'JetBrains Mono';font-size:0.8rem">
+                <option value="concise">Concise — short, direct answers</option>
+                <option value="verbose">Verbose — detailed explanations</option>
+                <option value="code-only">Code only — no explanation unless asked</option>
+            </select>
+            <div style="display:flex;gap:1.5rem;margin-top:0.5rem">
+                <label style="font-size:0.7rem;color:var(--bone);display:flex;align-items:center;gap:0.4rem">
+                    <input type="checkbox" id="pref-explain" /> Explain code
+                </label>
+                <label style="font-size:0.7rem;color:var(--bone);display:flex;align-items:center;gap:0.4rem">
+                    <input type="checkbox" id="pref-japanese" /> Japanese accents
+                </label>
+            </div>
+        </fieldset>
+
+        <!-- Agent Behavior -->
+        <fieldset style="border:1px solid var(--border);padding:1rem;border-radius:4px">
+            <legend style="color:var(--red);font-family:'Space Grotesk';font-size:0.7rem;letter-spacing:1px;padding:0 0.5rem">AGENT BEHAVIOR</legend>
+            <div style="display:flex;gap:1.5rem;margin-bottom:0.8rem">
+                <label style="font-size:0.7rem;color:var(--bone);display:flex;align-items:center;gap:0.4rem">
+                    <input type="checkbox" id="pref-autoexec" /> Auto-execute commands
+                </label>
+                <label style="font-size:0.7rem;color:var(--bone);display:flex;align-items:center;gap:0.4rem">
+                    <input type="checkbox" id="pref-rag" /> Scholar uses RAG
+                </label>
+            </div>
+            <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">OPUS REVIEW LEVEL</label>
+            <select id="pref-review" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.5rem;margin-bottom:0.8rem;font-family:'JetBrains Mono';font-size:0.8rem">
+                <option value="light">Light — quick glance, mostly approves</option>
+                <option value="thorough">Thorough — checks edge cases and quality</option>
+                <option value="aggressive">Aggressive — nitpicks everything, forces revisions</option>
+            </select>
+            <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">CODE TEAM MAX ROUNDS</label>
+            <select id="pref-rounds" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.5rem;font-family:'JetBrains Mono';font-size:0.8rem">
+                <option value="1">1 — Quick (coder + one review)</option>
+                <option value="2">2 — Standard</option>
+                <option value="3">3 — Thorough (up to 3 rounds)</option>
+            </select>
+        </fieldset>
+
+        <!-- Models -->
+        <fieldset style="border:1px solid var(--border);padding:1rem;border-radius:4px">
+            <legend style="color:var(--red);font-family:'Space Grotesk';font-size:0.7rem;letter-spacing:1px;padding:0 0.5rem">MODELS <span style="color:var(--dim)">(blank = use default)</span></legend>
+            <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">SCHOLAR MODEL</label>
+            <input id="pref-m-scholar" placeholder="qwen2.5:7b" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.5rem;margin-bottom:0.6rem;font-family:'JetBrains Mono';font-size:0.8rem"/>
+            <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">AUTOMATOR MODEL</label>
+            <input id="pref-m-automator" placeholder="phi3:latest" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.5rem;margin-bottom:0.6rem;font-family:'JetBrains Mono';font-size:0.8rem"/>
+            <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">ORACLE MODEL</label>
+            <input id="pref-m-oracle" placeholder="llama3.1:8b" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.5rem;margin-bottom:0.6rem;font-family:'JetBrains Mono';font-size:0.8rem"/>
+            <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">CODER MODEL</label>
+            <input id="pref-m-coder" placeholder="qwen2.5-coder-7b:latest" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.5rem;font-family:'JetBrains Mono';font-size:0.8rem"/>
+        </fieldset>
+
+        <div style="display:flex;gap:0.5rem;justify-content:flex-end">
+            <button class="btn-g" onclick="loadPrefs()">Reset</button>
+            <button class="btn-p" onclick="savePrefs()">Save Settings</button>
+        </div>
+    </div>
+</div>
+
 <div class="modal-bg" id="asgn-modal"><div class="modal"><h3>Assign Model</h3><label style="font-size:0.5rem;color:var(--dim);letter-spacing:1px">MODEL</label><input id="asgn-m" readonly/><label style="font-size:0.5rem;color:var(--dim);letter-spacing:1px">AGENT</label><select id="asgn-a"><option value="scholar">Scholar</option><option value="automator">Automator</option><option value="oracle">Oracle</option></select><div class="modal-btns"><button class="btn-g" onclick="closeM()">Cancel</button><button class="btn-p" onclick="doAsgn()">Assign</button></div></div></div>
 
 <script>
@@ -427,7 +513,7 @@ function go(t){
     document.querySelectorAll('.n-tab').forEach(e=>e.classList.remove('active'));
     const el=document.getElementById('v-'+t);if(el)el.classList.add('active');
     document.querySelector(`.n-tab[data-t="${t}"]`)?.classList.add('active');
-    if(t==='models')loadModels();
+    if(t==='models')loadModels();if(t==='settings')loadPrefs();
     if(t==='bridge')document.getElementById('chat-in')?.focus();
 }
 
@@ -763,6 +849,54 @@ async function saveSetup(){
         const msgs=document.getElementById('chat-msgs');
         msgs.innerHTML+='<div class="msg assistant"><div class="tag system">setup</div><div class="msg-body">Keys saved. <strong>Restart the server</strong> to enable Opus validation: <code>hub serve</code></div></div>';
     }catch(e){alert('Failed to save: '+e.message)}
+}
+
+// ===== PREFERENCES =====
+async function loadPrefs(){
+    try{
+        const r=await fetch(`${A}/api/preferences`);
+        const p=await r.json();
+        document.getElementById('pref-username').value=p.username||'';
+        document.getElementById('pref-language').value=p.preferred_language||'Python';
+        document.getElementById('pref-focus').value=p.current_focus||'';
+        document.getElementById('pref-dirs').value=(p.project_dirs||[]).join(', ');
+        document.getElementById('pref-style').value=p.response_style||'concise';
+        document.getElementById('pref-explain').checked=p.explain_code!==false;
+        document.getElementById('pref-japanese').checked=p.use_japanese!==false;
+        document.getElementById('pref-autoexec').checked=p.auto_execute!==false;
+        document.getElementById('pref-rag').checked=p.scholar_use_rag!==false;
+        document.getElementById('pref-review').value=p.opus_review_level||'thorough';
+        document.getElementById('pref-rounds').value=String(p.code_team_rounds||3);
+        document.getElementById('pref-m-scholar').value=p.scholar_model||'';
+        document.getElementById('pref-m-automator').value=p.automator_model||'';
+        document.getElementById('pref-m-oracle').value=p.oracle_model||'';
+        document.getElementById('pref-m-coder').value=p.coder_model||'';
+    }catch(e){console.error('Failed to load prefs:',e)}
+}
+async function savePrefs(){
+    const p={
+        username:document.getElementById('pref-username').value,
+        preferred_language:document.getElementById('pref-language').value,
+        current_focus:document.getElementById('pref-focus').value,
+        project_dirs:document.getElementById('pref-dirs').value.split(',').map(s=>s.trim()).filter(Boolean),
+        response_style:document.getElementById('pref-style').value,
+        explain_code:document.getElementById('pref-explain').checked,
+        use_japanese:document.getElementById('pref-japanese').checked,
+        auto_execute:document.getElementById('pref-autoexec').checked,
+        scholar_use_rag:document.getElementById('pref-rag').checked,
+        opus_review_level:document.getElementById('pref-review').value,
+        code_team_rounds:parseInt(document.getElementById('pref-rounds').value),
+        scholar_model:document.getElementById('pref-m-scholar').value,
+        automator_model:document.getElementById('pref-m-automator').value,
+        oracle_model:document.getElementById('pref-m-oracle').value,
+        coder_model:document.getElementById('pref-m-coder').value,
+    };
+    try{
+        await fetch(`${A}/api/preferences`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
+        // Flash save confirmation
+        const btn=document.querySelector('#v-settings .btn-p');
+        btn.textContent='✓ Saved';setTimeout(()=>btn.textContent='Save Settings',1500);
+    }catch(e){alert('Failed: '+e.message)}
 }
 
 // Init

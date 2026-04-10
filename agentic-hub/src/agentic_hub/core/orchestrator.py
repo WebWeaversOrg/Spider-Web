@@ -152,9 +152,22 @@ class Orchestrator:
             except Exception as e:
                 logger.warning(f"RAG query failed (non-fatal): {e}")
 
+        # Build platform awareness + user preferences context
+        from agentic_hub.core.preferences import load_prefs, get_agent_context
+        prefs = load_prefs()
+        platform_ctx = (
+            "You are part of Spider Web, a multi-agent AI platform. "
+            f"Your role: {agent_name}. Other agents on the team: Scholar (research), "
+            "Automator (shell/devops), Oracle (chat), Code Team (Opus + Coder). "
+            "Opus validates code and command safety. All agents have full system access. "
+            "Commands in ```bash blocks``` auto-execute after Opus safety check.\n"
+            + get_agent_context(prefs)
+        )
+
         messages = []
         if system_prompt:
             messages.append({"role": "system", "content": system_prompt})
+        messages.append({"role": "system", "content": platform_ctx})
         if rag_context:
             messages.append({"role": "system", "content": rag_context})
         if conversation_history:

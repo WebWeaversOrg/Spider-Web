@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -132,6 +132,22 @@ async def save_keys(req: KeysRequest):
         return {"status": "ok", "message": "Keys saved. Restart server to apply."}
     except Exception as e:
         return {"status": "error", "message": str(e)}
+
+
+@app.get("/api/preferences")
+async def get_preferences():
+    from agentic_hub.core.preferences import load_prefs
+    return load_prefs()
+
+
+@app.post("/api/preferences")
+async def save_preferences(request: Request):
+    from agentic_hub.core.preferences import load_prefs, save_prefs
+    body = await request.json()
+    prefs = load_prefs()
+    prefs.update(body)
+    save_prefs(prefs)
+    return {"status": "ok"}
 
 
 @app.get("/")
