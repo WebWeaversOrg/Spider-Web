@@ -194,24 +194,15 @@ class Orchestrator:
                 if refined:
                     yield f"\n\n{refined}"
         else:
-            # Scholar, Oracle — get full response, then optionally refine
-            full_response = await ollama.chat(
+            # Scholar, Oracle — STREAM tokens live to user
+            stream = await ollama.chat(
                 model=model_name,
                 messages=messages,
-                stream=False,
+                stream=True,
                 keep_alive=self._settings.model_keep_alive,
             )
-
-            # Invisible review chain — debate happens behind the scenes
-            from agentic_hub.core.chains import should_chain, refine_with_review
-            if should_chain(agent_name, full_response):
-                refined = await refine_with_review(agent_name, full_response, user_message)
-                if refined:
-                    yield refined  # Show ONLY the refined version
-                else:
-                    yield full_response  # Reviewer found no issues
-            else:
-                yield full_response
+            async for chunk in stream:
+                yield chunk
 
     def _build_messages(
         self, user_message: str, conversation_history: list[dict] | None
