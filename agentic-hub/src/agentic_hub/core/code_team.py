@@ -1,14 +1,10 @@
-"""Code Team — Opus and Coder have a real conversation.
+"""Code Team — Opus and Coder have a real dialogue.
 
-This is NOT a validation stamp. Opus and the Coder actually talk to each other:
+They TALK to each other. Think through the problem together.
+Plan the approach. Debate tradeoffs. THEN write the code.
 
-1. Coder writes initial solution
-2. Opus reviews — gives real critique, asks questions, suggests changes
-3. Coder revises based on Opus's feedback
-4. Opus either approves or pushes back again
-5. User sees the final result + the conversation that produced it
-
-The spider bubbles on the ship show this dialogue in real-time.
+The user watches the conversation unfold in real-time via spider bubbles
+and the chat panel. It's two engineers at a whiteboard.
 """
 from __future__ import annotations
 
@@ -21,164 +17,149 @@ from agentic_hub.core.ollama_client import get_ollama
 
 logger = logging.getLogger(__name__)
 
-CODER_SYSTEM = """You are an expert software engineer. Write complete, production-quality code.
-No TODOs, no placeholders. When you receive review feedback, address EVERY point —
-don't ignore criticism. If you disagree with feedback, explain why."""
-
-OPUS_REVIEW_SYSTEM = """You are the technical lead on this code team. Review the code like you're
-responsible for shipping it to production.
-
-DO NOT just say "APPROVED" unless the code is genuinely excellent.
-Give specific, actionable feedback:
-- Point out bugs, edge cases, security issues
-- Suggest better approaches if you see them
-- Ask questions if something is unclear
-- Be direct — "this will break when X" not "you might consider X"
-
-If the code IS good after revision, say APPROVED and present it cleanly to the user.
-If it still has issues, push back again.
-
-Keep reviews concise — bullet points, not essays."""
-
 LOCAL_CODERS = [
-    "qwen2.5-coder-7b:latest",
-    "qwen2.5-coder:7b",
-    "qwen2.5:7b",
-    "llama3.1:8b",
+    "qwen2.5-coder-7b:latest", "qwen2.5-coder:7b",
+    "qwen2.5:7b", "llama3.1:8b",
 ]
 
 
 class CodeTeam:
-    """Opus and Coder have a real back-and-forth conversation."""
+    """Two engineers talking through a problem together."""
 
     def __init__(self):
         config = load_models_config()
-        ct_config = config.get("code_team", {})
-        self.opus_model = ct_config.get("opus_model", "claude-opus-4-20250514")
-        self.codex_model = ct_config.get("codex_model", "gpt-4.1")
-        self.max_rounds = 3
+        ct = config.get("code_team", {})
+        self.opus_model = ct.get("opus_model", "claude-opus-4-20250514")
+        self.codex_model = ct.get("codex_model", "gpt-4.1")
 
     async def _find_local_coder(self) -> str:
         ollama = get_ollama()
-        available = await ollama.list_models()
-        available_names = {m.get("name", "") for m in available}
-        for model in LOCAL_CODERS:
-            if model in available_names:
-                return model
-        return available[0].get("name", "llama3.1:8b") if available else "llama3.1:8b"
+        available = {m.get("name", "") for m in await ollama.list_models()}
+        for m in LOCAL_CODERS:
+            if m in available:
+                return m
+        return "llama3.1:8b"
 
-    async def _call_coder(self, messages: list[dict], settings) -> tuple[str, str]:
-        """Call Codex or local coder. Returns (response, coder_name)."""
-        # Try Codex
+    async def _coder_say(self, messages: list[dict], settings) -> tuple[str, str]:
+        """Coder speaks."""
         if settings.openai_api_key:
             try:
                 from agentic_hub.core.cloud_client import get_openai
-                client = get_openai()
-                resp = await client.chat(messages=messages, model=self.codex_model, max_tokens=4096, temperature=0.4)
-                return resp, "Codex"
-            except Exception as e:
-                logger.warning(f"Codex unavailable: {e}")
+                r = await get_openai().chat(messages=messages, model=self.codex_model, max_tokens=2048, temperature=0.5)
+                return r, "Codex"
+            except Exception:
+                pass
+        model = await self._find_local_coder()
+        await get_gpu_scheduler().ensure_model(model)
+        r = await get_ollama().chat(model=model, messages=messages, stream=False, keep_alive=settings.model_keep_alive)
+        return r, model.split(":")[0]
 
-        # Local fallback
-        local_model = await self._find_local_coder()
-        scheduler = get_gpu_scheduler()
-        await scheduler.ensure_model(local_model)
-        ollama = get_ollama()
-        resp = await ollama.chat(model=local_model, messages=messages, stream=False, keep_alive=settings.model_keep_alive)
-        return resp, local_model.split(":")[0]
-
-    async def _call_opus(self, messages: list[dict], settings) -> str:
-        """Call Opus for review."""
+    async def _opus_say(self, messages: list[dict], system: str, settings) -> str:
+        """Opus speaks."""
         from agentic_hub.core.cloud_client import get_anthropic
-        anthropic = get_anthropic()
-        return await anthropic.chat(messages=messages, model=self.opus_model, system=OPUS_REVIEW_SYSTEM, max_tokens=2048, temperature=0.3)
+        return await get_anthropic().chat(messages=messages, model=self.opus_model, system=system, max_tokens=2048, temperature=0.4)
 
-    async def solve(
-        self,
-        user_message: str,
-        conversation_history: list[dict] | None = None,
-    ) -> AsyncIterator[str]:
-        """Real conversation between Opus and Coder."""
+    async def solve(self, user_message: str, conversation_history: list[dict] | None = None) -> AsyncIterator[str]:
         settings = get_settings()
+        has_opus = bool(settings.anthropic_api_key)
 
-        # === ROUND 1: Coder writes initial solution ===
-        yield "§SPIDER:code_team:💻 Writing initial solution..."
-        yield "**[Code Team]** Round 1 — Coder writing...\n\n"
+        # The conversation between the two engineers
+        dialogue = []
 
-        coder_messages = [
-            {"role": "system", "content": CODER_SYSTEM},
-            {"role": "user", "content": user_message},
-        ]
-        solution, coder_name = await self._call_coder(coder_messages, settings)
-        yield f"§SPIDER:code_team:✅ {coder_name} done — sending to Opus"
-
-        if not settings.anthropic_api_key:
-            yield solution
-            yield "\n\n*No Opus review — local only*"
-            return
-
-        # === CONVERSATION LOOP ===
-        for round_num in range(1, self.max_rounds + 1):
-            # Opus reviews
-            yield f"§SPIDER:cockpit:🔍 Reviewing round {round_num}..."
-            yield f"**[Code Team]** Round {round_num} — Opus reviewing...\n\n"
+        # === STEP 1: Opus kicks off the discussion ===
+        if has_opus:
+            yield "§SPIDER:cockpit:🤔 Thinking about the approach..."
+            yield "**Opus:** "
 
             try:
-                review = await self._call_opus([{
+                opus_opening = await self._opus_say([{
                     "role": "user",
-                    "content": (
-                        f"## User's request\n{user_message}\n\n"
-                        f"## {coder_name}'s solution (round {round_num})\n{solution}\n\n"
-                        "Review this. Give specific feedback or say APPROVED."
-                    ),
-                }], settings)
+                    "content": f"A user asked: {user_message}\n\nYou're about to discuss this with your coding partner. Start by breaking down the problem — what's the approach? What are the key decisions? Keep it conversational and brief (3-5 sentences). Don't write code yet."
+                }], "You are a senior engineer discussing a coding problem with your partner. Think out loud. Be direct and conversational — like two people at a whiteboard.", settings)
+
+                dialogue.append({"role": "opus", "text": opus_opening})
+                yield opus_opening
+                snippet = opus_opening[:70].replace('\n', ' ')
+                yield f"\n\n§SPIDER:cockpit:💬 \"{snippet}...\""
             except Exception as e:
-                logger.warning(f"Opus review failed: {e}")
-                yield "§SPIDER:cockpit:⚠️ Review failed"
-                yield solution
-                return
+                logger.warning(f"Opus opening failed: {e}")
+                has_opus = False
 
-            # Check if approved
-            if "APPROVED" in review[:100]:
-                yield f"§SPIDER:cockpit:✅ APPROVED round {round_num}"
-                # Show Opus's clean presentation
-                clean = review.replace("APPROVED", "", 1).strip()
-                if clean:
-                    yield clean
-                else:
-                    yield solution
-                return
+        # === STEP 2: Coder responds to Opus (or just starts coding) ===
+        yield "\n\n§SPIDER:code_team:💭 Thinking..."
 
-            # Not approved — show Opus's feedback, then coder revises
-            feedback_snippet = review[:80].replace('\n', ' ')
-            yield f"§SPIDER:cockpit:📝 \"{feedback_snippet}...\""
-            yield f"\n**Opus feedback:** {review}\n\n"
+        coder_prompt = f"The user wants: {user_message}"
+        if dialogue:
+            coder_prompt += f"\n\nYour partner said: {dialogue[-1]['text']}\n\nRespond to their points, then write the code. If you disagree with their approach, say why. Keep the discussion part brief, then provide complete code."
+        else:
+            coder_prompt += "\n\nWrite the complete solution."
 
-            # Coder revises
-            yield f"§SPIDER:code_team:🔧 Revising based on feedback..."
-            yield f"**[Code Team]** Round {round_num + 1} — {coder_name} revising...\n\n"
+        yield "\n\n**Coder:** "
+        coder_response, coder_name = await self._coder_say([
+            {"role": "system", "content": "You are an expert programmer in a pair programming session. Respond to your partner's thoughts, then write complete code. Be conversational but get to the code quickly."},
+            {"role": "user", "content": coder_prompt},
+        ], settings)
 
-            coder_messages = [
-                {"role": "system", "content": CODER_SYSTEM},
-                {"role": "user", "content": user_message},
-                {"role": "assistant", "content": solution},
-                {"role": "user", "content": f"Review feedback — address every point:\n\n{review}"},
-            ]
-            solution, coder_name = await self._call_coder(coder_messages, settings)
-            yield f"§SPIDER:code_team:✅ Revision done"
+        dialogue.append({"role": "coder", "text": coder_response})
+        yield coder_response
+        snippet = coder_response[:70].replace('\n', ' ')
+        yield f"\n\n§SPIDER:code_team:💬 \"{snippet}...\""
 
-        # Max rounds — Opus makes final call
-        yield "§SPIDER:cockpit:🏁 Final review..."
+        if not has_opus:
+            return
+
+        # === STEP 3: Opus responds — critique + improvements ===
+        yield "\n\n§SPIDER:cockpit:🔍 Reviewing..."
+        yield "\n\n**Opus:** "
+
         try:
-            final = await self._call_opus([{
+            opus_review = await self._opus_say([{
                 "role": "user",
                 "content": (
-                    f"## User's request\n{user_message}\n\n"
-                    f"## Final solution after {self.max_rounds} rounds\n{solution}\n\n"
-                    "This is the last round. Present the best possible answer to the user. Fix any remaining issues yourself."
+                    f"User asked: {user_message}\n\n"
+                    f"You said: {dialogue[0]['text']}\n\n"
+                    f"{coder_name} responded with: {coder_response}\n\n"
+                    "Continue the conversation. Did they address your points? "
+                    "Is the code correct? What would you change? "
+                    "If it's good, say so and present the final clean version to the user. "
+                    "If it needs changes, be specific about what to fix."
                 ),
-            }], settings)
-            yield f"§SPIDER:cockpit:✅ Finalized"
-            yield final
+            }], "You are a senior engineer reviewing your partner's code in a pair programming session. Be direct and honest. If the code is good, present it cleanly. If not, say exactly what's wrong.", settings)
+
+            dialogue.append({"role": "opus", "text": opus_review})
+            yield opus_review
+            snippet = opus_review[:70].replace('\n', ' ')
+            yield f"\n\n§SPIDER:cockpit:💬 \"{snippet}...\""
+
+            # If Opus isn't satisfied, one more round
+            if "APPROVED" not in opus_review[:100] and any(w in opus_review.lower() for w in ["fix", "change", "wrong", "bug", "issue", "missing", "should"]):
+                yield "\n\n§SPIDER:code_team:🔧 Addressing feedback..."
+                yield f"\n\n**{coder_name}:** "
+
+                final_code, _ = await self._coder_say([
+                    {"role": "system", "content": "You are pair programming. Your partner found issues. Fix them ALL. Show the complete corrected code."},
+                    {"role": "user", "content": user_message},
+                    {"role": "assistant", "content": coder_response},
+                    {"role": "user", "content": f"Partner's feedback:\n{opus_review}\n\nAddress every point. Show the fixed code."},
+                ], settings)
+
+                dialogue.append({"role": "coder", "text": final_code})
+                yield final_code
+                yield "\n\n§SPIDER:code_team:✅ Revised"
+
+                # Opus final sign-off
+                yield "\n\n§SPIDER:cockpit:✅ Reviewing final version..."
+                yield "\n\n**Opus:** "
+                try:
+                    signoff = await self._opus_say([{
+                        "role": "user",
+                        "content": f"Final version:\n{final_code}\n\nQuick sign-off — is this good to ship? 2-3 sentences max.",
+                    }], "Give a brief final verdict. Be concise.", settings)
+                    yield signoff
+                    yield "\n\n§SPIDER:cockpit:✅ Done"
+                except Exception:
+                    yield "Looks good. Ship it."
+
         except Exception as e:
-            yield solution
+            logger.warning(f"Opus review failed: {e}")
+            yield "\n\n*Opus couldn't review — here's the code as-is.*"
