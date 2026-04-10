@@ -9,372 +9,615 @@
     <style>
         :root {
             --bg: #0a0a0f;
+            --bg2: #0e0e16;
             --bg-card: #111118;
+            --bg-hover: #16161f;
             --cyan: #00f0ff;
+            --cyan-dim: rgba(0,240,255,0.15);
             --magenta: #ff00aa;
+            --magenta-dim: rgba(255,0,170,0.15);
             --yellow: #ffd700;
             --green: #00ff88;
+            --red: #ff4455;
             --text: #e0e0e0;
-            --dim: #555;
+            --dim: #666;
             --glass: rgba(255,255,255,0.03);
-            --border: rgba(0,240,255,0.15);
+            --border: rgba(0,240,255,0.12);
         }
-        * { margin: 0; padding: 0; box-sizing: border-box; }
+        * { margin:0; padding:0; box-sizing:border-box; }
         body {
             background: var(--bg);
             color: var(--text);
             font-family: 'JetBrains Mono', monospace;
             min-height: 100vh;
-            overflow-x: hidden;
         }
-        /* Matrix rain background */
-        .matrix-bg {
-            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+
+        /* === GRID BG === */
+        .grid-bg {
+            position:fixed; inset:0; pointer-events:none; z-index:0;
             background:
-                linear-gradient(180deg, transparent 0%, var(--bg) 100%),
-                repeating-linear-gradient(90deg, rgba(0,240,255,0.03) 0px, transparent 1px, transparent 40px),
-                repeating-linear-gradient(0deg, rgba(0,240,255,0.03) 0px, transparent 1px, transparent 40px);
-            pointer-events: none; z-index: 0;
+                repeating-linear-gradient(90deg, rgba(0,240,255,0.02) 0px, transparent 1px, transparent 60px),
+                repeating-linear-gradient(0deg, rgba(0,240,255,0.02) 0px, transparent 1px, transparent 60px);
         }
-        .container { max-width: 900px; margin: 0 auto; padding: 2rem; position: relative; z-index: 1; }
 
-        /* Header */
-        .header {
-            text-align: center; padding: 3rem 0 2rem;
+        /* === NAV === */
+        nav {
+            position:sticky; top:0; z-index:100;
+            background: rgba(10,10,15,0.9); backdrop-filter:blur(20px);
+            border-bottom:1px solid var(--border);
+            display:flex; align-items:center; padding:0 1.5rem; height:56px;
         }
-        .header h1 {
-            font-family: 'Space Grotesk', sans-serif;
-            font-size: 3rem; font-weight: 700;
-            background: linear-gradient(135deg, var(--cyan), var(--magenta));
-            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-            text-shadow: 0 0 40px rgba(0,240,255,0.3);
+        .nav-brand {
+            font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:1.2rem;
+            background:linear-gradient(135deg,var(--cyan),var(--magenta));
+            -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+            margin-right:2rem; cursor:pointer;
         }
-        .header .subtitle { color: var(--dim); margin-top: 0.5rem; font-size: 0.85rem; }
+        .nav-tabs { display:flex; gap:0; }
+        .nav-tab {
+            padding:0.6rem 1.2rem; cursor:pointer; font-size:0.75rem;
+            text-transform:uppercase; letter-spacing:1.5px; color:var(--dim);
+            border-bottom:2px solid transparent; transition:all 0.2s;
+        }
+        .nav-tab:hover { color:var(--text); }
+        .nav-tab.active { color:var(--cyan); border-bottom-color:var(--cyan); }
+        .nav-xp {
+            margin-left:auto; display:flex; align-items:center; gap:0.75rem;
+            font-size:0.75rem;
+        }
+        .nav-xp .level { color:var(--yellow); font-weight:700; }
+        .nav-xp .xp-mini-bar {
+            width:80px; height:6px; background:rgba(255,255,255,0.05);
+            border-radius:3px; overflow:hidden;
+        }
+        .nav-xp .xp-mini-fill {
+            height:100%; border-radius:3px;
+            background:linear-gradient(90deg,var(--cyan),var(--magenta));
+            transition:width 0.8s ease;
+        }
+        .nav-xp .streak { color:var(--yellow); }
 
-        /* Stats bar */
-        .stats-bar {
-            display: flex; gap: 1rem; justify-content: center;
-            flex-wrap: wrap; margin: 2rem 0;
-        }
-        .stat-card {
-            background: var(--glass); border: 1px solid var(--border);
-            border-radius: 12px; padding: 1rem 1.5rem; min-width: 140px;
-            text-align: center; backdrop-filter: blur(10px);
-            transition: all 0.3s; cursor: default;
-        }
-        .stat-card:hover {
-            border-color: var(--cyan);
-            box-shadow: 0 0 20px rgba(0,240,255,0.15);
-        }
-        .stat-card .value {
-            font-size: 1.8rem; font-weight: 700; color: var(--cyan);
-        }
-        .stat-card .label { font-size: 0.7rem; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; margin-top: 0.25rem; }
-        .stat-card.streak .value { color: var(--yellow); }
-        .stat-card.local .value { color: var(--green); }
+        /* === PAGES === */
+        .page { display:none; padding:1.5rem; max-width:1100px; margin:0 auto; position:relative; z-index:1; }
+        .page.active { display:block; }
 
-        /* XP Bar */
-        .xp-section { margin: 2rem 0; }
+        /* === CHAT PAGE === */
+        .chat-container { display:flex; flex-direction:column; height:calc(100vh - 56px - 3rem); }
+        .chat-messages {
+            flex:1; overflow-y:auto; padding:1rem 0;
+            display:flex; flex-direction:column; gap:0.75rem;
+        }
+        .msg { max-width:85%; padding:0.8rem 1rem; border-radius:12px; font-size:0.85rem; line-height:1.6; animation:fadeIn 0.3s ease; }
+        @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+        .msg.user {
+            align-self:flex-end;
+            background:rgba(0,240,255,0.08); border:1px solid rgba(0,240,255,0.2);
+        }
+        .msg.assistant {
+            align-self:flex-start;
+            background:rgba(255,255,255,0.02); border:1px solid var(--border);
+        }
+        .msg .tag {
+            font-size:0.6rem; text-transform:uppercase; letter-spacing:1.5px;
+            margin-bottom:0.3rem; font-weight:600;
+        }
+        .msg .tag.scholar { color:#00ff88; }
+        .msg .tag.oracle { color:var(--cyan); }
+        .msg .tag.automator { color:var(--yellow); }
+        .msg .tag.code_team { color:var(--magenta); }
+        .msg .tag.opus { color:var(--magenta); }
+        .msg pre {
+            background:rgba(0,0,0,0.4); padding:0.6rem 0.8rem; border-radius:8px;
+            overflow-x:auto; margin:0.5rem 0; font-size:0.8rem;
+            border-left:3px solid var(--cyan);
+        }
+        .msg code:not(pre code) {
+            background:rgba(0,240,255,0.08); padding:0.1em 0.35em;
+            border-radius:4px; font-size:0.82em;
+        }
+        .xp-toast {
+            font-size:0.7rem; margin-top:0.4rem; padding:0.3rem 0.6rem;
+            border-radius:6px; display:inline-block;
+            background:rgba(0,255,136,0.08); border:1px solid rgba(0,255,136,0.2);
+            color:var(--green); animation:slideUp 0.5s ease;
+        }
+        @keyframes slideUp { from{opacity:0;transform:translateY(5px)} to{opacity:1;transform:translateY(0)} }
+        .achievement-toast {
+            font-size:0.7rem; margin-top:0.3rem; padding:0.3rem 0.6rem;
+            border-radius:6px; display:inline-block;
+            background:rgba(255,215,0,0.1); border:1px solid rgba(255,215,0,0.3);
+            color:var(--yellow); animation:glowPulse 1s ease-in-out 3;
+        }
+        @keyframes glowPulse { 50%{box-shadow:0 0 15px rgba(255,215,0,0.3)} }
+
+        .chat-input-bar {
+            display:flex; gap:0.5rem; padding:1rem 0 0;
+            border-top:1px solid var(--border);
+        }
+        .chat-input-bar input {
+            flex:1; background:var(--bg-card); border:1px solid var(--border);
+            border-radius:10px; padding:0.75rem 1rem; color:var(--text);
+            font-family:'JetBrains Mono',monospace; font-size:0.85rem; outline:none;
+            transition:border-color 0.2s;
+        }
+        .chat-input-bar input:focus { border-color:var(--cyan); }
+        .chat-input-bar input::placeholder { color:var(--dim); }
+        .chat-input-bar button {
+            background:linear-gradient(135deg,var(--cyan),var(--magenta));
+            border:none; color:var(--bg); padding:0.75rem 1.5rem; border-radius:10px;
+            font-family:'Space Grotesk',sans-serif; font-weight:700; cursor:pointer;
+            font-size:0.85rem; transition:all 0.2s; white-space:nowrap;
+        }
+        .chat-input-bar button:hover { transform:scale(1.03); box-shadow:0 0 25px rgba(0,240,255,0.25); }
+        .chat-input-bar button:disabled { opacity:0.4; cursor:not-allowed; transform:none; box-shadow:none; }
+        .typing-indicator { color:var(--dim); font-size:0.75rem; padding:0.5rem 0; }
+        .typing-indicator span { animation:blink 1.2s infinite; }
+        .typing-indicator span:nth-child(2) { animation-delay:0.2s; }
+        .typing-indicator span:nth-child(3) { animation-delay:0.4s; }
+        @keyframes blink { 0%,100%{opacity:0.2} 50%{opacity:1} }
+
+        /* === AGENTS PAGE === */
+        .agent-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:1.25rem; margin-top:1rem; }
+        .agent-card {
+            background:var(--glass); border:1px solid var(--border);
+            border-radius:16px; padding:1.5rem; transition:all 0.3s;
+            position:relative; overflow:hidden;
+        }
+        .agent-card::before {
+            content:''; position:absolute; top:0; left:0; right:0; height:3px;
+            background:linear-gradient(90deg,var(--cyan),var(--magenta));
+            opacity:0; transition:opacity 0.3s;
+        }
+        .agent-card:hover { border-color:var(--cyan); transform:translateY(-2px); }
+        .agent-card:hover::before { opacity:1; }
+        .agent-card .agent-name {
+            font-family:'Space Grotesk',sans-serif; font-weight:700;
+            font-size:1.1rem; color:var(--cyan);
+        }
+        .agent-card .agent-model { font-size:0.7rem; color:var(--dim); margin-top:0.25rem; font-family:'JetBrains Mono',monospace; }
+        .agent-card .agent-desc { font-size:0.8rem; margin-top:0.75rem; line-height:1.5; color:var(--text); }
+        .agent-card .agent-meta { display:flex; gap:0.75rem; margin-top:1rem; align-items:center; }
+        .type-pill {
+            font-size:0.6rem; padding:0.2rem 0.6rem; border-radius:20px;
+            text-transform:uppercase; letter-spacing:1px; font-weight:600;
+        }
+        .type-pill.local { background:rgba(0,255,136,0.12); color:var(--green); }
+        .type-pill.cloud { background:var(--magenta-dim); color:var(--magenta); }
+        .xp-pill { font-size:0.65rem; color:var(--yellow); }
+
+        /* === MODELS PAGE === */
+        .model-table { width:100%; border-collapse:collapse; margin-top:1rem; }
+        .model-table th {
+            text-align:left; padding:0.6rem 1rem; font-size:0.65rem;
+            text-transform:uppercase; letter-spacing:1.5px; color:var(--dim);
+            border-bottom:1px solid var(--border);
+        }
+        .model-table td {
+            padding:0.75rem 1rem; font-size:0.8rem; border-bottom:1px solid rgba(255,255,255,0.03);
+        }
+        .model-table tr:hover td { background:rgba(0,240,255,0.02); }
+        .model-name { color:var(--green); font-weight:600; }
+        .model-assigned { color:var(--cyan); }
+        .assign-btn {
+            background:none; border:1px solid var(--border); color:var(--dim);
+            padding:0.25rem 0.6rem; border-radius:6px; font-size:0.7rem;
+            cursor:pointer; font-family:'JetBrains Mono',monospace; transition:all 0.2s;
+        }
+        .assign-btn:hover { border-color:var(--cyan); color:var(--cyan); }
+        .section-title {
+            font-family:'Space Grotesk',sans-serif; font-size:1.3rem;
+            font-weight:700; color:var(--cyan); margin-bottom:0.5rem;
+        }
+        .section-sub { font-size:0.75rem; color:var(--dim); margin-bottom:1.5rem; }
+
+        /* === STATS PAGE === */
+        .stats-hero {
+            text-align:center; padding:2rem 0;
+        }
+        .stats-hero .big-level {
+            font-family:'Space Grotesk',sans-serif; font-size:5rem;
+            font-weight:700; color:var(--cyan);
+            text-shadow:0 0 60px rgba(0,240,255,0.3);
+        }
+        .stats-hero .big-label { font-size:0.7rem; color:var(--dim); text-transform:uppercase; letter-spacing:2px; }
+        .stats-hero .big-xp { font-size:1.5rem; color:var(--text); margin-top:0.5rem; }
+        .xp-bar-container { max-width:500px; margin:1.5rem auto; }
         .xp-bar-outer {
-            background: rgba(255,255,255,0.05); border-radius: 20px;
-            height: 24px; overflow: hidden; position: relative;
-            border: 1px solid var(--border);
+            height:20px; background:rgba(255,255,255,0.04); border-radius:10px;
+            overflow:hidden; border:1px solid var(--border);
         }
         .xp-bar-inner {
-            height: 100%; border-radius: 20px;
-            background: linear-gradient(90deg, var(--cyan), var(--magenta));
-            transition: width 1s ease-out;
-            box-shadow: 0 0 15px rgba(0,240,255,0.4);
-            animation: pulse 2s ease-in-out infinite;
+            height:100%; border-radius:10px;
+            background:linear-gradient(90deg,var(--cyan),var(--magenta));
+            transition:width 1.5s cubic-bezier(0.4,0,0.2,1);
+            box-shadow:0 0 20px rgba(0,240,255,0.3);
         }
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.8; }
-        }
-        .xp-label { display: flex; justify-content: space-between; margin-top: 0.5rem; font-size: 0.75rem; color: var(--dim); }
+        .xp-bar-label { display:flex; justify-content:space-between; font-size:0.7rem; color:var(--dim); margin-top:0.4rem; }
 
-        /* Chat area */
-        .chat-section { margin-top: 2rem; }
-        .chat-box {
-            background: var(--glass); border: 1px solid var(--border);
-            border-radius: 16px; overflow: hidden;
-            backdrop-filter: blur(10px);
+        .stats-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:1rem; margin:2rem 0; }
+        .stat-block {
+            background:var(--glass); border:1px solid var(--border);
+            border-radius:12px; padding:1.25rem; text-align:center;
         }
-        .chat-messages {
-            padding: 1.5rem; min-height: 300px; max-height: 500px;
-            overflow-y: auto; display: flex; flex-direction: column; gap: 1rem;
-        }
-        .message { padding: 0.75rem 1rem; border-radius: 10px; max-width: 85%; line-height: 1.5; font-size: 0.85rem; }
-        .message.user { background: rgba(0,240,255,0.1); border: 1px solid rgba(0,240,255,0.2); align-self: flex-end; }
-        .message.assistant { background: rgba(255,0,170,0.05); border: 1px solid rgba(255,0,170,0.15); align-self: flex-start; }
-        .message .agent-tag { font-size: 0.65rem; color: var(--cyan); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.3rem; }
-        .message pre { background: rgba(0,0,0,0.3); padding: 0.5rem; border-radius: 6px; overflow-x: auto; margin: 0.5rem 0; font-size: 0.8rem; }
-        .xp-toast { font-size: 0.7rem; color: var(--green); margin-top: 0.3rem; }
+        .stat-block .stat-val { font-size:2rem; font-weight:700; }
+        .stat-block .stat-label { font-size:0.65rem; color:var(--dim); text-transform:uppercase; letter-spacing:1px; margin-top:0.25rem; }
+        .stat-block.cyan .stat-val { color:var(--cyan); }
+        .stat-block.yellow .stat-val { color:var(--yellow); }
+        .stat-block.green .stat-val { color:var(--green); }
+        .stat-block.magenta .stat-val { color:var(--magenta); }
 
-        .chat-input-area {
-            display: flex; border-top: 1px solid var(--border); padding: 1rem;
-        }
-        .chat-input-area input {
-            flex: 1; background: transparent; border: none; color: var(--text);
-            font-family: 'JetBrains Mono', monospace; font-size: 0.9rem;
-            outline: none; padding: 0.5rem;
-        }
-        .chat-input-area input::placeholder { color: var(--dim); }
-        .chat-input-area button {
-            background: linear-gradient(135deg, var(--cyan), var(--magenta));
-            border: none; color: var(--bg); padding: 0.5rem 1.5rem;
-            border-radius: 8px; font-family: 'Space Grotesk', sans-serif;
-            font-weight: 600; cursor: pointer; font-size: 0.85rem;
-            transition: all 0.2s;
-        }
-        .chat-input-area button:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(0,240,255,0.3); }
-        .chat-input-area button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
-
-        /* Achievements */
-        .achievements { margin-top: 2rem; }
-        .achievements h2 {
-            font-family: 'Space Grotesk', sans-serif; font-size: 1.2rem;
-            color: var(--yellow); margin-bottom: 1rem;
-        }
-        .badge-grid { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+        .badge-section { margin-top:2rem; }
+        .badge-grid { display:flex; flex-wrap:wrap; gap:0.6rem; margin-top:1rem; }
         .badge {
-            background: var(--glass); border: 1px solid var(--border);
-            border-radius: 10px; padding: 0.6rem 1rem; font-size: 0.75rem;
-            display: flex; align-items: center; gap: 0.4rem;
-            transition: all 0.3s;
+            padding:0.5rem 0.9rem; border-radius:10px; font-size:0.75rem;
+            display:flex; align-items:center; gap:0.4rem;
+            border:1px solid var(--border); background:var(--glass);
+            transition:all 0.3s;
         }
-        .badge.unlocked { border-color: var(--yellow); box-shadow: 0 0 10px rgba(255,215,0,0.15); }
-        .badge.locked { opacity: 0.3; filter: grayscale(1); }
-        .badge .icon { font-size: 1.1rem; }
-
-        /* Agent cards */
-        .agents { margin-top: 2rem; }
-        .agents h2 { font-family: 'Space Grotesk', sans-serif; font-size: 1.2rem; color: var(--cyan); margin-bottom: 1rem; }
-        .agent-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }
-        .agent-card {
-            background: var(--glass); border: 1px solid var(--border);
-            border-radius: 12px; padding: 1rem; text-align: center;
-            transition: all 0.3s;
+        .badge.unlocked {
+            border-color:rgba(255,215,0,0.4);
+            background:rgba(255,215,0,0.05);
+            box-shadow:0 0 12px rgba(255,215,0,0.1);
         }
-        .agent-card:hover { border-color: var(--cyan); box-shadow: 0 0 20px rgba(0,240,255,0.1); }
-        .agent-card .name { font-family: 'Space Grotesk', sans-serif; font-weight: 600; color: var(--cyan); }
-        .agent-card .model { font-size: 0.7rem; color: var(--dim); margin-top: 0.3rem; }
-        .agent-card .desc { font-size: 0.75rem; color: var(--text); margin-top: 0.5rem; }
-        .agent-card .type-badge { font-size: 0.6rem; padding: 0.15rem 0.5rem; border-radius: 20px; margin-top: 0.5rem; display: inline-block; }
-        .agent-card .type-badge.local { background: rgba(0,255,136,0.15); color: var(--green); }
-        .agent-card .type-badge.cloud { background: rgba(255,0,170,0.15); color: var(--magenta); }
+        .badge.locked { opacity:0.25; filter:grayscale(0.8); }
+        .badge .b-icon { font-size:1rem; }
 
-        /* Loading */
-        .loading { color: var(--dim); font-style: italic; }
+        /* === MODAL === */
+        .modal-overlay {
+            position:fixed; inset:0; background:rgba(0,0,0,0.7); z-index:200;
+            display:none; align-items:center; justify-content:center;
+            backdrop-filter:blur(4px);
+        }
+        .modal-overlay.show { display:flex; }
+        .modal {
+            background:var(--bg2); border:1px solid var(--border);
+            border-radius:16px; padding:2rem; min-width:350px; max-width:500px;
+        }
+        .modal h3 { font-family:'Space Grotesk',sans-serif; color:var(--cyan); margin-bottom:1rem; }
+        .modal select, .modal input {
+            width:100%; background:var(--bg-card); border:1px solid var(--border);
+            color:var(--text); padding:0.6rem; border-radius:8px; margin-bottom:1rem;
+            font-family:'JetBrains Mono',monospace; font-size:0.85rem;
+        }
+        .modal-actions { display:flex; gap:0.75rem; justify-content:flex-end; }
+        .btn-ghost {
+            background:none; border:1px solid var(--border); color:var(--dim);
+            padding:0.5rem 1rem; border-radius:8px; cursor:pointer;
+            font-family:'JetBrains Mono',monospace; font-size:0.8rem;
+        }
+        .btn-primary {
+            background:linear-gradient(135deg,var(--cyan),var(--magenta));
+            border:none; color:var(--bg); padding:0.5rem 1.2rem; border-radius:8px;
+            cursor:pointer; font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:0.8rem;
+        }
 
-        /* Scrollbar */
-        ::-webkit-scrollbar { width: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        /* === SCROLLBAR === */
+        ::-webkit-scrollbar { width:5px; }
+        ::-webkit-scrollbar-track { background:transparent; }
+        ::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
     </style>
 </head>
 <body>
-    <div class="matrix-bg"></div>
-    <div class="container">
-        <div class="header">
-            <h1>🕸 Spider Web</h1>
-            <div class="subtitle">Opus-orchestrated multi-agent AI platform</div>
-        </div>
+<div class="grid-bg"></div>
 
-        <div class="stats-bar">
-            <div class="stat-card"><div class="value" id="xp-total">—</div><div class="label">Total XP</div></div>
-            <div class="stat-card"><div class="value" id="level">—</div><div class="label">Level</div></div>
-            <div class="stat-card streak"><div class="value" id="streak">—</div><div class="label">Day Streak</div></div>
-            <div class="stat-card local"><div class="value" id="local-pct">—</div><div class="label">Local %</div></div>
-        </div>
+<nav>
+    <div class="nav-brand" onclick="switchTab('chat')">🕸 Spider Web</div>
+    <div class="nav-tabs">
+        <div class="nav-tab active" data-tab="chat" onclick="switchTab('chat')">Chat</div>
+        <div class="nav-tab" data-tab="agents" onclick="switchTab('agents')">Agents</div>
+        <div class="nav-tab" data-tab="models" onclick="switchTab('models')">Models</div>
+        <div class="nav-tab" data-tab="stats" onclick="switchTab('stats')">Stats</div>
+    </div>
+    <div class="nav-xp">
+        <span class="streak" id="nav-streak">🔥 0</span>
+        <span class="level" id="nav-level">Lvl 0</span>
+        <div class="xp-mini-bar"><div class="xp-mini-fill" id="nav-xp-bar" style="width:0%"></div></div>
+        <span id="nav-xp" style="color:var(--dim)">0 XP</span>
+    </div>
+</nav>
 
-        <div class="xp-section">
-            <div class="xp-bar-outer"><div class="xp-bar-inner" id="xp-bar" style="width: 0%"></div></div>
-            <div class="xp-label"><span id="xp-current">0 XP</span><span id="xp-next">Level 1: 100 XP</span></div>
-        </div>
-
-        <div class="chat-section">
-            <div class="chat-box">
-                <div class="chat-messages" id="chat-messages">
-                    <div class="message assistant">
-                        <div class="agent-tag">system</div>
-                        Welcome to Spider Web. Type a message — Opus will route it to the right agent.
-                    </div>
-                </div>
-                <div class="chat-input-area">
-                    <input type="text" id="chat-input" placeholder="Ask anything..." autofocus />
-                    <button id="send-btn" onclick="sendMessage()">Send</button>
-                </div>
+<!-- ===== CHAT ===== -->
+<div class="page active" id="page-chat">
+    <div class="chat-container">
+        <div class="chat-messages" id="chat-messages">
+            <div class="msg assistant">
+                <div class="tag oracle">system</div>
+                <div>Welcome to <strong>Spider Web</strong>. Opus routes every message to the right agent. Models don't agree with each other here — they debate. Type anything.</div>
             </div>
         </div>
-
-        <div class="agents">
-            <h2>Agents</h2>
-            <div class="agent-grid" id="agent-grid"></div>
-        </div>
-
-        <div class="achievements">
-            <h2>Achievements</h2>
-            <div class="badge-grid" id="badge-grid"></div>
+        <div id="typing-area"></div>
+        <div class="chat-input-bar">
+            <input type="text" id="chat-input" placeholder="Ask anything — Opus decides who answers..." autofocus />
+            <button id="send-btn" onclick="sendMessage()">Send</button>
         </div>
     </div>
+</div>
 
-    <script>
-        const API = '';
-        let sessionId = null;
+<!-- ===== AGENTS ===== -->
+<div class="page" id="page-agents">
+    <div class="section-title">Agents</div>
+    <div class="section-sub">Each agent runs a different model optimized for its task. Opus decides who handles what.</div>
+    <div class="agent-grid" id="agent-grid"></div>
+</div>
 
-        // Load initial data
-        async function init() {
-            await Promise.all([loadStats(), loadAgents(), loadAchievements()]);
-        }
+<!-- ===== MODELS ===== -->
+<div class="page" id="page-models">
+    <div class="section-title">Models</div>
+    <div class="section-sub">Local Ollama models + HuggingFace imports. Assign any model to any agent.</div>
+    <table class="model-table">
+        <thead><tr><th>Model</th><th>Size</th><th>Family</th><th>Params</th><th>Assigned To</th><th></th></tr></thead>
+        <tbody id="model-tbody"></tbody>
+    </table>
+</div>
 
-        async function loadStats() {
-            try {
-                const resp = await fetch(`${API}/api/game/stats`);
-                const data = await resp.json();
-                document.getElementById('xp-total').textContent = data.total_xp.toLocaleString();
-                document.getElementById('level').textContent = data.level;
-                document.getElementById('streak').textContent = data.streak.current;
+<!-- ===== STATS ===== -->
+<div class="page" id="page-stats">
+    <div class="stats-hero">
+        <div class="big-label">Level</div>
+        <div class="big-level" id="s-level">0</div>
+        <div class="big-xp"><span id="s-xp">0</span> XP</div>
+    </div>
+    <div class="xp-bar-container">
+        <div class="xp-bar-outer"><div class="xp-bar-inner" id="s-xp-bar" style="width:0%"></div></div>
+        <div class="xp-bar-label"><span id="s-xp-cur">0 XP</span><span id="s-xp-next">Level 1: 100 XP</span></div>
+    </div>
+    <div class="stats-grid">
+        <div class="stat-block yellow"><div class="stat-val" id="s-streak">0</div><div class="stat-label">Day Streak</div></div>
+        <div class="stat-block green"><div class="stat-val" id="s-local-pct">—</div><div class="stat-label">Local %</div></div>
+        <div class="stat-block cyan"><div class="stat-val" id="s-total-msgs">0</div><div class="stat-label">Messages</div></div>
+        <div class="stat-block magenta"><div class="stat-val" id="s-agents-used">0</div><div class="stat-label">Agents Used</div></div>
+    </div>
+    <div class="badge-section">
+        <div class="section-title" style="font-size:1.1rem">Achievements</div>
+        <div class="badge-grid" id="s-badges"></div>
+    </div>
+</div>
 
-                const sources = data.sources || {};
-                const local = sources.local || 0;
-                const cloud = sources.cloud || 0;
-                const total = local + cloud;
-                document.getElementById('local-pct').textContent = total > 0 ? Math.round(local/total*100) + '%' : '—';
+<!-- ===== ASSIGN MODAL ===== -->
+<div class="modal-overlay" id="assign-modal">
+    <div class="modal">
+        <h3>Assign Model</h3>
+        <label style="font-size:0.7rem;color:var(--dim)">Model</label>
+        <input id="assign-model-name" readonly />
+        <label style="font-size:0.7rem;color:var(--dim)">Assign to Agent</label>
+        <select id="assign-agent">
+            <option value="scholar">Scholar</option>
+            <option value="automator">Automator</option>
+            <option value="oracle">Oracle</option>
+        </select>
+        <div class="modal-actions">
+            <button class="btn-ghost" onclick="closeModal()">Cancel</button>
+            <button class="btn-primary" onclick="doAssign()">Assign</button>
+        </div>
+    </div>
+</div>
 
-                const pct = data.next_level_total_xp > 0
-                    ? Math.min(100, (data.xp_progress_in_level / (data.xp_progress_in_level + data.xp_to_next_level)) * 100)
-                    : 0;
-                document.getElementById('xp-bar').style.width = pct + '%';
-                document.getElementById('xp-current').textContent = `${data.total_xp.toLocaleString()} XP`;
-                document.getElementById('xp-next').textContent = `Level ${data.level + 1}: ${data.next_level_total_xp.toLocaleString()} XP`;
-            } catch(e) { console.error('Stats load failed:', e); }
-        }
+<script>
+const API = '';
+let sessionId = null;
+let currentTab = 'chat';
 
-        async function loadAgents() {
-            try {
-                const resp = await fetch(`${API}/api/agents`);
-                const data = await resp.json();
-                const grid = document.getElementById('agent-grid');
-                grid.innerHTML = data.agents.map(a => `
-                    <div class="agent-card">
-                        <div class="name">${a.display_name}</div>
-                        <div class="model">${a.local_model || (a.cloud_models||[]).join(' + ')}</div>
-                        <div class="desc">${a.description}</div>
-                        <span class="type-badge ${a.type}">${a.type}</span>
-                    </div>
-                `).join('');
-            } catch(e) { console.error('Agents load failed:', e); }
-        }
+// ===== NAV =====
+function switchTab(tab) {
+    currentTab = tab;
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+    document.getElementById('page-' + tab).classList.add('active');
+    document.querySelector(`.nav-tab[data-tab="${tab}"]`).classList.add('active');
+    if (tab === 'agents') loadAgents();
+    if (tab === 'models') loadModels();
+    if (tab === 'stats') loadStats();
+    if (tab === 'chat') document.getElementById('chat-input').focus();
+}
 
-        async function loadAchievements() {
-            try {
-                const resp = await fetch(`${API}/api/game/achievements`);
-                const data = await resp.json();
-                const grid = document.getElementById('badge-grid');
-                grid.innerHTML = data.achievements.map(a => `
-                    <div class="badge ${a.unlocked ? 'unlocked' : 'locked'}" title="${a.description}">
-                        <span class="icon">${a.icon}</span>
-                        <span>${a.name}</span>
-                    </div>
-                `).join('');
-            } catch(e) { console.error('Achievements load failed:', e); }
-        }
+// ===== STATS (nav bar + stats page) =====
+async function loadStats() {
+    try {
+        const [statsR, achR] = await Promise.all([
+            fetch(`${API}/api/game/stats`), fetch(`${API}/api/game/achievements`)
+        ]);
+        const stats = await statsR.json();
+        const achs = (await achR.json()).achievements;
 
-        async function sendMessage() {
-            const input = document.getElementById('chat-input');
-            const btn = document.getElementById('send-btn');
-            const msg = input.value.trim();
-            if (!msg) return;
+        // Nav bar
+        document.getElementById('nav-level').textContent = `Lvl ${stats.level}`;
+        document.getElementById('nav-xp').textContent = `${stats.total_xp.toLocaleString()} XP`;
+        document.getElementById('nav-streak').textContent = `🔥 ${stats.streak.current}`;
+        const pct = stats.next_level_total_xp > 0
+            ? (stats.xp_progress_in_level / (stats.xp_progress_in_level + stats.xp_to_next_level)) * 100 : 0;
+        document.getElementById('nav-xp-bar').style.width = Math.min(100, pct) + '%';
 
-            input.value = '';
-            btn.disabled = true;
+        // Stats page
+        document.getElementById('s-level').textContent = stats.level;
+        document.getElementById('s-xp').textContent = stats.total_xp.toLocaleString();
+        document.getElementById('s-xp-bar').style.width = Math.min(100, pct) + '%';
+        document.getElementById('s-xp-cur').textContent = `${stats.total_xp.toLocaleString()} XP`;
+        document.getElementById('s-xp-next').textContent = `Level ${stats.level + 1}: ${stats.next_level_total_xp.toLocaleString()} XP`;
+        document.getElementById('s-streak').textContent = stats.streak.current;
 
-            // Add user message
-            addMessage('user', msg);
+        const src = stats.sources || {};
+        const loc = src.local || 0, cld = src.cloud || 0;
+        const total = loc + cld + (src.system || 0);
+        document.getElementById('s-local-pct').textContent = total > 0 ? Math.round(loc / total * 100) + '%' : '—';
+        document.getElementById('s-total-msgs').textContent = total;
 
-            // Create assistant message placeholder
-            const assistantEl = addMessage('assistant', '<span class="loading">Thinking...</span>');
-            const contentEl = assistantEl.querySelector('.content');
+        const agentKeys = Object.keys(stats.agents || {}).filter(a => a !== 'system');
+        document.getElementById('s-agents-used').textContent = agentKeys.length;
 
-            try {
-                const resp = await fetch(`${API}/api/chat`, {
-                    method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ message: msg, session_id: sessionId })
-                });
-                const data = await resp.json();
-                sessionId = data.session_id;
+        // Badges
+        const grid = document.getElementById('s-badges');
+        grid.innerHTML = achs.map(a => `
+            <div class="badge ${a.unlocked ? 'unlocked' : 'locked'}" title="${a.description}">
+                <span class="b-icon">${a.icon}</span><span>${a.name}</span>
+            </div>
+        `).join('');
+    } catch(e) { console.error(e); }
+}
 
-                // Parse agent tag from response
-                let text = data.response;
-                let agentName = data.agent || '';
-                if (text.startsWith('*[')) {
-                    const tagEnd = text.indexOf(']*\n');
-                    if (tagEnd > 0) {
-                        agentName = text.substring(2, tagEnd).split('·')[0].trim();
-                        text = text.substring(tagEnd + 3).trim();
-                    }
-                }
+// ===== AGENTS =====
+async function loadAgents() {
+    try {
+        const resp = await fetch(`${API}/api/agents`);
+        const data = await resp.json();
+        document.getElementById('agent-grid').innerHTML = data.agents.map(a => `
+            <div class="agent-card">
+                <div class="agent-name">${a.display_name}</div>
+                <div class="agent-model">${a.local_model || (a.cloud_models||[]).join(' + ')}</div>
+                <div class="agent-desc">${a.description}</div>
+                <div class="agent-meta">
+                    <span class="type-pill ${a.type}">${a.type}</span>
+                    <span class="xp-pill">+${a.xp_base} XP</span>
+                </div>
+            </div>
+        `).join('');
+    } catch(e) { console.error(e); }
+}
 
-                // Render response
-                let html = '';
-                if (agentName) html += `<div class="agent-tag">${agentName}</div>`;
-                html += formatMarkdown(text);
+// ===== MODELS =====
+async function loadModels() {
+    try {
+        const resp = await fetch(`${API}/api/models`);
+        const data = await resp.json();
+        document.getElementById('model-tbody').innerHTML = data.models.map(m => {
+            const gb = (m.size / 1073741824).toFixed(1);
+            const d = m.details || {};
+            return `<tr>
+                <td class="model-name">${m.name}</td>
+                <td>${gb} GB</td>
+                <td style="color:var(--dim)">${d.family || '—'}</td>
+                <td style="color:var(--dim)">${d.parameter_size || '—'}</td>
+                <td class="model-assigned">${m.assigned_to || '—'}</td>
+                <td><button class="assign-btn" onclick="openAssign('${m.name}')">Assign</button></td>
+            </tr>`;
+        }).join('');
+    } catch(e) { console.error(e); }
+}
 
-                // XP toast
-                if (data.xp && data.xp.xp_earned) {
-                    const mult = data.xp.multiplier > 1 ? ` (${data.xp.multiplier}x local)` : '';
-                    html += `<div class="xp-toast">+${data.xp.xp_earned} XP${mult}</div>`;
-                }
-                if (data.achievements && data.achievements.length > 0) {
-                    for (const a of data.achievements) {
-                        html += `<div class="xp-toast">${a.icon} ${a.name} unlocked!</div>`;
-                    }
-                }
-
-                contentEl.innerHTML = html;
-
-                // Refresh stats
-                await Promise.all([loadStats(), loadAchievements()]);
-            } catch(e) {
-                contentEl.innerHTML = `<span style="color: #ff4444">Error: ${e.message}</span>`;
-            }
-
-            btn.disabled = false;
-            input.focus();
-            document.getElementById('chat-messages').scrollTop = 999999;
-        }
-
-        function addMessage(role, html) {
-            const messages = document.getElementById('chat-messages');
-            const el = document.createElement('div');
-            el.className = `message ${role}`;
-            el.innerHTML = `<div class="content">${html}</div>`;
-            messages.appendChild(el);
-            messages.scrollTop = messages.scrollHeight;
-            return el;
-        }
-
-        function formatMarkdown(text) {
-            // Basic markdown rendering
-            return text
-                .replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
-                .replace(/`([^`]+)`/g, '<code style="background:rgba(0,240,255,0.1);padding:0.1em 0.3em;border-radius:3px">$1</code>')
-                .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-                .replace(/\*(.+?)\*/g, '<em>$1</em>')
-                .replace(/^### (.+)$/gm, '<h3 style="color:var(--cyan);margin:0.5em 0 0.3em;font-size:0.9rem">$1</h3>')
-                .replace(/^## (.+)$/gm, '<h2 style="color:var(--cyan);margin:0.5em 0 0.3em;font-size:1rem">$1</h2>')
-                .replace(/^- (.+)$/gm, '• $1<br>')
-                .replace(/\n/g, '<br>');
-        }
-
-        // Enter to send
-        document.getElementById('chat-input').addEventListener('keydown', e => {
-            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+function openAssign(modelName) {
+    document.getElementById('assign-model-name').value = modelName;
+    document.getElementById('assign-modal').classList.add('show');
+}
+function closeModal() { document.getElementById('assign-modal').classList.remove('show'); }
+async function doAssign() {
+    const model = document.getElementById('assign-model-name').value;
+    const agent = document.getElementById('assign-agent').value;
+    try {
+        await fetch(`${API}/api/models/assign`, {
+            method: 'POST', headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({ model, agent })
         });
+        closeModal();
+        loadModels();
+        loadAgents();
+    } catch(e) { alert('Assign failed: ' + e.message); }
+}
 
-        init();
-    </script>
+// ===== CHAT =====
+async function sendMessage() {
+    const input = document.getElementById('chat-input');
+    const btn = document.getElementById('send-btn');
+    const msg = input.value.trim();
+    if (!msg) return;
+    input.value = '';
+    btn.disabled = true;
+
+    addMsg('user', msg);
+    const aEl = addMsg('assistant', '<span style="color:var(--dim)">Routing...</span>');
+    const content = aEl.querySelector('.msg-body');
+
+    try {
+        const resp = await fetch(`${API}/api/chat`, {
+            method:'POST', headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({ message: msg, session_id: sessionId })
+        });
+        const data = await resp.json();
+        sessionId = data.session_id;
+
+        let text = data.response;
+        let agent = data.agent || '';
+
+        // Parse agent tag
+        if (text.startsWith('*[')) {
+            const end = text.indexOf(']*\n');
+            if (end > 0) {
+                const tagContent = text.substring(2, end);
+                agent = tagContent.split('·')[0].trim();
+                text = text.substring(end + 3).trim();
+            }
+        }
+
+        // Set tag
+        const tagEl = aEl.querySelector('.tag');
+        if (agent) {
+            tagEl.textContent = agent;
+            tagEl.className = 'tag ' + agent.replace(/\s/g, '_').toLowerCase();
+        }
+
+        // Render content
+        content.innerHTML = fmtMd(text);
+
+        // XP toast
+        if (data.xp && data.xp.xp_earned) {
+            const m = data.xp.multiplier > 1 ? ` (${data.xp.multiplier}x local)` : '';
+            content.innerHTML += `<div class="xp-toast">+${data.xp.xp_earned} XP${m} · Level ${data.xp.level} · ${data.xp.total_xp.toLocaleString()} total</div>`;
+        }
+        if (data.achievements) {
+            for (const a of data.achievements) {
+                content.innerHTML += `<div class="achievement-toast">${a.icon} ${a.name} unlocked!</div>`;
+            }
+        }
+
+        loadStats();
+    } catch(e) {
+        content.innerHTML = `<span style="color:var(--red)">Error: ${e.message}</span>`;
+    }
+
+    btn.disabled = false;
+    input.focus();
+    scrollChat();
+}
+
+function addMsg(role, html) {
+    const box = document.getElementById('chat-messages');
+    const el = document.createElement('div');
+    el.className = 'msg ' + role;
+    if (role === 'assistant') {
+        el.innerHTML = `<div class="tag"></div><div class="msg-body">${html}</div>`;
+    } else {
+        el.innerHTML = `<div class="msg-body">${html}</div>`;
+    }
+    box.appendChild(el);
+    scrollChat();
+    return el;
+}
+
+function scrollChat() {
+    const box = document.getElementById('chat-messages');
+    requestAnimationFrame(() => box.scrollTop = box.scrollHeight);
+}
+
+function fmtMd(t) {
+    return t
+        .replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.+?)\*/g, '<em>$1</em>')
+        .replace(/^#### (.+)$/gm, '<h4 style="color:var(--cyan);margin:0.6em 0 0.3em;font-size:0.85rem">$1</h4>')
+        .replace(/^### (.+)$/gm, '<h3 style="color:var(--cyan);margin:0.6em 0 0.3em;font-size:0.9rem">$1</h3>')
+        .replace(/^## (.+)$/gm, '<h2 style="color:var(--cyan);margin:0.7em 0 0.3em;font-size:1rem">$1</h2>')
+        .replace(/^- (.+)$/gm, '<div style="padding-left:1em">• $1</div>')
+        .replace(/^\d+\. (.+)$/gm, (m, p1, off, str) => `<div style="padding-left:1em">${m}</div>`)
+        .replace(/\n\n/g, '<br><br>')
+        .replace(/\n/g, '<br>');
+}
+
+// Enter to send
+document.getElementById('chat-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+
+// Init
+loadStats();
+</script>
 </body>
 </html>
