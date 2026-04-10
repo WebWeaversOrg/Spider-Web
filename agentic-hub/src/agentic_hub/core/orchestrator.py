@@ -22,7 +22,7 @@ AGENT_MAP = {
     "research": "scholar",
     "automate": "automator",
     "chat": "oracle",
-    "direct": "opus",
+    "direct": "oracle",  # Cloud only for code — everything else stays local
 }
 
 # Keyword patterns for local-only classification fallback
@@ -123,19 +123,6 @@ class Orchestrator:
                 yield chunk
             return
 
-        if agent_name == "opus":
-            from agentic_hub.core.cloud_client import get_anthropic
-            anthropic = get_anthropic()
-            response = await anthropic.chat(
-                messages=self._build_messages(user_message, conversation_history),
-                max_tokens=2048,
-                temperature=0.7,
-                stream=True,
-            )
-            async for chunk in response:
-                yield chunk
-            return
-
         # Local agent (scholar, automator, oracle)
         model_name = self._get_agent_model(agent_name)
         system_prompt = self._get_agent_system_prompt(agent_name)
@@ -143,9 +130,24 @@ class Orchestrator:
         scheduler = get_gpu_scheduler()
         await scheduler.ensure_model(model_name)
 
+        # RAG context injection for Scholar
+        rag_context = ""
+        if agent_name == "scholar":
+            try:
+                from agentic_hub.core.rag import RAGPipeline
+                rag = RAGPipeline()
+                results = await rag.query(user_message)
+                if results:
+                    rag_context = rag.build_context(results)
+                    logger.info(f"RAG: injected {len(results)} chunks for Scholar")
+            except Exception as e:
+                logger.warning(f"RAG query failed (non-fatal): {e}")
+
         messages = []
         if system_prompt:
             messages.append({"role": "system", "content": system_prompt})
+        if rag_context:
+            messages.append({"role": "system", "content": rag_context})
         if conversation_history:
             messages.extend(conversation_history[-6:])
         messages.append({"role": "user", "content": user_message})

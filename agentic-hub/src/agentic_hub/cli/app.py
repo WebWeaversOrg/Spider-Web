@@ -108,6 +108,33 @@ def setup_command():
     run_setup()
 
 
+@app.command("index")
+def index_command(
+    directory: str = typer.Argument(".", help="Directory to index for RAG"),
+    force: bool = typer.Option(False, help="Re-index all files even if unchanged"),
+):
+    """Index local files for Scholar's RAG pipeline."""
+    import asyncio
+    from rich.console import Console
+    console = Console()
+
+    async def _index():
+        from agentic_hub.core.rag import RAGPipeline
+        rag = RAGPipeline()
+        console.print(f"[cyan]Indexing {directory}...[/cyan]")
+        result = await rag.index_directory(directory, force=force)
+        if "error" in result:
+            console.print(f"[red]{result['error']}[/red]")
+            return
+        console.print(f"[green]✓ Indexed {result['files_indexed']} files ({result['chunks_created']} chunks)[/green]")
+        if result['files_skipped']:
+            console.print(f"  [dim]{result['files_skipped']} files unchanged (skipped)[/dim]")
+        stats = rag.get_stats()
+        console.print(f"  [dim]Total index: {stats['total_files']} files, {stats['total_chunks']} chunks[/dim]")
+
+    asyncio.run(_index())
+
+
 @app.command("serve")
 def serve(
     host: str = typer.Option("0.0.0.0", help="Host to bind to"),
