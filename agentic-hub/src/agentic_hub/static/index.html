@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spider Web</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --bg-card: #111118;
+            --cyan: #00f0ff;
+            --magenta: #ff00aa;
+            --yellow: #ffd700;
+            --green: #00ff88;
+            --text: #e0e0e0;
+            --dim: #555;
+            --glass: rgba(255,255,255,0.03);
+            --border: rgba(0,240,255,0.15);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'JetBrains Mono', monospace;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        /* Matrix rain background */
+        .matrix-bg {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background:
+                linear-gradient(180deg, transparent 0%, var(--bg) 100%),
+                repeating-linear-gradient(90deg, rgba(0,240,255,0.03) 0px, transparent 1px, transparent 40px),
+                repeating-linear-gradient(0deg, rgba(0,240,255,0.03) 0px, transparent 1px, transparent 40px);
+            pointer-events: none; z-index: 0;
+        }
+        .container { max-width: 900px; margin: 0 auto; padding: 2rem; position: relative; z-index: 1; }
+
+        /* Header */
+        .header {
+            text-align: center; padding: 3rem 0 2rem;
+        }
+        .header h1 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 3rem; font-weight: 700;
+            background: linear-gradient(135deg, var(--cyan), var(--magenta));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 40px rgba(0,240,255,0.3);
+        }
+        .header .subtitle { color: var(--dim); margin-top: 0.5rem; font-size: 0.85rem; }
+
+        /* Stats bar */
+        .stats-bar {
+            display: flex; gap: 1rem; justify-content: center;
+            flex-wrap: wrap; margin: 2rem 0;
+        }
+        .stat-card {
+            background: var(--glass); border: 1px solid var(--border);
+            border-radius: 12px; padding: 1rem 1.5rem; min-width: 140px;
+            text-align: center; backdrop-filter: blur(10px);
+            transition: all 0.3s; cursor: default;
+        }
+        .stat-card:hover {
+            border-color: var(--cyan);
+            box-shadow: 0 0 20px rgba(0,240,255,0.15);
+        }
+        .stat-card .value {
+            font-size: 1.8rem; font-weight: 700; color: var(--cyan);
+        }
+        .stat-card .label { font-size: 0.7rem; color: var(--dim); text-transform: uppercase; letter-spacing: 1px; margin-top: 0.25rem; }
+        .stat-card.streak .value { color: var(--yellow); }
+        .stat-card.local .value { color: var(--green); }
+
+        /* XP Bar */
+        .xp-section { margin: 2rem 0; }
+        .xp-bar-outer {
+            background: rgba(255,255,255,0.05); border-radius: 20px;
+            height: 24px; overflow: hidden; position: relative;
+            border: 1px solid var(--border);
+        }
+        .xp-bar-inner {
+            height: 100%; border-radius: 20px;
+            background: linear-gradient(90deg, var(--cyan), var(--magenta));
+            transition: width 1s ease-out;
+            box-shadow: 0 0 15px rgba(0,240,255,0.4);
+            animation: pulse 2s ease-in-out infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+        .xp-label { display: flex; justify-content: space-between; margin-top: 0.5rem; font-size: 0.75rem; color: var(--dim); }
+
+        /* Chat area */
+        .chat-section { margin-top: 2rem; }
+        .chat-box {
+            background: var(--glass); border: 1px solid var(--border);
+            border-radius: 16px; overflow: hidden;
+            backdrop-filter: blur(10px);
+        }
+        .chat-messages {
+            padding: 1.5rem; min-height: 300px; max-height: 500px;
+            overflow-y: auto; display: flex; flex-direction: column; gap: 1rem;
+        }
+        .message { padding: 0.75rem 1rem; border-radius: 10px; max-width: 85%; line-height: 1.5; font-size: 0.85rem; }
+        .message.user { background: rgba(0,240,255,0.1); border: 1px solid rgba(0,240,255,0.2); align-self: flex-end; }
+        .message.assistant { background: rgba(255,0,170,0.05); border: 1px solid rgba(255,0,170,0.15); align-self: flex-start; }
+        .message .agent-tag { font-size: 0.65rem; color: var(--cyan); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.3rem; }
+        .message pre { background: rgba(0,0,0,0.3); padding: 0.5rem; border-radius: 6px; overflow-x: auto; margin: 0.5rem 0; font-size: 0.8rem; }
+        .xp-toast { font-size: 0.7rem; color: var(--green); margin-top: 0.3rem; }
+
+        .chat-input-area {
+            display: flex; border-top: 1px solid var(--border); padding: 1rem;
+        }
+        .chat-input-area input {
+            flex: 1; background: transparent; border: none; color: var(--text);
+            font-family: 'JetBrains Mono', monospace; font-size: 0.9rem;
+            outline: none; padding: 0.5rem;
+        }
+        .chat-input-area input::placeholder { color: var(--dim); }
+        .chat-input-area button {
+            background: linear-gradient(135deg, var(--cyan), var(--magenta));
+            border: none; color: var(--bg); padding: 0.5rem 1.5rem;
+            border-radius: 8px; font-family: 'Space Grotesk', sans-serif;
+            font-weight: 600; cursor: pointer; font-size: 0.85rem;
+            transition: all 0.2s;
+        }
+        .chat-input-area button:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(0,240,255,0.3); }
+        .chat-input-area button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        /* Achievements */
+        .achievements { margin-top: 2rem; }
+        .achievements h2 {
+            font-family: 'Space Grotesk', sans-serif; font-size: 1.2rem;
+            color: var(--yellow); margin-bottom: 1rem;
+        }
+        .badge-grid { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+        .badge {
+            background: var(--glass); border: 1px solid var(--border);
+            border-radius: 10px; padding: 0.6rem 1rem; font-size: 0.75rem;
+            display: flex; align-items: center; gap: 0.4rem;
+            transition: all 0.3s;
+        }
+        .badge.unlocked { border-color: var(--yellow); box-shadow: 0 0 10px rgba(255,215,0,0.15); }
+        .badge.locked { opacity: 0.3; filter: grayscale(1); }
+        .badge .icon { font-size: 1.1rem; }
+
+        /* Agent cards */
+        .agents { margin-top: 2rem; }
+        .agents h2 { font-family: 'Space Grotesk', sans-serif; font-size: 1.2rem; color: var(--cyan); margin-bottom: 1rem; }
+        .agent-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }
+        .agent-card {
+            background: var(--glass); border: 1px solid var(--border);
+            border-radius: 12px; padding: 1rem; text-align: center;
+            transition: all 0.3s;
+        }
+        .agent-card:hover { border-color: var(--cyan); box-shadow: 0 0 20px rgba(0,240,255,0.1); }
+        .agent-card .name { font-family: 'Space Grotesk', sans-serif; font-weight: 600; color: var(--cyan); }
+        .agent-card .model { font-size: 0.7rem; color: var(--dim); margin-top: 0.3rem; }
+        .agent-card .desc { font-size: 0.75rem; color: var(--text); margin-top: 0.5rem; }
+        .agent-card .type-badge { font-size: 0.6rem; padding: 0.15rem 0.5rem; border-radius: 20px; margin-top: 0.5rem; display: inline-block; }
+        .agent-card .type-badge.local { background: rgba(0,255,136,0.15); color: var(--green); }
+        .agent-card .type-badge.cloud { background: rgba(255,0,170,0.15); color: var(--magenta); }
+
+        /* Loading */
+        .loading { color: var(--dim); font-style: italic; }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <div class="matrix-bg"></div>
+    <div class="container">
+        <div class="header">
+            <h1>🕸 Spider Web</h1>
+            <div class="subtitle">Opus-orchestrated multi-agent AI platform</div>
+        </div>
+
+        <div class="stats-bar">
+            <div class="stat-card"><div class="value" id="xp-total">—</div><div class="label">Total XP</div></div>
+            <div class="stat-card"><div class="value" id="level">—</div><div class="label">Level</div></div>
+            <div class="stat-card streak"><div class="value" id="streak">—</div><div class="label">Day Streak</div></div>
+            <div class="stat-card local"><div class="value" id="local-pct">—</div><div class="label">Local %</div></div>
+        </div>
+
+        <div class="xp-section">
+            <div class="xp-bar-outer"><div class="xp-bar-inner" id="xp-bar" style="width: 0%"></div></div>
+            <div class="xp-label"><span id="xp-current">0 XP</span><span id="xp-next">Level 1: 100 XP</span></div>
+        </div>
+
+        <div class="chat-section">
+            <div class="chat-box">
+                <div class="chat-messages" id="chat-messages">
+                    <div class="message assistant">
+                        <div class="agent-tag">system</div>
+                        Welcome to Spider Web. Type a message — Opus will route it to the right agent.
+                    </div>
+                </div>
+                <div class="chat-input-area">
+                    <input type="text" id="chat-input" placeholder="Ask anything..." autofocus />
+                    <button id="send-btn" onclick="sendMessage()">Send</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="agents">
+            <h2>Agents</h2>
+            <div class="agent-grid" id="agent-grid"></div>
+        </div>
+
+        <div class="achievements">
+            <h2>Achievements</h2>
+            <div class="badge-grid" id="badge-grid"></div>
+        </div>
+    </div>
+
+    <script>
+        const API = '';
+        let sessionId = null;
+
+        // Load initial data
+        async function init() {
+            await Promise.all([loadStats(), loadAgents(), loadAchievements()]);
+        }
+
+        async function loadStats() {
+            try {
+                const resp = await fetch(`${API}/api/game/stats`);
+                const data = await resp.json();
+                document.getElementById('xp-total').textContent = data.total_xp.toLocaleString();
+                document.getElementById('level').textContent = data.level;
+                document.getElementById('streak').textContent = data.streak.current;
+
+                const sources = data.sources || {};
+                const local = sources.local || 0;
+                const cloud = sources.cloud || 0;
+                const total = local + cloud;
+                document.getElementById('local-pct').textContent = total > 0 ? Math.round(local/total*100) + '%' : '—';
+
+                const pct = data.next_level_total_xp > 0
+                    ? Math.min(100, (data.xp_progress_in_level / (data.xp_progress_in_level + data.xp_to_next_level)) * 100)
+                    : 0;
+                document.getElementById('xp-bar').style.width = pct + '%';
+                document.getElementById('xp-current').textContent = `${data.total_xp.toLocaleString()} XP`;
+                document.getElementById('xp-next').textContent = `Level ${data.level + 1}: ${data.next_level_total_xp.toLocaleString()} XP`;
+            } catch(e) { console.error('Stats load failed:', e); }
+        }
+
+        async function loadAgents() {
+            try {
+                const resp = await fetch(`${API}/api/agents`);
+                const data = await resp.json();
+                const grid = document.getElementById('agent-grid');
+                grid.innerHTML = data.agents.map(a => `
+                    <div class="agent-card">
+                        <div class="name">${a.display_name}</div>
+                        <div class="model">${a.local_model || (a.cloud_models||[]).join(' + ')}</div>
+                        <div class="desc">${a.description}</div>
+                        <span class="type-badge ${a.type}">${a.type}</span>
+                    </div>
+                `).join('');
+            } catch(e) { console.error('Agents load failed:', e); }
+        }
+
+        async function loadAchievements() {
+            try {
+                const resp = await fetch(`${API}/api/game/achievements`);
+                const data = await resp.json();
+                const grid = document.getElementById('badge-grid');
+                grid.innerHTML = data.achievements.map(a => `
+                    <div class="badge ${a.unlocked ? 'unlocked' : 'locked'}" title="${a.description}">
+                        <span class="icon">${a.icon}</span>
+                        <span>${a.name}</span>
+                    </div>
+                `).join('');
+            } catch(e) { console.error('Achievements load failed:', e); }
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('chat-input');
+            const btn = document.getElementById('send-btn');
+            const msg = input.value.trim();
+            if (!msg) return;
+
+            input.value = '';
+            btn.disabled = true;
+
+            // Add user message
+            addMessage('user', msg);
+
+            // Create assistant message placeholder
+            const assistantEl = addMessage('assistant', '<span class="loading">Thinking...</span>');
+            const contentEl = assistantEl.querySelector('.content');
+
+            try {
+                const resp = await fetch(`${API}/api/chat`, {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ message: msg, session_id: sessionId })
+                });
+                const data = await resp.json();
+                sessionId = data.session_id;
+
+                // Parse agent tag from response
+                let text = data.response;
+                let agentName = data.agent || '';
+                if (text.startsWith('*[')) {
+                    const tagEnd = text.indexOf(']*\n');
+                    if (tagEnd > 0) {
+                        agentName = text.substring(2, tagEnd).split('·')[0].trim();
+                        text = text.substring(tagEnd + 3).trim();
+                    }
+                }
+
+                // Render response
+                let html = '';
+                if (agentName) html += `<div class="agent-tag">${agentName}</div>`;
+                html += formatMarkdown(text);
+
+                // XP toast
+                if (data.xp && data.xp.xp_earned) {
+                    const mult = data.xp.multiplier > 1 ? ` (${data.xp.multiplier}x local)` : '';
+                    html += `<div class="xp-toast">+${data.xp.xp_earned} XP${mult}</div>`;
+                }
+                if (data.achievements && data.achievements.length > 0) {
+                    for (const a of data.achievements) {
+                        html += `<div class="xp-toast">${a.icon} ${a.name} unlocked!</div>`;
+                    }
+                }
+
+                contentEl.innerHTML = html;
+
+                // Refresh stats
+                await Promise.all([loadStats(), loadAchievements()]);
+            } catch(e) {
+                contentEl.innerHTML = `<span style="color: #ff4444">Error: ${e.message}</span>`;
+            }
+
+            btn.disabled = false;
+            input.focus();
+            document.getElementById('chat-messages').scrollTop = 999999;
+        }
+
+        function addMessage(role, html) {
+            const messages = document.getElementById('chat-messages');
+            const el = document.createElement('div');
+            el.className = `message ${role}`;
+            el.innerHTML = `<div class="content">${html}</div>`;
+            messages.appendChild(el);
+            messages.scrollTop = messages.scrollHeight;
+            return el;
+        }
+
+        function formatMarkdown(text) {
+            // Basic markdown rendering
+            return text
+                .replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>')
+                .replace(/`([^`]+)`/g, '<code style="background:rgba(0,240,255,0.1);padding:0.1em 0.3em;border-radius:3px">$1</code>')
+                .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*(.+?)\*/g, '<em>$1</em>')
+                .replace(/^### (.+)$/gm, '<h3 style="color:var(--cyan);margin:0.5em 0 0.3em;font-size:0.9rem">$1</h3>')
+                .replace(/^## (.+)$/gm, '<h2 style="color:var(--cyan);margin:0.5em 0 0.3em;font-size:1rem">$1</h2>')
+                .replace(/^- (.+)$/gm, '• $1<br>')
+                .replace(/\n/g, '<br>');
+        }
+
+        // Enter to send
+        document.getElementById('chat-input').addEventListener('keydown', e => {
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+        });
+
+        init();
+    </script>
+</body>
+</html>

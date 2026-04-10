@@ -1,19 +1,25 @@
-"""Chat API endpoints."""
+"""Chat API endpoints with gamification integration."""
 from __future__ import annotations
 
 import json
+import logging
 import uuid
+from datetime import datetime
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
+from agentic_hub.config import load_models_config
 from agentic_hub.core.memory import ConversationMemory, Message
-from agentic_hub.core.orchestrator import Orchestrator
+from agentic_hub.core.orchestrator import Orchestrator, AGENT_MAP
+from agentic_hub.gamification.achievements import AchievementChecker
+from agentic_hub.gamification.engine import GamificationEngine
+from agentic_hub.models.database import get_session_factory
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["chat"])
 
-# In-memory session store (will be replaced with Redis/Postgres in gamification phase)
 _sessions: dict[str, ConversationMemory] = {}
 
 
@@ -27,6 +33,8 @@ class ChatResponse(BaseModel):
     response: str
     route: str = ""
     agent: str = ""
+    xp: dict | None = None
+    achievements: list[dict] | None = None
 
 
 def _get_or_create_session(session_id: str | None) -> tuple[str, ConversationMemory]:
@@ -38,35 +46,93 @@ def _get_or_create_session(session_id: str | None) -> tuple[str, ConversationMem
     return sid, mem
 
 
+def _resolve_agent_xp(agent_name: str) -> tuple[int, str]:
+    """Get base XP and source for an agent."""
+    config = load_models_config()
+    if agent_name == "code_team":
+        ct = config.get("code_team", {})
+        return ct.get("xp_base", 20), "cloud"
+    if agent_name == "opus":
+        return 10, "cloud"
+    agent_cfg = config.get("agents", {}).get(agent_name, {})
+    return agent_cfg.get("xp_base", 5), "local"
+
+
+async def _award_gamification(agent_name: str, source: str, base_xp: int) -> tuple[dict, list[dict]]:
+    """Award XP and check achievements. Returns (xp_info, new_achievements)."""
+    try:
+        engine = GamificationEngine()
+        checker = AchievementChecker()
+        factory = get_session_factory()
+
+        async with factory() as session:
+            xp_info = await engine.award_xp(
+                session=session,
+                agent=agent_name,
+                base_xp=base_xp,
+                reason="chat_completion",
+                source=source,
+            )
+
+            new_achievements = await checker.check_and_unlock(
+                session=session,
+                agent=agent_name,
+                source=source,
+                total_xp=xp_info["total_xp"],
+                level=xp_info["level"],
+                current_streak=xp_info["current_streak"],
+                hour=datetime.now().hour,
+            )
+
+            await session.commit()
+
+        return xp_info, [
+            {"key": a.key, "name": a.name, "description": a.description, "icon": a.icon}
+            for a in new_achievements
+        ]
+    except Exception as e:
+        logger.warning(f"Gamification error (non-fatal): {e}")
+        return {}, []
+
+
 @router.post("/chat")
 async def chat(req: ChatRequest):
-    """Non-streaming chat endpoint."""
+    """Non-streaming chat endpoint with gamification."""
     sid, memory = _get_or_create_session(req.session_id)
     orchestrator = Orchestrator()
 
-    # Add user message to history
     await memory.add(Message(role="user", content=req.message))
 
-    # Process through orchestrator
     full_response = []
+    agent_name = "oracle"
     async for chunk in orchestrator.process(
         req.message,
         conversation_history=memory.get_history(last_n=10),
     ):
         full_response.append(chunk)
+        # Detect agent from routing indicator
+        if chunk.startswith("*[") and "·" in chunk:
+            agent_name = chunk.split("[")[1].split("·")[0].strip()
 
     response_text = "".join(full_response)
     await memory.add(Message(role="assistant", content=response_text))
 
+    # Award XP
+    base_xp, source = _resolve_agent_xp(agent_name)
+    xp_info, new_achievements = await _award_gamification(agent_name, source, base_xp)
+
     return ChatResponse(
         session_id=sid,
         response=response_text,
+        agent=agent_name,
+        xp=xp_info,
+        achievements=new_achievements,
     )
 
 
 @router.get("/chat/stream")
 async def chat_stream(request: Request, message: str, session_id: str | None = None):
-    """SSE streaming chat endpoint."""
+    """SSE streaming chat endpoint with gamification."""
     sid, memory = _get_or_create_session(session_id)
     orchestrator = Orchestrator()
 
@@ -74,11 +140,16 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
 
     async def event_generator():
         full_response = []
+        agent_name = "oracle"
+
         async for chunk in orchestrator.process(
             message,
             conversation_history=memory.get_history(last_n=10),
         ):
             full_response.append(chunk)
+            if chunk.startswith("*[") and "·" in chunk:
+                agent_name = chunk.split("[")[1].split("·")[0].strip()
+
             yield {
                 "event": "token",
                 "data": json.dumps({"text": chunk, "session_id": sid}),
@@ -87,9 +158,22 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
         response_text = "".join(full_response)
         await memory.add(Message(role="assistant", content=response_text))
 
+        # Award XP
+        base_xp, source = _resolve_agent_xp(agent_name)
+        xp_info, new_achievements = await _award_gamification(agent_name, source, base_xp)
+
         yield {
             "event": "done",
-            "data": json.dumps({"session_id": sid, "full_response": response_text}),
+            "data": json.dumps({
+                "session_id": sid,
+                "full_response": response_text,
+                "agent": agent_name,
+                "xp": xp_info,
+                "achievements": [
+                    {"key": a["key"], "name": a["name"], "icon": a["icon"]}
+                    for a in new_achievements
+                ],
+            }),
         }
 
     return EventSourceResponse(event_generator())

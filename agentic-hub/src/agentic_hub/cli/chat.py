@@ -52,6 +52,27 @@ async def _stream_chat(message: str, session_id: str | None) -> tuple[str, str]:
                             result_session_id = data.get("session_id", "")
                     elif current_event == "done":
                         result_session_id = data.get("session_id", result_session_id)
+                        # Show XP earned
+                        xp = data.get("xp", {})
+                        if xp and xp.get("xp_earned"):
+                            xp_text = f"+{xp['xp_earned']} XP"
+                            if xp.get("streak_bonus"):
+                                xp_text += f" (+{xp['streak_bonus']} streak)"
+                            mult = xp.get("multiplier", 1.0)
+                            if mult > 1.0:
+                                xp_text += f" [dim]({mult}x local bonus)[/dim]"
+                            console.print(
+                                f"\n[dim cyan]  {xp_text}  ·  "
+                                f"Lvl {xp.get('level', 0)}  ·  "
+                                f"{xp.get('total_xp', 0):,} XP total[/dim cyan]"
+                            )
+                        # Show new achievements
+                        achievements = data.get("achievements", [])
+                        for ach in achievements:
+                            console.print(
+                                f"  [bold yellow]{ach.get('icon', '🏆')} Achievement Unlocked: "
+                                f"{ach.get('name', '')}[/bold yellow]"
+                            )
 
     return full_text, result_session_id
 

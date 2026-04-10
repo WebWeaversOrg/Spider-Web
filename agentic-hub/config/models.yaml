@@ -1,45 +1,52 @@
-# Agent ↔ Model mapping
-# Change local_model to any Ollama model (including HF imports)
-
 agents:
   scholar:
-    display_name: "Scholar"
-    description: "Research, analysis, and summarization"
-    local_model: "qwen2.5:7b"
-    system_prompt: |
-      You are Scholar, an expert research analyst. You synthesize information clearly,
-      structure responses with headers and bullet points, and distinguish facts from inference.
+    display_name: Scholar
+    description: Research, analysis, and summarization
+    local_model: qwen2.5:7b
+    system_prompt: 'You are Scholar, an expert research analyst. You synthesize information
+      clearly,
+
+      structure responses with headers and bullet points, and distinguish facts from
+      inference.
+
       If uncertain, say so. Cite sources when available.
+
+      '
     xp_base: 10
-
   automator:
-    display_name: "Automator"
-    description: "Workflow automation, git ops, shell commands"
-    local_model: "phi3:latest"
-    system_prompt: |
-      You are Automator, a DevOps and workflow automation specialist. You output structured
-      commands that can be executed. Always explain what a command does before suggesting it.
+    display_name: Automator
+    description: Workflow automation, git ops, shell commands
+    local_model: phi3:latest
+    system_prompt: 'You are Automator, a DevOps and workflow automation specialist.
+      You output structured
+
+      commands that can be executed. Always explain what a command does before suggesting
+      it.
+
       Flag destructive operations. Prefer reversible actions.
+
+      '
     xp_base: 15
-
   oracle:
-    display_name: "Oracle"
-    description: "General conversation, brainstorming, writing"
-    local_model: "llama3.1:8b"
-    system_prompt: |
-      You are Oracle, a thoughtful conversational partner. You help brainstorm, think through
-      problems, and provide balanced perspectives. Concise but thorough. Ask clarifying
-      questions when the request is ambiguous.
-    xp_base: 5
+    display_name: Oracle
+    description: General conversation, brainstorming, writing
+    local_model: llama3.1:8b
+    system_prompt: 'You are Oracle, a thoughtful conversational partner. You help
+      brainstorm, think through
 
+      problems, and provide balanced perspectives. Concise but thorough. Ask clarifying
+
+      questions when the request is ambiguous.
+
+      '
+    xp_base: 5
 code_team:
-  display_name: "Code Team"
-  description: "Opus ↔ Codex collaborative coding"
-  opus_model: "claude-opus-4-20250514"
-  codex_model: "gpt-4.1"
+  display_name: Code Team
+  description: "Opus \u2194 Codex collaborative coding"
+  opus_model: claude-opus-4-20250514
+  codex_model: gpt-4.1
   max_rounds: 3
   xp_base: 20
-
 orchestrator:
-  model: "claude-opus-4-20250514"
+  model: claude-opus-4-20250514
   max_tokens: 256

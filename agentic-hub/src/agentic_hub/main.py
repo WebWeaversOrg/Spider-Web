@@ -4,11 +4,16 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from agentic_hub.api.agents import router as agents_router
 from agentic_hub.api.chat import router as chat_router
+from agentic_hub.api.gamification import router as game_router
 from agentic_hub.api.models import router as models_router
 from agentic_hub.core.ollama_client import get_ollama
 
@@ -57,8 +62,17 @@ app.add_middleware(
 app.include_router(chat_router)
 app.include_router(agents_router)
 app.include_router(models_router)
+app.include_router(game_router)
+
+
+STATIC_DIR = Path(__file__).parent / "static"
 
 
 @app.get("/health")
 async def health():
     return {"status": "ok", "service": "spider-web"}
+
+
+@app.get("/")
+async def serve_ui():
+    return FileResponse(STATIC_DIR / "index.html")

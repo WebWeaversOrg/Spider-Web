@@ -1,6 +1,12 @@
 """Main CLI application — the `hub` command."""
 from __future__ import annotations
 
+import subprocess
+import sys
+import time
+import webbrowser
+
+import httpx
 import typer
 
 from agentic_hub.cli.chat import chat_command
@@ -12,15 +18,81 @@ from agentic_hub.cli.setup import needs_setup, run_setup
 app = typer.Typer(
     name="hub",
     help="Spider Web — Local multi-agent AI platform with Opus orchestration",
-    no_args_is_help=True,
+    invoke_without_command=True,
 )
 
 
-@app.callback()
-def main_callback():
-    """Check for first-launch setup before any command."""
+@app.callback(invoke_without_command=True)
+def main_callback(ctx: typer.Context):
+    """Spider Web — auto-launches the server and web UI when run with no args."""
     if needs_setup():
         run_setup()
+
+    # If a subcommand is being invoked, let it handle things
+    if ctx.invoked_subcommand is not None:
+        return
+
+    # No subcommand — launch the full Spider Web experience
+    _launch_spider_web()
+
+
+def _is_server_running() -> bool:
+    try:
+        resp = httpx.get("http://localhost:8420/health", timeout=3)
+        return resp.status_code == 200
+    except Exception:
+        return False
+
+
+def _launch_spider_web():
+    """Start the API server and open the web UI."""
+    from rich.console import Console
+    from rich.panel import Panel
+    console = Console()
+
+    console.print(
+        Panel(
+            "[bold cyan]🕸  Spider Web[/bold cyan]\n"
+            "[dim]Starting your multi-agent AI platform...[/dim]",
+            border_style="cyan",
+        )
+    )
+
+    if not _is_server_running():
+        console.print("[dim]Starting API server on :8420...[/dim]")
+        # Start server in background
+        subprocess.Popen(
+            [sys.executable, "-m", "uvicorn", "agentic_hub.main:app",
+             "--host", "0.0.0.0", "--port", "8420"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+        # Wait for server to be ready
+        for _ in range(20):
+            time.sleep(0.5)
+            if _is_server_running():
+                break
+        else:
+            console.print("[red]Server failed to start. Run 'hub serve' for details.[/red]")
+            raise typer.Exit(1)
+
+        console.print("[green]✓ Server running on http://localhost:8420[/green]")
+    else:
+        console.print("[green]✓ Server already running[/green]")
+
+    # Open web UI
+    web_url = "http://localhost:8420"
+    console.print(f"[dim]Opening {web_url} in browser...[/dim]")
+    webbrowser.open(web_url)
+
+    console.print()
+    console.print("[dim]Other commands:[/dim]")
+    console.print("  [bold]hub chat[/bold]      — CLI chat REPL")
+    console.print("  [bold]hub stats[/bold]     — Gamification stats")
+    console.print("  [bold]hub agents list[/bold] — Show agents")
+    console.print("  [bold]hub models list[/bold] — Show models")
+    console.print()
 
 
 # Register sub-commands

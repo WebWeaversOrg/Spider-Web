@@ -13,11 +13,8 @@ ENV_PATH = Path(__file__).parent.parent.parent.parent / ".env"
 
 
 def needs_setup() -> bool:
-    """Check if first-launch setup is needed."""
-    if not ENV_PATH.exists():
-        return True
-    content = ENV_PATH.read_text()
-    return "ANTHROPIC_API_KEY=" not in content or "sk-ant-" not in content
+    """Check if first-launch setup is needed. Only triggers if .env doesn't exist at all."""
+    return not ENV_PATH.exists()
 
 
 def run_setup() -> None:
