@@ -138,6 +138,16 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 .sp-fill.red{background:var(--red)}.sp-fill.grn{background:var(--green)}.sp-fill.teal{background:var(--teal)}.sp-fill.amb{background:var(--amber)}
 /* Achievement popup */
 .hud-ach{border-top:1px solid var(--border);padding-top:0.3rem;display:flex;flex-wrap:wrap;gap:0.25rem}
+/* Conversations list */
+.hud-convos{border-top:1px solid var(--border);padding-top:0.5rem;margin-top:0.3rem;flex:1;min-height:0;display:flex;flex-direction:column}
+.hud-convos .hc-title{font-family:'Space Grotesk';font-size:0.5rem;text-transform:uppercase;letter-spacing:2px;color:var(--red);margin-bottom:0.4rem;display:flex;justify-content:space-between;align-items:center}
+.hud-convos .hc-new{background:none;border:1px solid var(--border2);color:var(--dim);padding:0.1rem 0.4rem;border-radius:2px;font-size:0.5rem;cursor:pointer;font-family:'Space Grotesk';letter-spacing:1px}
+.hud-convos .hc-new:hover{color:var(--red);border-color:var(--red)}
+.hud-convos .hc-list{overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:0.2rem}
+.conv-item{padding:0.35rem 0.5rem;border-radius:3px;cursor:pointer;font-size:0.6rem;color:var(--dim);border:1px solid transparent;transition:all 0.2s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conv-item:hover{background:rgba(196,30,58,0.05);border-color:var(--border);color:var(--bone)}
+.conv-item.active{background:var(--red-dim);border-color:rgba(196,30,58,0.2);color:var(--bone)}
+.conv-item .ci-time{font-size:0.45rem;color:var(--dim2);margin-left:0.3rem}
 .hud-badge{font-size:0.6rem;padding:0.25rem 0.5rem;background:var(--red-dim);border:1px solid rgba(196,30,58,0.25);border-radius:3px;display:flex;align-items:center;gap:0.25rem;animation:badgePop 0.5s ease}
 @keyframes badgePop{0%{transform:scale(0.5);opacity:0}100%{transform:scale(1);opacity:1}}
 /* XP flash animation on earn */
@@ -374,6 +384,10 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
                 <div class="sp-row"><span>Fuel</span><div class="sp-bar"><div class="sp-fill teal" id="sys-fuel" style="width:0%"></div></div></div>
             </div>
             <div class="hud-ach" id="hud-ach"></div>
+            <div class="hud-convos">
+                <div class="hc-title"><span>Conversations</span><button class="hc-new" onclick="newConvo()">+ New</button></div>
+                <div class="hc-list" id="convo-list"></div>
+            </div>
         </div>
         <div class="ship-name">S.S. <b>Spider Web</b> // 蜘蛛の巣号</div>
     </div>
@@ -765,26 +779,96 @@ function copyCode(btn,id){
     });
 }
 
-// ===== CONVERSATION PERSISTENCE =====
+// ===== CONVERSATION MANAGEMENT =====
+let convos=JSON.parse(localStorage.getItem('sw-convos')||'[]');
+let activeConvo=localStorage.getItem('sw-active-convo')||null;
+
 function saveChat(){
     const msgs=document.getElementById('chat-msgs');
-    localStorage.setItem('sw-chat',msgs.innerHTML);
-    if(sid)localStorage.setItem('sw-sid',sid);
-}
-function loadChat(){
-    const saved=localStorage.getItem('sw-chat');
-    const savedSid=localStorage.getItem('sw-sid');
-    if(saved){
-        document.getElementById('chat-msgs').innerHTML=saved;
-        if(savedSid)sid=savedSid;
+    const html=msgs.innerHTML;
+    if(!activeConvo){
+        // Create new conversation entry
+        activeConvo='c_'+Date.now();
+        // Auto-title from first user message
+        const firstMsg=msgs.querySelector('.msg.user .msg-body');
+        const title=firstMsg?firstMsg.textContent.slice(0,40):'New conversation';
+        convos.unshift({id:activeConvo, title, time:Date.now(), sid:sid});
     }
+    // Update existing convo
+    const c=convos.find(x=>x.id===activeConvo);
+    if(c){c.sid=sid;c.time=Date.now()}
+    localStorage.setItem('sw-convo-'+activeConvo, html);
+    localStorage.setItem('sw-convos', JSON.stringify(convos));
+    localStorage.setItem('sw-active-convo', activeConvo);
+    renderConvoList();
 }
-function newChat(){
+
+function loadChat(){
+    activeConvo=localStorage.getItem('sw-active-convo')||null;
+    if(activeConvo){
+        const html=localStorage.getItem('sw-convo-'+activeConvo);
+        if(html) document.getElementById('chat-msgs').innerHTML=html;
+        const c=convos.find(x=>x.id===activeConvo);
+        if(c&&c.sid) sid=c.sid;
+    }
+    renderConvoList();
+}
+
+function switchConvo(id){
+    // Save current first
+    if(activeConvo){
+        localStorage.setItem('sw-convo-'+activeConvo, document.getElementById('chat-msgs').innerHTML);
+    }
+    activeConvo=id;
+    localStorage.setItem('sw-active-convo', id);
+    const html=localStorage.getItem('sw-convo-'+id);
+    if(html) document.getElementById('chat-msgs').innerHTML=html;
+    const c=convos.find(x=>x.id===id);
+    sid=c?.sid||null;
+    renderConvoList();
+    scr();
+}
+
+function newConvo(){
+    // Save current
+    if(activeConvo){
+        localStorage.setItem('sw-convo-'+activeConvo, document.getElementById('chat-msgs').innerHTML);
+    }
     if(sid)fetch(`${A}/api/chat/${sid}`,{method:'DELETE'}).catch(()=>{});
-    sid=null;
-    localStorage.removeItem('sw-chat');
-    localStorage.removeItem('sw-sid');
+    activeConvo=null; sid=null;
     document.getElementById('chat-msgs').innerHTML='<div class="msg assistant"><div class="tag system">いらっしゃいませ</div><div class="msg-body">New conversation. What do you need?</div></div>';
+    renderConvoList();
+}
+// Keep old newChat for the + New button in chat header
+function newChat(){newConvo()}
+
+function deleteConvo(id,e){
+    e.stopPropagation();
+    convos=convos.filter(x=>x.id!==id);
+    localStorage.removeItem('sw-convo-'+id);
+    localStorage.setItem('sw-convos',JSON.stringify(convos));
+    if(activeConvo===id){activeConvo=null;newConvo()}
+    renderConvoList();
+}
+
+function renderConvoList(){
+    const list=document.getElementById('convo-list');
+    if(!list)return;
+    list.innerHTML=convos.slice(0,20).map(c=>{
+        const active=c.id===activeConvo?'active':'';
+        const ago=timeAgo(c.time);
+        return `<div class="conv-item ${active}" onclick="switchConvo('${c.id}')" title="${c.title}">
+            ${c.title}<span class="ci-time">${ago}</span>
+        </div>`;
+    }).join('')||'<div style="font-size:0.55rem;color:var(--dim2);padding:0.5rem">No conversations yet</div>';
+}
+
+function timeAgo(ts){
+    const d=Date.now()-ts;
+    if(d<60000)return 'now';
+    if(d<3600000)return Math.floor(d/60000)+'m';
+    if(d<86400000)return Math.floor(d/3600000)+'h';
+    return Math.floor(d/86400000)+'d';
 }
 document.getElementById('chat-in').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
 
