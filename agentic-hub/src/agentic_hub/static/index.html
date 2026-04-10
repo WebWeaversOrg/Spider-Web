@@ -71,11 +71,24 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 
 /* Ship rooms */
 .s-room{
-    position:absolute;border:1px solid rgba(196,30,58,0.15);
-    background:rgba(0,0,0,0.5);z-index:2;transition:all 0.3s;overflow:hidden;
+    position:absolute;border:2px solid rgba(196,30,58,0.2);
+    background:rgba(15,15,18,0.85);z-index:2;transition:all 0.3s;overflow:hidden;
 }
-.s-room:hover{border-color:rgba(196,30,58,0.35)}
+.s-room:hover{border-color:rgba(196,30,58,0.4)}
 .s-room.active{border-color:rgba(34,197,94,0.5);box-shadow:0 0 20px rgba(34,197,94,0.05)}
+/* Floor tiles per room */
+.s-room .floor{position:absolute;inset:0;opacity:0.12;pointer-events:none;
+    background-size:16px 16px;
+    background-image:linear-gradient(rgba(255,255,255,0.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.05) 1px,transparent 1px)}
+.s-room.fl-teal .floor{background-color:rgba(45,212,191,0.15)}
+.s-room.fl-purple .floor{background-color:rgba(123,45,139,0.15)}
+.s-room.fl-amber .floor{background-color:rgba(245,158,11,0.15)}
+.s-room.fl-red .floor{background-color:rgba(196,30,58,0.15)}
+.s-room.fl-green .floor{background-color:rgba(34,197,94,0.12)}
+/* Furniture items */
+.furn{position:absolute;font-size:0.65rem;opacity:0.5;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.5))}
+.furn.big{font-size:0.85rem}
+.furn.sm{font-size:0.5rem;opacity:0.35}
 .s-room .r-name{position:absolute;top:5px;left:7px;font-size:0.5rem;font-family:'Space Grotesk',sans-serif;font-weight:700;letter-spacing:1.5px;text-transform:uppercase}
 .s-room .r-jp{position:absolute;top:4px;right:6px;font-family:'Noto Sans JP';font-size:0.5rem;color:var(--dim2)}
 .s-room .r-model{position:absolute;bottom:4px;left:7px;font-size:0.45rem;color:var(--dim)}
@@ -243,20 +256,26 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
             <div class="edit-grid"></div>
             <svg class="corr-svg" id="corr-svg" width="720" height="320"></svg>
 
-            <div class="s-room" id="room-cockpit"><div class="r-name" style="color:var(--red)">Cockpit</div><div class="r-jp">操縦室</div><div class="r-model">opus · captain</div><div class="r-pips"><div class="pip on"></div><div class="pip on"></div><div class="pip on"></div></div>
+            <div class="s-room fl-red" id="room-cockpit"><div class="floor"></div><div class="r-name" style="color:var(--red)">Cockpit</div><div class="r-jp">操縦室</div><div class="r-model">opus · captain</div><div class="r-pips"><div class="pip on"></div><div class="pip on"></div><div class="pip on"></div></div>
+                <div class="furn big" style="top:18px;right:8px">🖥️</div><div class="furn sm" style="bottom:18px;right:12px">📡</div><div class="furn sm" style="top:40px;right:28px">🎛️</div>
                 <div class="crew working cr-opus" style="top:30px;left:40px"><div class="bubble">routing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div></div><div class="badge">👑</div><div class="arm-l"></div><div class="arm-r"></div><div class="torso"></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></div><div class="c-shadow"></div><div class="c-tag">Opus</div></div>
             </div>
-            <div class="s-room" id="room-scholar"><div class="r-name" style="color:var(--teal)">Sensors</div><div class="r-jp">書斎</div><div class="r-model" id="rm-scholar">qwen2.5:7b</div><div class="r-pips" id="rp-scholar"></div>
+            <div class="s-room fl-teal" id="room-scholar"><div class="floor"></div><div class="r-name" style="color:var(--teal)">Sensors</div><div class="r-jp">書斎</div><div class="r-model" id="rm-scholar">qwen2.5:7b</div><div class="r-pips" id="rp-scholar"></div>
+                <div class="furn" style="top:18px;right:8px">📚</div><div class="furn" style="bottom:20px;right:10px">📜</div><div class="furn sm" style="top:40px;right:30px">🔬</div><div class="furn big" style="bottom:22px;left:8px">🖥️</div><div class="furn sm" style="top:20px;left:35px">🌿</div>
                 <div class="crew idle cr-scholar" id="crew-scholar" style="top:35px;left:50px"><div class="bubble">📚 researching...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div></div><div class="badge">🔍</div><div class="arm-l"></div><div class="arm-r"></div><div class="torso"></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></div><div class="c-shadow"></div><div class="c-tag">Scholar</div></div>
             </div>
-            <div class="s-room" id="room-oracle"><div class="r-name" style="color:var(--purple)">Bridge</div><div class="r-jp">茶室</div><div class="r-model" id="rm-oracle">llama3.1:8b</div><div class="r-pips" id="rp-oracle"></div>
+            <div class="s-room fl-purple" id="room-oracle"><div class="floor"></div><div class="r-name" style="color:var(--purple)">Bridge</div><div class="r-jp">茶室</div><div class="r-model" id="rm-oracle">llama3.1:8b</div><div class="r-pips" id="rp-oracle"></div>
+                <div class="furn" style="top:20px;right:10px">🍵</div><div class="furn sm" style="top:38px;right:28px">🕯️</div><div class="furn big" style="bottom:20px;right:8px">💻</div><div class="furn sm" style="bottom:22px;left:10px">🪷</div><div class="furn sm" style="top:18px;left:30px">🌸</div>
                 <div class="crew idle cr-oracle" id="crew-oracle" style="top:35px;left:50px"><div class="bubble">🍵 thinking...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div></div><div class="badge">✨</div><div class="arm-l"></div><div class="arm-r"></div><div class="torso"></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></div><div class="c-shadow"></div><div class="c-tag">Oracle</div></div>
             </div>
-            <div class="s-room" id="room-ops" style="border-color:rgba(196,30,58,0.2)"><div class="r-name" style="color:var(--red)">Ops Center</div><div class="r-jp">作業室</div><div class="r-model" style="color:var(--dim)">workstation</div><div class="r-pips"><div class="pip on"></div><div class="pip on"></div><div class="pip on"></div><div class="pip on"></div></div></div>
-            <div class="s-room" id="room-automator"><div class="r-name" style="color:var(--amber)">Engines</div><div class="r-jp">工房</div><div class="r-model" id="rm-automator">phi3</div><div class="r-pips" id="rp-automator"></div>
+            <div class="s-room fl-red" id="room-ops" style="border-color:rgba(196,30,58,0.25)"><div class="floor"></div><div class="r-name" style="color:var(--red)">Ops Center</div><div class="r-jp">作業室</div><div class="r-model" style="color:var(--dim)">workstation</div><div class="r-pips"><div class="pip on"></div><div class="pip on"></div><div class="pip on"></div><div class="pip on"></div></div>
+                <div class="furn big" style="top:18px;left:10px">🖥️</div><div class="furn big" style="top:18px;right:10px">🖥️</div><div class="furn" style="bottom:20px;left:50%;transform:translateX(-50%)">📊</div><div class="furn sm" style="top:50px;left:50%;transform:translateX(-50%)">☕</div><div class="furn sm" style="bottom:18px;left:10px">🌿</div><div class="furn sm" style="bottom:18px;right:10px">🌿</div></div>
+            <div class="s-room fl-amber" id="room-automator"><div class="floor"></div><div class="r-name" style="color:var(--amber)">Engines</div><div class="r-jp">工房</div><div class="r-model" id="rm-automator">phi3</div><div class="r-pips" id="rp-automator"></div>
+                <div class="furn big" style="top:20px;right:8px">⚙️</div><div class="furn" style="bottom:22px;right:12px">🔧</div><div class="furn sm" style="top:42px;left:10px">🔩</div><div class="furn big" style="bottom:20px;left:8px">💻</div><div class="furn sm" style="top:18px;left:30px">📟</div>
                 <div class="crew idle cr-auto" id="crew-automator" style="top:38px;left:50px"><div class="bubble">⚙️ executing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div></div><div class="badge">🔧</div><div class="arm-l"></div><div class="arm-r"></div><div class="torso"></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></div><div class="c-shadow"></div><div class="c-tag">Auto</div></div>
             </div>
-            <div class="s-room" id="room-code_team"><div class="r-name" style="color:var(--red)">Weapons</div><div class="r-jp">作戦室</div><div class="r-model">opus + codex</div><div class="r-pips"><div class="pip on"></div><div class="pip on"></div></div>
+            <div class="s-room fl-green" id="room-code_team"><div class="floor"></div><div class="r-name" style="color:var(--red)">Weapons</div><div class="r-jp">作戦室</div><div class="r-model">opus + codex</div><div class="r-pips"><div class="pip on"></div><div class="pip on"></div></div>
+                <div class="furn big" style="top:16px;right:8px">🖥️</div><div class="furn big" style="bottom:16px;right:8px">🖥️</div><div class="furn sm" style="top:50%;left:8px;transform:translateY(-50%)">⚡</div><div class="furn sm" style="top:18px;left:30px">📋</div><div class="furn sm" style="bottom:18px;left:30px">📋</div>
                 <div class="crew idle cr-opus" style="top:30px;left:25px"><div class="bubble">🗡️ debating...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div></div><div class="badge">🧠</div><div class="arm-l"></div><div class="arm-r"></div><div class="torso"></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></div><div class="c-shadow"></div><div class="c-tag">Opus</div></div>
                 <div class="crew idle cr-codex" style="top:70px;left:65px"><div class="bubble">💻 coding...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div></div><div class="badge">💻</div><div class="arm-l"></div><div class="arm-r"></div><div class="torso"></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></div><div class="c-shadow"></div><div class="c-tag">Codex</div></div>
             </div>
