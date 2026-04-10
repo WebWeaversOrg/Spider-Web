@@ -387,6 +387,26 @@
         @keyframes armWorkL { 0%,100%{transform:rotate(0)} 50%{transform:rotate(-15deg)} }
         @keyframes armWorkR { 0%,100%{transform:rotate(0)} 50%{transform:rotate(15deg)} }
 
+        /* Walking animation — legs alternate, slight bounce */
+        .crew.walking { animation:none; }
+        .crew.walking .char-body .leg:first-child { animation:legWalkL 0.35s ease-in-out infinite; }
+        .crew.walking .char-body .leg:last-child { animation:legWalkR 0.35s ease-in-out infinite; }
+        @keyframes legWalkL { 0%,100%{transform:rotate(-12deg)} 50%{transform:rotate(12deg)} }
+        @keyframes legWalkR { 0%,100%{transform:rotate(12deg)} 50%{transform:rotate(-12deg)} }
+        .crew.walking .char-body .arm-l { animation:armWalkL 0.35s ease-in-out infinite; }
+        .crew.walking .char-body .arm-r { animation:armWalkR 0.35s ease-in-out infinite; }
+        @keyframes armWalkL { 0%,100%{transform:rotate(10deg)} 50%{transform:rotate(-10deg)} }
+        @keyframes armWalkR { 0%,100%{transform:rotate(-10deg)} 50%{transform:rotate(10deg)} }
+        .crew.walking .thought { opacity:1; }
+
+        /* Walking footprints trail */
+        .footprint {
+            position:absolute; width:4px; height:4px; border-radius:50%;
+            background:rgba(255,179,71,0.15); pointer-events:none;
+            animation:footFade 1.5s ease-out forwards;
+        }
+        @keyframes footFade { to{opacity:0;transform:scale(0.3)} }
+
         /* Color themes per agent */
         .crew-opus .head { border-color:var(--amber); }
         .crew-opus .torso { background:var(--amber); }
@@ -740,6 +760,14 @@
             <!-- Dynamic corridor SVG -->
             <svg class="corridor-svg" id="corridor-svg" width="700" height="340"></svg>
 
+            <!-- OPS CENTER — shared work room where agents go when tasked -->
+            <div class="ship-room" id="room-ops" style="position:absolute;border-color:rgba(255,215,0,0.2);background:rgba(255,215,0,0.02)">
+                <div class="room-label" style="color:var(--gold)">Ops Center</div>
+                <div class="room-jp-label">作業室</div>
+                <div class="room-model" style="color:var(--gold);opacity:0.4">active workstation</div>
+                <div class="room-power"><div class="power-pip on"></div><div class="power-pip on"></div><div class="power-pip on"></div><div class="power-pip on"></div></div>
+            </div>
+
             <!-- COCKPIT — Orchestrator (Opus brain) -->
             <div class="ship-room room-cockpit active" id="room-cockpit">
                 <div class="room-label" style="color:var(--amber)">Cockpit</div>
@@ -1036,16 +1064,17 @@ async function loadFullStats(){
 
 const DEFAULT_LAYOUT = {
     cockpit:   {x:10,  y:120, w:110, h:100},
-    scholar:   {x:180, y:30,  w:150, h:120},
-    oracle:    {x:180, y:190, w:150, h:120},
-    automator: {x:390, y:105, w:140, h:130},
-    code_team: {x:540, y:40,  w:140, h:260},
+    scholar:   {x:160, y:10,  w:140, h:110},
+    oracle:    {x:160, y:220, w:140, h:110},
+    ops:       {x:340, y:110, w:130, h:120},
+    automator: {x:500, y:10,  w:140, h:120},
+    code_team: {x:500, y:210, w:140, h:120},
 };
 
 const ROOM_CONNECTIONS = [
     ['cockpit','scholar'], ['cockpit','oracle'],
-    ['scholar','automator'], ['oracle','automator'],
-    ['automator','code_team'],
+    ['scholar','ops'], ['oracle','ops'],
+    ['ops','automator'], ['ops','code_team'],
 ];
 
 let shipLayout = {};
@@ -1248,6 +1277,152 @@ async function loadShipSystems(){
     }catch(e){}
 }
 
+// ===== GATHER-STYLE AGENT MOVEMENT =====
+
+// Which room each agent calls home
+const CREW_HOME_ROOM = {
+    scholar:'scholar', oracle:'oracle', automator:'automator'
+};
+// All agents walk to ops center to work
+const WORK_ROOM = 'ops';
+
+// BFS pathfinding through room graph
+function findPath(from, to){
+    if(from===to) return [to];
+    const adj={};
+    for(const[a,b] of ROOM_CONNECTIONS){ (adj[a]=adj[a]||[]).push(b); (adj[b]=adj[b]||[]).push(a); }
+    const queue=[[from,[from]]];
+    const visited=new Set([from]);
+    while(queue.length){
+        const[node,path]=queue.shift();
+        for(const nb of (adj[node]||[])){
+            if(visited.has(nb)) continue;
+            const newPath=[...path,nb];
+            if(nb===to) return newPath;
+            visited.add(nb);
+            queue.push([nb,newPath]);
+        }
+    }
+    return [from,to]; // fallback direct
+}
+
+// Get center of a room from layout
+function roomCenter(roomId){
+    const r=shipLayout[roomId];
+    if(!r) return {x:350,y:170};
+    return {x:r.x+r.w/2, y:r.y+r.h/2};
+}
+
+// Animate a crew element walking from point A to B via waypoints
+function walkCrew(crewEl, waypoints, onArrive){
+    if(!crewEl||!waypoints.length) return;
+    crewEl.classList.remove('idle','working');
+    crewEl.classList.add('walking');
+    // Update thought
+    const thought=crewEl.querySelector('.thought');
+    if(thought) thought.textContent='🚶 on my way...';
+
+    // Remove from parent and add to ship-hull for absolute positioning
+    const hull=document.getElementById('ship-hull');
+    const wasParent=crewEl.parentElement;
+    if(wasParent!==hull){
+        // Get current position relative to hull
+        const hullRect=hull.getBoundingClientRect();
+        const crewRect=crewEl.getBoundingClientRect();
+        crewEl.style.position='absolute';
+        crewEl.style.left=(crewRect.left-hullRect.left)+'px';
+        crewEl.style.top=(crewRect.top-hullRect.top)+'px';
+        hull.appendChild(crewEl);
+    }
+
+    let wpIdx=0;
+    const SPEED=1.5; // pixels per frame (~90px/sec at 60fps)
+
+    function step(){
+        if(wpIdx>=waypoints.length){
+            crewEl.classList.remove('walking');
+            crewEl.classList.add('working');
+            if(onArrive) onArrive();
+            return;
+        }
+        const target=waypoints[wpIdx];
+        const cx=parseFloat(crewEl.style.left)||0;
+        const cy=parseFloat(crewEl.style.top)||0;
+        const dx=target.x-cx, dy=target.y-cy;
+        const dist=Math.sqrt(dx*dx+dy*dy);
+
+        if(dist<SPEED*2){
+            crewEl.style.left=target.x+'px';
+            crewEl.style.top=target.y+'px';
+            wpIdx++;
+            // Drop footprint
+            dropFootprint(hull, target.x+12, target.y+40);
+        } else {
+            const mx=dx/dist*SPEED, my=dy/dist*SPEED;
+            crewEl.style.left=(cx+mx)+'px';
+            crewEl.style.top=(cy+my)+'px';
+            // Occasional footprint
+            if(Math.random()<0.05) dropFootprint(hull, cx+12, cy+40);
+        }
+        requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+}
+
+function dropFootprint(parent, x, y){
+    const fp=document.createElement('div');
+    fp.className='footprint';
+    fp.style.left=x+'px'; fp.style.top=y+'px';
+    parent.appendChild(fp);
+    setTimeout(()=>fp.remove(), 1500);
+}
+
+// Walk crew back home via path
+function walkCrewHome(agentName){
+    const crewEl=document.getElementById('crew-'+agentName);
+    const homeRoom=CREW_HOME_ROOM[agentName];
+    if(!crewEl||!homeRoom) return;
+
+    const thought=crewEl.querySelector('.thought');
+    if(thought) thought.textContent='☕ heading back...';
+
+    // Path from ops back to home room
+    const path=findPath(WORK_ROOM, homeRoom);
+    const waypoints=path.map(r=>roomCenter(r));
+    // Final position: offset inside home room so they don't all stack on center
+    const home=roomCenter(homeRoom);
+    waypoints.push({x:home.x-15+Math.random()*30, y:home.y-10+Math.random()*20});
+
+    walkCrew(crewEl, waypoints, ()=>{
+        crewEl.classList.remove('working','walking');
+        crewEl.classList.add('idle');
+        if(thought) thought.textContent='';
+    });
+}
+
+// Dispatch: send an agent from home room → ops center
+function dispatchAgent(agentName, taskText){
+    const crewEl=document.getElementById('crew-'+agentName);
+    if(!crewEl) return;
+
+    const homeRoom=CREW_HOME_ROOM[agentName];
+    if(!homeRoom) return;
+
+    const thought=crewEl.querySelector('.thought');
+    if(thought) thought.textContent=taskText||'📋 on my way...';
+
+    // Build waypoints: home room center → through corridors → ops center
+    const path=findPath(homeRoom, WORK_ROOM);
+    const waypoints=path.map(r=>roomCenter(r));
+
+    walkCrew(crewEl, waypoints, ()=>{
+        // Arrived at ops center — start working
+        if(thought) thought.textContent=taskText||'📋 working...';
+        // Walk back home after some time
+        setTimeout(()=>walkCrewHome(agentName), 10000);
+    });
+}
+
 async function loadModels(){
     try{
         const r=await fetch(`${API}/api/models`);
@@ -1297,6 +1472,9 @@ async function sendMessage(){
         }
         if(data.achievements)for(const a of data.achievements) body.innerHTML+=`<div class="achievement-toast">${a.icon} ${a.name} unlocked!</div>`;
         loadStats();
+        // Dispatch agent on ship if on agents tab or always
+        const TASK_THOUGHTS={scholar:'📚 researching...',oracle:'🍵 thinking...',automator:'⚙️ executing...',code_team:'⚔️ debating...'};
+        if(agent && TASK_THOUGHTS[agent]) dispatchAgent(agent, TASK_THOUGHTS[agent]);
     }catch(e){body.innerHTML=`<span style="color:var(--red-lantern)">Error: ${e.message}</span>`;}
     btn.disabled=false; input.focus(); scrollChat();
 }
