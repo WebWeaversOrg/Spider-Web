@@ -233,6 +233,18 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 .s-room.loading{animation:roomPulse 1.5s ease-in-out infinite}
 @keyframes roomPulse{0%,100%{box-shadow:none}50%{box-shadow:0 0 20px rgba(196,30,58,0.2)}}
 
+/* Chat header */
+.chat-header{display:flex;align-items:center;justify-content:space-between;padding:0.4rem 0;border-bottom:1px solid var(--border2)}
+.new-chat-btn{background:none;border:1px solid var(--border2);color:var(--dim);padding:0.2rem 0.6rem;border-radius:3px;font-size:0.55rem;cursor:pointer;font-family:'Space Grotesk';letter-spacing:1px;transition:all 0.2s}
+.new-chat-btn:hover{color:var(--red);border-color:var(--red)}
+/* Copy code button */
+.msg pre{position:relative}
+.copy-btn{position:absolute;top:4px;right:4px;background:rgba(196,30,58,0.15);border:1px solid var(--border);color:var(--dim);padding:0.15rem 0.4rem;border-radius:2px;font-size:0.5rem;cursor:pointer;font-family:'JetBrains Mono';opacity:0;transition:opacity 0.2s}
+.msg pre:hover .copy-btn{opacity:1}
+.copy-btn.copied{color:var(--green);border-color:var(--green)}
+/* Error retry */
+.retry-btn{background:var(--red-dim);border:1px solid var(--red);color:var(--red);padding:0.25rem 0.8rem;border-radius:3px;font-size:0.6rem;cursor:pointer;font-family:'Space Grotesk';margin-top:0.5rem;display:inline-block}
+.retry-btn:hover{background:var(--red);color:#fff}
 .chat-bar{display:flex;gap:0.4rem;padding:0.5rem 0;border-top:1px solid var(--border)}
 .chat-bar input{flex:1;background:var(--bg2);border:1px solid var(--border2);border-radius:2px;padding:0.6rem 0.8rem;color:var(--bone);font-family:'JetBrains Mono';font-size:0.78rem;outline:none;transition:border-color 0.2s}
 .chat-bar input:focus{border-color:var(--red)}
@@ -365,6 +377,10 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
     </div>
 
     <div class="chat-panel">
+        <div class="chat-header">
+            <span style="font-size:0.6rem;color:var(--dim);letter-spacing:1px;text-transform:uppercase;font-family:'Space Grotesk'">Chat</span>
+            <button class="new-chat-btn" onclick="newChat()" title="New conversation">+ New</button>
+        </div>
         <div class="chat-msgs" id="chat-msgs">
             <div class="msg assistant"><div class="tag system">いらっしゃいませ</div><div class="msg-body">Welcome to <strong>Spider Web</strong>. Type anything — watch the spiders work.</div></div>
         </div>
@@ -378,6 +394,25 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 <!-- Modal -->
 <!-- Combo badge -->
 <div class="combo-badge" id="combo-badge">🔥 2x COMBO</div>
+
+<!-- Setup modal (first launch) -->
+<div class="modal-bg" id="setup-modal">
+    <div class="modal">
+        <h3>🕸 Spider Web — Setup</h3>
+        <p style="font-size:0.65rem;color:var(--dim);margin-bottom:1rem;line-height:1.5">
+            API keys enable Opus code validation + Codex. Without them, everything runs locally.<br>
+            <span style="color:var(--teal)">Keys are saved locally in .env — never sent anywhere.</span>
+        </p>
+        <label style="font-size:0.5rem;color:var(--dim);letter-spacing:1px">ANTHROPIC API KEY <span style="color:var(--dim)">(for Opus)</span></label>
+        <input id="setup-anthropic" placeholder="sk-ant-..." />
+        <label style="font-size:0.5rem;color:var(--dim);letter-spacing:1px">OPENAI API KEY <span style="color:var(--dim)">(for Codex — optional)</span></label>
+        <input id="setup-openai" placeholder="sk-proj-..." />
+        <div class="modal-btns">
+            <button class="btn-g" onclick="closeSetup()">Skip (local only)</button>
+            <button class="btn-p" onclick="saveSetup()">Save Keys</button>
+        </div>
+    </div>
+</div>
 
 <div class="modal-bg" id="asgn-modal"><div class="modal"><h3>Assign Model</h3><label style="font-size:0.5rem;color:var(--dim);letter-spacing:1px">MODEL</label><input id="asgn-m" readonly/><label style="font-size:0.5rem;color:var(--dim);letter-spacing:1px">AGENT</label><select id="asgn-a"><option value="scholar">Scholar</option><option value="automator">Automator</option><option value="oracle">Oracle</option></select><div class="modal-btns"><button class="btn-g" onclick="closeM()">Cancel</button><button class="btn-p" onclick="doAsgn()">Assign</button></div></div></div>
 
@@ -609,14 +644,60 @@ async function send(){
                 }
             }
         }
+        saveChat();
     }catch(e){
-        bd.innerHTML=`<span style="color:var(--red)">Error: ${e.message}</span>`;
+        bd.innerHTML=`<span style="color:var(--red)">Error: ${e.message}</span><br><button class="retry-btn" onclick="this.parentElement.parentElement.remove();document.getElementById('chat-in').value='${msg.replace(/'/g,"\\'")}';send()">Retry</button>`;
     }
     btn.disabled=false;inp.focus();scr();
 }
 function addM(r,h){const b=document.getElementById('chat-msgs');const e=document.createElement('div');e.className='msg '+r;e.innerHTML=r==='assistant'?`<div class="tag"></div><div class="msg-body">${h}</div>`:`<div class="msg-body">${h}</div>`;b.appendChild(e);scr();return e}
 function scr(){const b=document.getElementById('chat-msgs');requestAnimationFrame(()=>b.scrollTop=b.scrollHeight)}
-function fmt(t){return t.replace(/```(\w*)\n([\s\S]*?)```/g,'<pre><code>$2</code></pre>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>').replace(/^#### (.+)$/gm,'<h4>$1</h4>').replace(/^### (.+)$/gm,'<h3>$1</h3>').replace(/^## (.+)$/gm,'<h2>$1</h2>').replace(/^- (.+)$/gm,'<div style="padding-left:1em">• $1</div>').replace(/\n\n/g,'<br><br>').replace(/\n/g,'<br>')}
+function fmt(t){
+    return t
+        .replace(/```(\w*)\n([\s\S]*?)```/g,(m,lang,code)=>{
+            const escaped=code.replace(/</g,'&lt;').replace(/>/g,'&gt;');
+            const id='cp'+Math.random().toString(36).slice(2,8);
+            return `<pre><button class="copy-btn" onclick="copyCode(this,'${id}')" id="${id}">Copy</button><code>${escaped}</code></pre>`;
+        })
+        .replace(/`([^`]+)`/g,'<code>$1</code>')
+        .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+        .replace(/\*(.+?)\*/g,'<em>$1</em>')
+        .replace(/^#### (.+)$/gm,'<h4>$1</h4>')
+        .replace(/^### (.+)$/gm,'<h3>$1</h3>')
+        .replace(/^## (.+)$/gm,'<h2>$1</h2>')
+        .replace(/^- (.+)$/gm,'<div style="padding-left:1em">• $1</div>')
+        .replace(/\n\n/g,'<br><br>').replace(/\n/g,'<br>');
+}
+function copyCode(btn,id){
+    const pre=btn.parentElement;
+    const code=pre.querySelector('code').textContent;
+    navigator.clipboard.writeText(code).then(()=>{
+        btn.textContent='Copied!';btn.classList.add('copied');
+        setTimeout(()=>{btn.textContent='Copy';btn.classList.remove('copied')},1500);
+    });
+}
+
+// ===== CONVERSATION PERSISTENCE =====
+function saveChat(){
+    const msgs=document.getElementById('chat-msgs');
+    localStorage.setItem('sw-chat',msgs.innerHTML);
+    if(sid)localStorage.setItem('sw-sid',sid);
+}
+function loadChat(){
+    const saved=localStorage.getItem('sw-chat');
+    const savedSid=localStorage.getItem('sw-sid');
+    if(saved){
+        document.getElementById('chat-msgs').innerHTML=saved;
+        if(savedSid)sid=savedSid;
+    }
+}
+function newChat(){
+    if(sid)fetch(`${A}/api/chat/${sid}`,{method:'DELETE'}).catch(()=>{});
+    sid=null;
+    localStorage.removeItem('sw-chat');
+    localStorage.removeItem('sw-sid');
+    document.getElementById('chat-msgs').innerHTML='<div class="msg assistant"><div class="tag system">いらっしゃいませ</div><div class="msg-body">New conversation. What do you need?</div></div>';
+}
 document.getElementById('chat-in').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
 
 // Sound effects disabled — user preference
@@ -657,8 +738,35 @@ function checkLevelUp(newLevel){
     prevLevel=newLevel;
 }
 
+// ===== FIRST-LAUNCH SETUP =====
+async function checkSetup(){
+    try{
+        const r=await fetch(`${A}/api/config`);
+        const d=await r.json();
+        if(!d.has_anthropic&&!localStorage.getItem('sw-setup-skipped')){
+            document.getElementById('setup-modal').classList.add('show');
+        }
+    }catch(e){}
+}
+function closeSetup(){
+    document.getElementById('setup-modal').classList.remove('show');
+    localStorage.setItem('sw-setup-skipped','1');
+}
+async function saveSetup(){
+    const ak=document.getElementById('setup-anthropic').value.trim();
+    const ok=document.getElementById('setup-openai').value.trim();
+    if(!ak&&!ok){closeSetup();return}
+    try{
+        await fetch(`${A}/api/config/keys`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({anthropic_key:ak,openai_key:ok})});
+        document.getElementById('setup-modal').classList.remove('show');
+        // Show restart notice
+        const msgs=document.getElementById('chat-msgs');
+        msgs.innerHTML+='<div class="msg assistant"><div class="tag system">setup</div><div class="msg-body">Keys saved. <strong>Restart the server</strong> to enable Opus validation: <code>hub serve</code></div></div>';
+    }catch(e){alert('Failed to save: '+e.message)}
+}
+
 // Init
-loadSL();applySL();initDrag();initStars();loadStats();loadAgents();
+loadSL();applySL();initDrag();initStars();loadStats();loadAgents();loadChat();checkSetup();
 </script>
 </body>
 </html>

@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
 from agentic_hub.api.agents import router as agents_router
 from agentic_hub.api.chat import router as chat_router
@@ -36,6 +37,26 @@ async def lifespan(app: FastAPI):
         logger.info(f"Ollama connected — {len(models)} models available")
     except Exception as e:
         logger.warning(f"Ollama not reachable: {e}. Local agents will fail until Ollama is running.")
+
+    # Auto-index common project dirs for RAG (background, non-blocking)
+    import asyncio
+    async def _auto_index():
+        try:
+            from agentic_hub.core.rag import RAGPipeline
+            from pathlib import Path
+            rag = RAGPipeline()
+            home = Path.home()
+            for d in ["agentic-hub/src", "project", "uwm-integration/src", "salesforce-backup"]:
+                p = home / d
+                if p.exists():
+                    result = await rag.index_directory(p)
+                    if result.get("files_indexed", 0) > 0:
+                        logger.info(f"RAG indexed {d}: {result['files_indexed']} files, {result['chunks_created']} chunks")
+            stats = rag.get_stats()
+            logger.info(f"RAG ready: {stats['total_files']} files, {stats['total_chunks']} chunks")
+        except Exception as e:
+            logger.warning(f"Auto-index failed (non-fatal): {e}")
+    asyncio.create_task(_auto_index())
 
     yield
 
@@ -71,6 +92,46 @@ STATIC_DIR = Path(__file__).parent / "static"
 @app.get("/health")
 async def health():
     return {"status": "ok", "service": "spider-web"}
+
+
+@app.get("/api/config")
+async def get_config():
+    """Check which features are available."""
+    from agentic_hub.config import get_settings
+    s = get_settings()
+    return {
+        "has_anthropic": bool(s.anthropic_api_key),
+        "has_openai": bool(s.openai_api_key),
+        "mode": "full" if s.anthropic_api_key else "local-only",
+    }
+
+
+class KeysRequest(BaseModel):
+    anthropic_key: str = ""
+    openai_key: str = ""
+
+
+@app.post("/api/config/keys")
+async def save_keys(req: KeysRequest):
+    """Save API keys to .env (first-launch setup from web UI)."""
+    env_path = Path(__file__).parent.parent.parent / ".env"
+    try:
+        content = env_path.read_text() if env_path.exists() else ""
+        import re
+        if req.anthropic_key:
+            if "ANTHROPIC_API_KEY=" in content:
+                content = re.sub(r"ANTHROPIC_API_KEY=.*", f"ANTHROPIC_API_KEY={req.anthropic_key}", content)
+            else:
+                content += f"\nANTHROPIC_API_KEY={req.anthropic_key}\n"
+        if req.openai_key:
+            if "OPENAI_API_KEY=" in content:
+                content = re.sub(r"OPENAI_API_KEY=.*", f"OPENAI_API_KEY={req.openai_key}", content)
+            else:
+                content += f"\nOPENAI_API_KEY={req.openai_key}\n"
+        env_path.write_text(content)
+        return {"status": "ok", "message": "Keys saved. Restart server to apply."}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
 
 
 @app.get("/")
