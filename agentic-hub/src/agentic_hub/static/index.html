@@ -47,7 +47,7 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 .view{display:none;height:calc(100vh - 44px)}.view.active{display:flex;flex-direction:column}
 
 /* === BRIDGE (Ship + Chat) === */
-#v-bridge{display:flex;flex-direction:column}
+#v-bridge{display:flex;flex-direction:column;margin-right:260px}
 .ship-panel{
     height:300px;flex-shrink:0;position:relative;overflow:hidden;
     background:radial-gradient(ellipse at 50% 50%,#0c0c0c,#040404);
@@ -107,13 +107,41 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 .s-btn{background:rgba(0,0,0,0.7);border:1px solid var(--border);color:var(--dim);padding:0.25rem 0.6rem;font-size:0.55rem;cursor:pointer;font-family:'Space Grotesk';text-transform:uppercase;letter-spacing:1px;transition:all 0.2s}
 .s-btn:hover{color:var(--red);border-color:var(--red)}.s-btn.on{color:var(--red);border-color:var(--red);background:var(--red-dim)}
 
-/* Systems panel */
-.sys-panel{position:absolute;top:6px;right:6px;width:150px;background:rgba(0,0,0,0.6);border:1px solid var(--border);padding:0.5rem;z-index:10;font-size:0.5rem}
-.sys-panel .sp-title{font-family:'Space Grotesk';text-transform:uppercase;letter-spacing:2px;color:var(--red);margin-bottom:0.4rem;font-size:0.5rem}
-.sp-row{display:flex;align-items:center;gap:0.3rem;padding:0.15rem 0}.sp-row span{flex:1;color:var(--dim)}
-.sp-bar{width:50px;height:3px;background:var(--dim2);border-radius:1px;overflow:hidden}
+/* === HUD PANEL (gamification + systems) === */
+.hud{position:fixed;top:44px;right:0;width:260px;height:calc(100vh - 44px);background:rgba(6,6,8,0.95);border-left:1px solid var(--border);padding:1rem;z-index:10;backdrop-filter:blur(10px);display:flex;flex-direction:column;gap:0.7rem;overflow-y:auto}
+.hud::before{content:'';position:absolute;top:0;left:10px;right:10px;height:1px;background:linear-gradient(90deg,transparent,var(--red),transparent)}
+/* Level hero */
+.hud-level{text-align:center;padding:0.2rem 0}
+.hud-level .h-rank{font-family:'Noto Sans JP','Space Grotesk';font-size:0.6rem;letter-spacing:2px;color:var(--purple);text-transform:uppercase}
+.hud-level .h-lv{font-family:'Space Grotesk';font-size:4.5rem;font-weight:700;color:var(--red);line-height:1;text-shadow:0 0 50px rgba(196,30,58,0.4)}
+.hud-level .h-lbl{font-size:0.5rem;color:var(--dim);text-transform:uppercase;letter-spacing:3px}
+/* XP bar */
+.hud-xp{display:flex;flex-direction:column;gap:2px}
+.hud-xp .hx-text{display:flex;justify-content:space-between;font-size:0.55rem;color:var(--dim)}
+.hud-xp .hx-text b{color:var(--bone);font-size:0.65rem}
+.hud-xp .hx-bar{height:10px;background:var(--dim2);border-radius:3px;overflow:hidden;border:1px solid rgba(196,30,58,0.1)}
+.hud-xp .hx-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--red),var(--purple));transition:width 1s cubic-bezier(0.4,0,0.2,1);box-shadow:0 0 10px var(--red-glow)}
+/* Stats row */
+.hud-stats{display:flex;justify-content:space-between;gap:0.3rem;padding:0.3rem 0}
+.hud-stat{text-align:center;flex:1;padding:0.4rem 0;background:rgba(255,255,255,0.015);border:1px solid var(--border);border-radius:3px}
+.hud-stat .hs-val{font-family:'Space Grotesk';font-size:1.2rem;font-weight:700}
+.hud-stat .hs-lbl{font-size:0.4rem;color:var(--dim);text-transform:uppercase;letter-spacing:1px;margin-top:0.1rem}
+.hs-val.fire{color:var(--amber)}.hs-val.loc{color:var(--teal)}.hs-val.msg{color:var(--bone)}
+/* Systems */
+.hud-sys{border-top:1px solid var(--border);padding-top:0.5rem}
+.hud-sys .hs-title{font-family:'Space Grotesk';font-size:0.5rem;text-transform:uppercase;letter-spacing:2px;color:var(--red);margin-bottom:0.35rem}
+.sp-row{display:flex;align-items:center;gap:0.4rem;padding:0.15rem 0;font-size:0.55rem}
+.sp-row span{flex:1;color:var(--dim)}
+.sp-bar{flex:2;height:6px;background:var(--dim2);border-radius:2px;overflow:hidden}
 .sp-fill{height:100%;border-radius:1px;transition:width 0.5s}
 .sp-fill.red{background:var(--red)}.sp-fill.grn{background:var(--green)}.sp-fill.teal{background:var(--teal)}.sp-fill.amb{background:var(--amber)}
+/* Achievement popup */
+.hud-ach{border-top:1px solid var(--border);padding-top:0.3rem;display:flex;flex-wrap:wrap;gap:0.25rem}
+.hud-badge{font-size:0.6rem;padding:0.25rem 0.5rem;background:var(--red-dim);border:1px solid rgba(196,30,58,0.25);border-radius:3px;display:flex;align-items:center;gap:0.25rem;animation:badgePop 0.5s ease}
+@keyframes badgePop{0%{transform:scale(0.5);opacity:0}100%{transform:scale(1);opacity:1}}
+/* XP flash animation on earn */
+.hud-level.flash .h-lv{animation:xpFlash 0.6s ease}
+@keyframes xpFlash{0%{transform:scale(1)}30%{transform:scale(1.2);text-shadow:0 0 40px rgba(196,30,58,0.6)}100%{transform:scale(1)}}
 .ship-name{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);font-size:0.5rem;color:var(--dim2);letter-spacing:3px;text-transform:uppercase;font-family:'Space Grotesk'}
 .ship-name b{color:var(--red)}
 
@@ -234,7 +262,6 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
     <div class="n-jp">スパイダーウェブ</div>
     <div class="n-tabs">
         <div class="n-tab active" data-t="bridge" onclick="go('bridge')">Bridge</div>
-        <div class="n-tab" data-t="stats" onclick="go('stats')">Stats</div>
     </div>
     <div class="n-stats">
         <span class="streak" id="n-streak">🔥 0</span>
@@ -283,42 +310,41 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
                 <div class="crew idle cr-codex" style="top:70px;left:65px"><div class="bubble">💻 coding...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div></div><div class="badge">💻</div><div class="arm-l"></div><div class="arm-r"></div><div class="torso"></div><div class="legs"><div class="leg"></div><div class="leg"></div></div></div><div class="c-shadow"></div><div class="c-tag">Codex</div></div>
             </div>
         </div>
-        <div class="sys-panel"><div class="sp-title">Systems</div>
-            <div class="sp-row"><span>Hull</span><div class="sp-bar"><div class="sp-fill red" id="sys-hull" style="width:0%"></div></div></div>
-            <div class="sp-row"><span>Shields</span><div class="sp-bar"><div class="sp-fill amb" id="sys-shields" style="width:0%"></div></div></div>
-            <div class="sp-row"><span>Fuel</span><div class="sp-bar"><div class="sp-fill teal" id="sys-fuel" style="width:0%"></div></div></div>
+        <div class="hud" id="hud">
+            <div class="hud-level" id="hud-level">
+                <div class="h-rank" id="hud-rank">見習い — Apprentice</div>
+                <div class="h-lv" id="hud-lv">0</div>
+                <div class="h-lbl">レベル</div>
+            </div>
+            <div class="hud-xp">
+                <div class="hx-text"><span><b id="hud-xp-cur">0</b> XP</span><span id="hud-xp-next">→ Lv 1: 100</span></div>
+                <div class="hx-bar"><div class="hx-fill" id="hud-xp-bar" style="width:0%"></div></div>
+            </div>
+            <div class="hud-stats">
+                <div class="hud-stat"><div class="hs-val fire" id="hud-streak">0</div><div class="hs-lbl">🔥 Streak</div></div>
+                <div class="hud-stat"><div class="hs-val loc" id="hud-local">—</div><div class="hs-lbl">🔒 Local</div></div>
+                <div class="hud-stat"><div class="hs-val msg" id="hud-msgs">0</div><div class="hs-lbl">💬 Msgs</div></div>
+            </div>
+            <div class="hud-sys">
+                <div class="hs-title">Ship Systems</div>
+                <div class="sp-row"><span>Hull</span><div class="sp-bar"><div class="sp-fill red" id="sys-hull" style="width:0%"></div></div></div>
+                <div class="sp-row"><span>Shields</span><div class="sp-bar"><div class="sp-fill amb" id="sys-shields" style="width:0%"></div></div></div>
+                <div class="sp-row"><span>Fuel</span><div class="sp-bar"><div class="sp-fill teal" id="sys-fuel" style="width:0%"></div></div></div>
+            </div>
+            <div class="hud-ach" id="hud-ach"></div>
         </div>
         <div class="ship-name">S.S. <b>Spider Web</b> // 蜘蛛の巣号</div>
     </div>
 
     <div class="chat-panel">
         <div class="chat-msgs" id="chat-msgs">
-            <div class="msg assistant"><div class="tag system">いらっしゃいませ</div><div class="msg-body">Welcome to <strong>Spider Web</strong>. Type anything — watch the crew work.</div></div>
+            <div class="msg assistant"><div class="tag system">いらっしゃいませ</div><div class="msg-body">Welcome to <strong>Spider Web</strong>. Type anything — watch the spiders work.</div></div>
         </div>
         <div class="chat-bar">
             <input type="text" id="chat-in" placeholder="何でも聞いて..." autofocus />
             <button id="send-btn" onclick="send()">SEND</button>
         </div>
     </div>
-</div>
-
-<!-- ===== STATS ===== -->
-<div class="page" id="v-stats">
-    <div class="st-hero">
-        <div class="rank" id="s-rank">見習い — Apprentice</div>
-        <div class="lvl" id="s-lvl">0</div>
-        <div class="lbl">レベル — Level</div>
-        <div class="xp"><b id="s-xp">0</b> XP</div>
-    </div>
-    <div class="st-bar"><div class="st-bar-out"><div class="st-bar-in" id="s-bar" style="width:0%"></div></div><div class="st-bar-lbl"><span id="s-cur">0 XP</span><span id="s-nxt">Level 1: 100 XP</span></div></div>
-    <div class="st-grid">
-        <div class="st-card c-amb"><div class="v" id="s-strk">0</div><div class="l">Streak</div></div>
-        <div class="st-card c-grn"><div class="v" id="s-loc">—</div><div class="l">Local %</div></div>
-        <div class="st-card c-red"><div class="v" id="s-msgs">0</div><div class="l">Messages</div></div>
-        <div class="st-card c-pur"><div class="v" id="s-ags">0</div><div class="l">Agents</div></div>
-    </div>
-    <div class="sec-t" style="font-size:0.9rem;margin-top:1rem">Achievements</div><div class="sec-s">実績</div>
-    <div class="badge-row" id="s-bdg"></div>
 </div>
 
 <!-- Modal -->
@@ -335,7 +361,7 @@ function go(t){
     document.querySelectorAll('.n-tab').forEach(e=>e.classList.remove('active'));
     const el=document.getElementById('v-'+t);if(el)el.classList.add('active');
     document.querySelector(`.n-tab[data-t="${t}"]`)?.classList.add('active');
-    if(t==='models')loadModels();if(t==='stats')loadFullStats();
+    if(t==='models')loadModels();
     if(t==='bridge')document.getElementById('chat-in')?.focus();
 }
 
@@ -362,9 +388,46 @@ function bfs(from,to){if(from===to)return[to];const adj={};for(const[a,b]of CONN
 function walkTo(el,wps,cb){if(!el||!wps.length)return;el.classList.remove('idle','working');el.classList.add('walking');const hull=document.getElementById('hull');if(el.parentElement!==hull){const hr=hull.getBoundingClientRect(),cr=el.getBoundingClientRect();el.style.position='absolute';el.style.left=(cr.left-hr.left)+'px';el.style.top=(cr.top-hr.top)+'px';hull.appendChild(el)}let wi=0;const SPD=1.8;(function step(){if(wi>=wps.length){el.classList.remove('walking');el.classList.add('working');if(cb)cb();return}const t=wps[wi],cx=parseFloat(el.style.left)||0,cy=parseFloat(el.style.top)||0,dx=t.x-cx,dy=t.y-cy,d=Math.sqrt(dx*dx+dy*dy);if(d<SPD*2){el.style.left=t.x+'px';el.style.top=t.y+'px';wi++;if(Math.random()<0.3){const fp=document.createElement('div');fp.className='footprint';fp.style.left=(t.x+10)+'px';fp.style.top=(t.y+34)+'px';hull.appendChild(fp);setTimeout(()=>fp.remove(),1500)}}else{el.style.left=(cx+dx/d*SPD)+'px';el.style.top=(cy+dy/d*SPD)+'px'}requestAnimationFrame(step)})()}
 function dispatch(agent,task){const el=document.getElementById('crew-'+agent);if(!el)return;const b=el.querySelector('.bubble');if(b)b.textContent=task||'working...';const path=bfs(HOME_ROOM[agent]||agent,'ops');walkTo(el,path.map(r=>rc(r)),()=>{if(b)b.textContent=task;setTimeout(()=>{if(b)b.textContent='☕ done';const hp=bfs('ops',HOME_ROOM[agent]||agent);walkTo(el,hp.map(r=>rc(r)),()=>{el.classList.remove('working','walking');el.classList.add('idle');if(b)b.textContent=''})},10000)})}
 
-// Stats
-async function loadStats(){try{const r=await fetch(`${A}/api/game/stats`);const s=await r.json();document.getElementById('n-lv').textContent=`Lv ${s.level}`;document.getElementById('n-xp').textContent=`${s.total_xp.toLocaleString()} XP`;document.getElementById('n-streak').textContent=`🔥 ${s.streak.current}`;const p=s.next_level_total_xp>0?(s.xp_progress_in_level/(s.xp_progress_in_level+s.xp_to_next_level))*100:0;document.getElementById('n-xp-bar').style.width=Math.min(100,p)+'%';document.getElementById('sys-hull').style.width=Math.min(100,p)+'%';document.getElementById('sys-shields').style.width=Math.min(100,(s.streak.current/30)*100)+'%';const src=s.sources||{},loc=src.local||0,tot=loc+(src.cloud||0)+(src.system||0);document.getElementById('sys-fuel').style.width=(tot>0?Math.round(loc/tot*100):0)+'%';return s}catch(e){return null}}
-async function loadFullStats(){try{const[sr,ar]=await Promise.all([fetch(`${A}/api/game/stats`),fetch(`${A}/api/game/achievements`)]);const s=await sr.json(),achs=(await ar.json()).achievements;document.getElementById('s-lvl').textContent=s.level;document.getElementById('s-rank').textContent=rank(s.level);document.getElementById('s-xp').textContent=s.total_xp.toLocaleString();const p=s.next_level_total_xp>0?(s.xp_progress_in_level/(s.xp_progress_in_level+s.xp_to_next_level))*100:0;document.getElementById('s-bar').style.width=Math.min(100,p)+'%';document.getElementById('s-cur').textContent=`${s.total_xp.toLocaleString()} XP`;document.getElementById('s-nxt').textContent=`Level ${s.level+1}: ${s.next_level_total_xp.toLocaleString()} XP`;document.getElementById('s-strk').textContent=s.streak.current;const src=s.sources||{},loc=src.local||0,tot=loc+(src.cloud||0)+(src.system||0);document.getElementById('s-loc').textContent=tot>0?Math.round(loc/tot*100)+'%':'—';document.getElementById('s-msgs').textContent=tot;document.getElementById('s-ags').textContent=Object.keys(s.agents||{}).filter(a=>a!=='system').length;document.getElementById('s-bdg').innerHTML=achs.map(a=>`<div class="bdg ${a.unlocked?'on':'off'}" title="${a.description}"><span>${a.icon}</span><span>${a.name}</span></div>`).join('')}catch(e){}}
+// Stats — HUD updater
+let prevXP=0;
+async function loadStats(flash){
+    try{
+        const[sr,ar]=await Promise.all([fetch(`${A}/api/game/stats`),fetch(`${A}/api/game/achievements`)]);
+        const s=await sr.json();
+        const achs=(await ar.json()).achievements;
+        const p=s.next_level_total_xp>0?(s.xp_progress_in_level/(s.xp_progress_in_level+s.xp_to_next_level))*100:0;
+        // Nav bar
+        document.getElementById('n-lv').textContent=`Lv ${s.level}`;
+        document.getElementById('n-xp').textContent=`${s.total_xp.toLocaleString()} XP`;
+        document.getElementById('n-streak').textContent=`🔥 ${s.streak.current}`;
+        document.getElementById('n-xp-bar').style.width=Math.min(100,p)+'%';
+        // HUD level
+        document.getElementById('hud-lv').textContent=s.level;
+        document.getElementById('hud-rank').textContent=rank(s.level);
+        // HUD XP
+        document.getElementById('hud-xp-cur').textContent=s.total_xp.toLocaleString();
+        document.getElementById('hud-xp-next').textContent=`→ Lv ${s.level+1}: ${s.next_level_total_xp.toLocaleString()}`;
+        document.getElementById('hud-xp-bar').style.width=Math.min(100,p)+'%';
+        // HUD stats
+        document.getElementById('hud-streak').textContent=s.streak.current;
+        const src=s.sources||{},loc=src.local||0,tot=loc+(src.cloud||0)+(src.system||0);
+        document.getElementById('hud-local').textContent=tot>0?Math.round(loc/tot*100)+'%':'—';
+        document.getElementById('hud-msgs').textContent=tot;
+        // Ship systems
+        document.getElementById('sys-hull').style.width=Math.min(100,p)+'%';
+        document.getElementById('sys-shields').style.width=Math.min(100,(s.streak.current/30)*100)+'%';
+        document.getElementById('sys-fuel').style.width=(tot>0?Math.round(loc/tot*100):0)+'%';
+        // Achievements in HUD
+        const unlocked=achs.filter(a=>a.unlocked);
+        document.getElementById('hud-ach').innerHTML=unlocked.map(a=>`<div class="hud-badge">${a.icon} ${a.name}</div>`).join('');
+        // Casino flash on XP gain
+        if(flash && s.total_xp>prevXP){
+            const el=document.getElementById('hud-level');el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');
+        }
+        prevXP=s.total_xp;
+        return s;
+    }catch(e){return null}
+}
 
 // Agents
 async function loadAgents(){try{const r=await fetch(`${A}/api/agents`);const d=await r.json();let gm='';try{const s=await(await fetch(`${A}/api/agents/status`)).json();gm=s.gpu?.tracked_model||''}catch(e){}['scholar','automator','oracle'].forEach(n=>{const a=d.agents.find(x=>x.name===n);if(!a)return;const el=document.getElementById('rm-'+n);if(el)el.textContent=a.local_model;const pp=document.getElementById('rp-'+n);const act=gm&&a.local_model===gm;if(pp)pp.innerHTML=act?'<div class="pip on"></div><div class="pip on"></div><div class="pip on"></div>':'<div class="pip"></div><div class="pip"></div><div class="pip"></div>';const rm=document.getElementById('room-'+n);if(rm)rm.classList.toggle('active',act);const cr=document.getElementById('crew-'+n);if(cr){cr.classList.toggle('working',act);cr.classList.toggle('idle',!act)}})}catch(e){}}
@@ -376,7 +439,7 @@ function closeM(){document.getElementById('asgn-modal').classList.remove('show')
 async function doAsgn(){const m=document.getElementById('asgn-m').value,a=document.getElementById('asgn-a').value;await fetch(`${A}/api/models/assign`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:m,agent:a})});closeM();loadModels();loadAgents()}
 
 // Chat
-async function send(){const inp=document.getElementById('chat-in'),btn=document.getElementById('send-btn');const msg=inp.value.trim();if(!msg)return;inp.value='';btn.disabled=true;addM('user',msg);const ae=addM('assistant','<span style="color:var(--dim)">考え中...</span>');const bd=ae.querySelector('.msg-body');try{const r=await fetch(`${A}/api/chat`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg,session_id:sid})});const d=await r.json();sid=d.session_id;let t=d.response,ag=d.agent||'';if(t.startsWith('*[')){const e=t.indexOf(']*\n');if(e>0){ag=t.substring(2,e).split('·')[0].trim();t=t.substring(e+3).trim()}}const tg=ae.querySelector('.tag');if(ag){tg.textContent=ag;tg.className='tag '+ag.replace(/\s/g,'_').toLowerCase()}bd.innerHTML=fmt(t);if(d.xp&&d.xp.xp_earned){const ml=d.xp.multiplier>1?` (${d.xp.multiplier}x)`:'';bd.innerHTML+=`<div class="xp-toast">+${d.xp.xp_earned} XP${ml} · Lv ${d.xp.level} · ${d.xp.total_xp.toLocaleString()}</div>`}if(d.achievements)for(const a of d.achievements)bd.innerHTML+=`<div class="ach-toast">${a.icon} ${a.name}</div>`;loadStats();loadAgents();const TH={scholar:'📚 researching...',oracle:'🍵 thinking...',automator:'⚙️ executing...',code_team:'⚔️ debating...'};if(ag&&TH[ag])dispatch(ag,TH[ag])}catch(e){bd.innerHTML=`<span style="color:var(--red)">Error: ${e.message}</span>`}btn.disabled=false;inp.focus();scr()}
+async function send(){const inp=document.getElementById('chat-in'),btn=document.getElementById('send-btn');const msg=inp.value.trim();if(!msg)return;inp.value='';btn.disabled=true;addM('user',msg);const ae=addM('assistant','<span style="color:var(--dim)">考え中...</span>');const bd=ae.querySelector('.msg-body');try{const r=await fetch(`${A}/api/chat`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg,session_id:sid})});const d=await r.json();sid=d.session_id;let t=d.response,ag=d.agent||'';if(t.startsWith('*[')){const e=t.indexOf(']*\n');if(e>0){ag=t.substring(2,e).split('·')[0].trim();t=t.substring(e+3).trim()}}const tg=ae.querySelector('.tag');if(ag){tg.textContent=ag;tg.className='tag '+ag.replace(/\s/g,'_').toLowerCase()}bd.innerHTML=fmt(t);if(d.xp&&d.xp.xp_earned){const ml=d.xp.multiplier>1?` (${d.xp.multiplier}x)`:'';bd.innerHTML+=`<div class="xp-toast">+${d.xp.xp_earned} XP${ml} · Lv ${d.xp.level} · ${d.xp.total_xp.toLocaleString()}</div>`}if(d.achievements)for(const a of d.achievements)bd.innerHTML+=`<div class="ach-toast">${a.icon} ${a.name}</div>`;loadStats(true);loadAgents();const TH={scholar:'📚 researching...',oracle:'🍵 thinking...',automator:'⚙️ executing...',code_team:'⚔️ debating...'};if(ag&&TH[ag])dispatch(ag,TH[ag])}catch(e){bd.innerHTML=`<span style="color:var(--red)">Error: ${e.message}</span>`}btn.disabled=false;inp.focus();scr()}
 function addM(r,h){const b=document.getElementById('chat-msgs');const e=document.createElement('div');e.className='msg '+r;e.innerHTML=r==='assistant'?`<div class="tag"></div><div class="msg-body">${h}</div>`:`<div class="msg-body">${h}</div>`;b.appendChild(e);scr();return e}
 function scr(){const b=document.getElementById('chat-msgs');requestAnimationFrame(()=>b.scrollTop=b.scrollHeight)}
 function fmt(t){return t.replace(/```(\w*)\n([\s\S]*?)```/g,'<pre><code>$2</code></pre>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>').replace(/^#### (.+)$/gm,'<h4>$1</h4>').replace(/^### (.+)$/gm,'<h3>$1</h3>').replace(/^## (.+)$/gm,'<h2>$1</h2>').replace(/^- (.+)$/gm,'<div style="padding-left:1em">• $1</div>').replace(/\n\n/g,'<br><br>').replace(/\n/g,'<br>')}
