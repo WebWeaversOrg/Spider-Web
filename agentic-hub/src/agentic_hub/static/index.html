@@ -213,6 +213,26 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 .ach-toast{font-size:0.6rem;margin-top:0.2rem;padding:0.2rem 0.5rem;display:inline-block;background:rgba(196,30,58,0.06);border:1px solid var(--red-dim);color:var(--red);border-radius:2px;animation:achGlow 1.5s ease 3}
 @keyframes achGlow{50%{box-shadow:0 0 12px var(--red-glow)}}
 
+/* Level up celebration */
+.level-up-flash{animation:lvlFlash 0.8s ease}
+@keyframes lvlFlash{0%{filter:brightness(1)}20%{filter:brightness(2.5)}100%{filter:brightness(1)}}
+.screen-shake{animation:shake 0.4s ease}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+
+/* Combo indicator */
+.combo-badge{
+    position:fixed;top:50px;left:50%;transform:translateX(-50%);z-index:200;
+    font-family:'Space Grotesk';font-weight:700;font-size:1.2rem;color:var(--red);
+    background:rgba(8,8,8,0.9);border:1px solid var(--red);padding:0.3rem 1rem;
+    border-radius:4px;opacity:0;transition:all 0.3s;pointer-events:none;
+    box-shadow:0 0 20px var(--red-glow);
+}
+.combo-badge.show{opacity:1;transform:translateX(-50%) scale(1.1)}
+
+/* Room loading pulse */
+.s-room.loading{animation:roomPulse 1.5s ease-in-out infinite}
+@keyframes roomPulse{0%,100%{box-shadow:none}50%{box-shadow:0 0 20px rgba(196,30,58,0.2)}}
+
 .chat-bar{display:flex;gap:0.4rem;padding:0.5rem 0;border-top:1px solid var(--border)}
 .chat-bar input{flex:1;background:var(--bg2);border:1px solid var(--border2);border-radius:2px;padding:0.6rem 0.8rem;color:var(--bone);font-family:'JetBrains Mono';font-size:0.78rem;outline:none;transition:border-color 0.2s}
 .chat-bar input:focus{border-color:var(--red)}
@@ -356,6 +376,9 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 </div>
 
 <!-- Modal -->
+<!-- Combo badge -->
+<div class="combo-badge" id="combo-badge">🔥 2x COMBO</div>
+
 <div class="modal-bg" id="asgn-modal"><div class="modal"><h3>Assign Model</h3><label style="font-size:0.5rem;color:var(--dim);letter-spacing:1px">MODEL</label><input id="asgn-m" readonly/><label style="font-size:0.5rem;color:var(--dim);letter-spacing:1px">AGENT</label><select id="asgn-a"><option value="scholar">Scholar</option><option value="automator">Automator</option><option value="oracle">Oracle</option></select><div class="modal-btns"><button class="btn-g" onclick="closeM()">Cancel</button><button class="btn-p" onclick="doAsgn()">Assign</button></div></div></div>
 
 <script>
@@ -520,10 +543,18 @@ async function send(){
                 let data;try{data=JSON.parse(line.slice(5).trim())}catch(e){continue}
 
                 if(curEvent==='spider'){
-                    // Update spider's speech bubble on the ship
                     const spider=data.spider;
                     const text=data.text;
                     updateSpiderBubble(spider,text);
+                    // Pulse room while loading
+                    const roomEl=document.getElementById('room-'+spider);
+                    if(roomEl){
+                        if(text.includes('Loading')||text.includes('⏳')){
+                            roomEl.classList.add('loading');
+                        }else{
+                            roomEl.classList.remove('loading');
+                        }
+                    }
                     continue;
                 }
                 if(curEvent==='token'){
@@ -558,15 +589,21 @@ async function send(){
                 }
                 else if(curEvent==='done'){
                     sid=data.session_id;
-                    // XP toast
+                    // XP toast + sound
                     const xp=data.xp;
                     if(xp&&xp.xp_earned){
                         const ml=xp.multiplier>1?` (${xp.multiplier}x)`:'';
                         bd.innerHTML+=`<div class="xp-toast">+${xp.xp_earned} XP${ml} · Lv ${xp.level} · ${xp.total_xp.toLocaleString()}</div>`;
+                        sfxXP();
+                        checkLevelUp(xp.level);
+                        updateCombo();
                     }
-                    // Achievement toasts
-                    if(data.achievements)for(const a of data.achievements)
-                        bd.innerHTML+=`<div class="ach-toast">${a.icon} ${a.name}</div>`;
+                    // Achievement toasts + sound
+                    if(data.achievements&&data.achievements.length>0){
+                        for(const a of data.achievements)
+                            bd.innerHTML+=`<div class="ach-toast">${a.icon} ${a.name}</div>`;
+                        sfxAchievement();
+                    }
 
                     loadStats(true);loadAgents();
                 }
@@ -581,6 +618,52 @@ function addM(r,h){const b=document.getElementById('chat-msgs');const e=document
 function scr(){const b=document.getElementById('chat-msgs');requestAnimationFrame(()=>b.scrollTop=b.scrollHeight)}
 function fmt(t){return t.replace(/```(\w*)\n([\s\S]*?)```/g,'<pre><code>$2</code></pre>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>').replace(/^#### (.+)$/gm,'<h4>$1</h4>').replace(/^### (.+)$/gm,'<h3>$1</h3>').replace(/^## (.+)$/gm,'<h2>$1</h2>').replace(/^- (.+)$/gm,'<div style="padding-left:1em">• $1</div>').replace(/\n\n/g,'<br><br>').replace(/\n/g,'<br>')}
 document.getElementById('chat-in').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+
+// ===== SOUND EFFECTS (Web Audio API — no files needed) =====
+const audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+function playTone(freq,dur,type='sine',vol=0.15){
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type=type;o.frequency.value=freq;
+    g.gain.value=vol;g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dur);
+    o.connect(g);g.connect(audioCtx.destination);
+    o.start();o.stop(audioCtx.currentTime+dur);
+}
+function sfxXP(){playTone(880,0.1);setTimeout(()=>playTone(1100,0.1),80)}
+function sfxLevelUp(){playTone(523,0.15);setTimeout(()=>playTone(659,0.15),100);setTimeout(()=>playTone(784,0.15),200);setTimeout(()=>playTone(1047,0.3),300)}
+function sfxAchievement(){playTone(700,0.1,'square',0.1);setTimeout(()=>playTone(900,0.1,'square',0.1),100);setTimeout(()=>playTone(1200,0.2,'square',0.1),200)}
+function sfxCombo(){playTone(600,0.08);setTimeout(()=>playTone(800,0.08),60);setTimeout(()=>playTone(1000,0.08),120)}
+
+// ===== COMBO SYSTEM =====
+let lastMsgTime=0,comboCount=0,comboTimer=null;
+function updateCombo(){
+    const now=Date.now();
+    if(now-lastMsgTime<60000&&lastMsgTime>0){
+        comboCount++;
+        if(comboCount>=2){
+            const badge=document.getElementById('combo-badge');
+            const mult=comboCount>=5?'3x':comboCount>=3?'2x':'1.5x';
+            badge.textContent=`🔥 ${mult} COMBO (${comboCount})`;
+            badge.classList.add('show');
+            sfxCombo();
+            clearTimeout(comboTimer);
+            comboTimer=setTimeout(()=>{badge.classList.remove('show');comboCount=0},3000);
+        }
+    }else{comboCount=1}
+    lastMsgTime=now;
+}
+
+// ===== LEVEL UP DETECTION =====
+let prevLevel=0;
+function checkLevelUp(newLevel){
+    if(newLevel>prevLevel&&prevLevel>0){
+        // LEVEL UP!
+        sfxLevelUp();
+        document.body.classList.add('screen-shake');
+        document.getElementById('hud')?.classList.add('level-up-flash');
+        setTimeout(()=>{document.body.classList.remove('screen-shake');document.getElementById('hud')?.classList.remove('level-up-flash')},800);
+    }
+    prevLevel=newLevel;
+}
 
 // Init
 loadSL();applySL();initDrag();initStars();loadStats();loadAgents();
