@@ -288,21 +288,137 @@
         .power-pip.amber { background:var(--amber); border-color:var(--amber);
             box-shadow:0 0 4px rgba(255,179,71,0.4); }
 
-        /* Crew dots (FTL-style little circles) */
-        .crew-dot {
-            position:absolute; width:14px; height:14px; border-radius:50%;
-            border:2px solid; transition:all 0.5s ease;
-            box-shadow:0 0 6px;
+        /* === CREW CHARACTERS === */
+        .crew {
+            position:absolute; display:flex; flex-direction:column; align-items:center;
+            transition:all 0.5s ease;
         }
-        .crew-dot.idle { animation:crewIdle 4s ease-in-out infinite; }
-        @keyframes crewIdle { 0%,100%{transform:translate(0,0)} 25%{transform:translate(2px,-1px)} 50%{transform:translate(-1px,2px)} 75%{transform:translate(1px,-2px)} }
-        .crew-dot.working { animation:crewWork 0.8s ease-in-out infinite; }
-        @keyframes crewWork { 0%,100%{transform:scale(1)} 50%{transform:scale(1.3)} }
-        .crew-dot .crew-label {
-            position:absolute; top:-14px; left:50%; transform:translateX(-50%);
-            font-size:0.45rem; white-space:nowrap; font-family:'Space Grotesk',sans-serif;
-            text-transform:uppercase; letter-spacing:1px;
+        .crew .thought {
+            position:absolute; top:-28px; left:50%; transform:translateX(-50%);
+            font-size:0.55rem; background:rgba(0,0,0,0.7); color:var(--text);
+            padding:0.15rem 0.45rem; border-radius:6px 6px 6px 0;
+            white-space:nowrap; opacity:0; transition:opacity 0.3s;
+            border:1px solid rgba(255,179,71,0.2);
+            font-family:'JetBrains Mono',monospace;
         }
+        .crew .thought::after {
+            content:''; position:absolute; bottom:-4px; left:6px;
+            width:0; height:0; border-left:5px solid rgba(0,0,0,0.7);
+            border-right:5px solid transparent; border-top:4px solid rgba(0,0,0,0.7);
+            border-bottom:4px solid transparent;
+        }
+        .crew.working .thought { opacity:1; }
+        .crew.idle .thought { opacity:0; }
+
+        /* Character body — pixel art style */
+        .char-body { position:relative; width:24px; height:38px; }
+
+        /* Head */
+        .char-body .head {
+            position:absolute; top:0; left:50%; transform:translateX(-50%);
+            width:14px; height:14px; border-radius:50%;
+            border:2px solid; background:rgba(0,0,0,0.4);
+        }
+        /* Eyes */
+        .char-body .eyes {
+            position:absolute; top:4px; left:50%; transform:translateX(-50%);
+            display:flex; gap:3px;
+        }
+        .char-body .eye {
+            width:3px; height:3px; border-radius:50%; background:#fff;
+        }
+        /* Torso */
+        .char-body .torso {
+            position:absolute; top:14px; left:50%; transform:translateX(-50%);
+            width:16px; height:14px; border-radius:2px 2px 0 0;
+        }
+        /* Legs */
+        .char-body .legs {
+            position:absolute; top:28px; left:50%; transform:translateX(-50%);
+            display:flex; gap:2px;
+        }
+        .char-body .leg {
+            width:6px; height:10px; border-radius:0 0 2px 2px;
+        }
+        /* Arms */
+        .char-body .arm-l, .char-body .arm-r {
+            position:absolute; top:16px; width:5px; height:12px;
+            border-radius:2px;
+        }
+        .char-body .arm-l { left:-2px; }
+        .char-body .arm-r { right:-2px; }
+
+        /* Character-specific features */
+        .char-body .feature {
+            position:absolute; font-size:0.5rem; z-index:2;
+        }
+
+        /* Crew name */
+        .crew .crew-name {
+            font-size:0.5rem; margin-top:2px; color:var(--dim);
+            font-family:'Space Grotesk',sans-serif; text-transform:uppercase;
+            letter-spacing:1px;
+        }
+
+        /* Shadow under character */
+        .crew .char-shadow {
+            width:20px; height:4px; border-radius:50%;
+            background:rgba(0,0,0,0.3); margin-top:-1px;
+        }
+
+        /* Idle animation — gentle sway */
+        .crew.idle { animation:charIdle 4s ease-in-out infinite; }
+        @keyframes charIdle {
+            0%,100% { transform:translateY(0); }
+            50% { transform:translateY(-3px); }
+        }
+        /* Working animation — bounce + glow */
+        .crew.working { animation:charWork 0.7s ease-in-out infinite; }
+        @keyframes charWork {
+            0%,100% { transform:translateY(0) scale(1); }
+            50% { transform:translateY(-5px) scale(1.08); }
+        }
+        .crew.working .char-body .head {
+            box-shadow:0 0 8px;
+        }
+        /* Arms move when working */
+        .crew.working .char-body .arm-l { animation:armWorkL 0.7s ease-in-out infinite; }
+        .crew.working .char-body .arm-r { animation:armWorkR 0.7s ease-in-out infinite; }
+        @keyframes armWorkL { 0%,100%{transform:rotate(0)} 50%{transform:rotate(-15deg)} }
+        @keyframes armWorkR { 0%,100%{transform:rotate(0)} 50%{transform:rotate(15deg)} }
+
+        /* Color themes per agent */
+        .crew-opus .head { border-color:var(--amber); }
+        .crew-opus .torso { background:var(--amber); }
+        .crew-opus .leg { background:rgba(255,179,71,0.6); }
+        .crew-opus .arm-l, .crew-opus .arm-r { background:rgba(255,179,71,0.5); }
+        .crew-opus .head { box-shadow:0 0 6px var(--amber); }
+
+        .crew-scholar .head { border-color:var(--teal); }
+        .crew-scholar .torso { background:var(--teal); }
+        .crew-scholar .leg { background:rgba(79,209,197,0.6); }
+        .crew-scholar .arm-l, .crew-scholar .arm-r { background:rgba(79,209,197,0.5); }
+
+        .crew-oracle .head { border-color:var(--cyan); }
+        .crew-oracle .torso { background:var(--cyan); }
+        .crew-oracle .leg { background:rgba(0,229,255,0.6); }
+        .crew-oracle .arm-l, .crew-oracle .arm-r { background:rgba(0,229,255,0.5); }
+
+        .crew-automator .head { border-color:var(--amber); }
+        .crew-automator .torso { background:rgba(255,179,71,0.8); }
+        .crew-automator .leg { background:rgba(255,179,71,0.5); }
+        .crew-automator .arm-l, .crew-automator .arm-r { background:rgba(255,179,71,0.4); }
+        .crew-automator .head { border-radius:3px; } /* Square head = robot */
+
+        .crew-opus-w .head { border-color:var(--magenta); }
+        .crew-opus-w .torso { background:var(--magenta); }
+        .crew-opus-w .leg { background:rgba(255,45,138,0.6); }
+        .crew-opus-w .arm-l, .crew-opus-w .arm-r { background:rgba(255,45,138,0.5); }
+
+        .crew-codex .head { border-color:var(--green); }
+        .crew-codex .torso { background:var(--green); }
+        .crew-codex .leg { background:rgba(0,255,136,0.6); }
+        .crew-codex .arm-l, .crew-codex .arm-r { background:rgba(0,255,136,0.5); }
 
         /* Room positions on the ship */
         .room-cockpit  { top:120px; left:10px;  width:110px; height:100px; border-radius:50px 8px 8px 50px; }
@@ -584,10 +700,20 @@
             <div class="ship-room room-cockpit active" id="room-cockpit">
                 <div class="room-label" style="color:var(--amber)">Cockpit</div>
                 <div class="room-jp-label">操縦室</div>
-                <div class="room-model">opus · brain</div>
+                <div class="room-model">opus · captain</div>
                 <div class="room-power"><div class="power-pip on"></div><div class="power-pip on"></div><div class="power-pip on"></div></div>
-                <div class="crew-dot working" style="top:45px;left:50px;border-color:var(--amber);background:rgba(255,179,71,0.3);box-shadow:0 0 8px var(--amber)">
-                    <div class="crew-label" style="color:var(--amber)">Opus</div>
+                <div class="crew working crew-opus" style="top:32px;left:38px">
+                    <div class="thought">routing...</div>
+                    <div class="char-body">
+                        <div class="head"></div>
+                        <div class="eyes"><div class="eye"></div><div class="eye"></div></div>
+                        <div class="feature" style="top:-4px;left:50%;transform:translateX(-50%);font-size:0.45rem">👑</div>
+                        <div class="arm-l"></div><div class="arm-r"></div>
+                        <div class="torso"></div>
+                        <div class="legs"><div class="leg"></div><div class="leg"></div></div>
+                    </div>
+                    <div class="char-shadow"></div>
+                    <div class="crew-name">Opus</div>
                 </div>
             </div>
 
@@ -597,8 +723,18 @@
                 <div class="room-jp-label">書斎</div>
                 <div class="room-model" id="rm-scholar-model">qwen2.5:7b</div>
                 <div class="room-power" id="rp-scholar"></div>
-                <div class="crew-dot idle" id="crew-scholar" style="top:55px;left:65px;border-color:var(--teal);background:rgba(79,209,197,0.3);box-shadow:0 0 6px var(--teal)">
-                    <div class="crew-label" style="color:var(--teal)">Scholar</div>
+                <div class="crew idle crew-scholar" id="crew-scholar" style="top:40px;left:55px">
+                    <div class="thought">📚 researching...</div>
+                    <div class="char-body">
+                        <div class="head"></div>
+                        <div class="eyes"><div class="eye"></div><div class="eye"></div></div>
+                        <div class="feature" style="top:2px;left:50%;transform:translateX(-50%);font-size:0.4rem">🔍</div>
+                        <div class="arm-l"></div><div class="arm-r"></div>
+                        <div class="torso"></div>
+                        <div class="legs"><div class="leg"></div><div class="leg"></div></div>
+                    </div>
+                    <div class="char-shadow"></div>
+                    <div class="crew-name">Scholar</div>
                 </div>
             </div>
 
@@ -608,8 +744,18 @@
                 <div class="room-jp-label">茶室</div>
                 <div class="room-model" id="rm-oracle-model">llama3.1:8b</div>
                 <div class="room-power" id="rp-oracle"></div>
-                <div class="crew-dot idle" id="crew-oracle" style="top:55px;left:70px;border-color:var(--cyan);background:rgba(0,229,255,0.3);box-shadow:0 0 6px var(--cyan)">
-                    <div class="crew-label" style="color:var(--cyan)">Oracle</div>
+                <div class="crew idle crew-oracle" id="crew-oracle" style="top:40px;left:60px">
+                    <div class="thought">🍵 thinking...</div>
+                    <div class="char-body">
+                        <div class="head"></div>
+                        <div class="eyes"><div class="eye"></div><div class="eye"></div></div>
+                        <div class="feature" style="top:-5px;left:50%;transform:translateX(-50%);font-size:0.45rem">✨</div>
+                        <div class="arm-l"></div><div class="arm-r"></div>
+                        <div class="torso"></div>
+                        <div class="legs"><div class="leg"></div><div class="leg"></div></div>
+                    </div>
+                    <div class="char-shadow"></div>
+                    <div class="crew-name">Oracle</div>
                 </div>
             </div>
 
@@ -619,8 +765,18 @@
                 <div class="room-jp-label">工房</div>
                 <div class="room-model" id="rm-automator-model">phi3</div>
                 <div class="room-power" id="rp-automator"></div>
-                <div class="crew-dot idle" id="crew-automator" style="top:60px;left:65px;border-color:var(--amber);background:rgba(255,179,71,0.3);box-shadow:0 0 6px var(--amber)">
-                    <div class="crew-label" style="color:var(--amber)">Auto</div>
+                <div class="crew idle crew-automator" id="crew-automator" style="top:45px;left:50px">
+                    <div class="thought">⚙️ executing...</div>
+                    <div class="char-body">
+                        <div class="head"></div>
+                        <div class="eyes"><div class="eye" style="background:var(--amber)"></div><div class="eye" style="background:var(--amber)"></div></div>
+                        <div class="feature" style="top:-2px;left:50%;transform:translateX(-50%);font-size:0.4rem">🔧</div>
+                        <div class="arm-l"></div><div class="arm-r"></div>
+                        <div class="torso"></div>
+                        <div class="legs"><div class="leg"></div><div class="leg"></div></div>
+                    </div>
+                    <div class="char-shadow"></div>
+                    <div class="crew-name">Auto</div>
                 </div>
             </div>
 
@@ -630,11 +786,35 @@
                 <div class="room-jp-label">作戦室</div>
                 <div class="room-model">opus + codex</div>
                 <div class="room-power"><div class="power-pip amber"></div><div class="power-pip amber"></div><div class="power-pip"></div></div>
-                <div class="crew-dot idle" style="top:80px;left:35px;border-color:var(--magenta);background:rgba(255,45,138,0.3);box-shadow:0 0 6px var(--magenta)">
-                    <div class="crew-label" style="color:var(--magenta)">Opus</div>
+                <!-- Opus (weapons) -->
+                <div class="crew idle crew-opus-w" style="top:55px;left:25px">
+                    <div class="thought">🗡️ debating...</div>
+                    <div class="char-body">
+                        <div class="head"></div>
+                        <div class="eyes"><div class="eye"></div><div class="eye"></div></div>
+                        <div class="feature" style="top:-4px;left:50%;transform:translateX(-50%);font-size:0.4rem">🧠</div>
+                        <div class="arm-l"></div><div class="arm-r"></div>
+                        <div class="torso"></div>
+                        <div class="legs"><div class="leg"></div><div class="leg"></div></div>
+                    </div>
+                    <div class="char-shadow"></div>
+                    <div class="crew-name">Opus</div>
                 </div>
-                <div class="crew-dot idle" style="top:140px;left:80px;border-color:var(--green);background:rgba(0,255,136,0.3);box-shadow:0 0 6px var(--green)">
-                    <div class="crew-label" style="color:var(--green)">Codex</div>
+                <!-- VS spark -->
+                <div style="position:absolute;top:105px;left:58px;font-size:0.9rem;opacity:0.3;animation:statusPulse 2s ease infinite">⚡</div>
+                <!-- Codex -->
+                <div class="crew idle crew-codex" style="top:130px;left:70px">
+                    <div class="thought">💻 coding...</div>
+                    <div class="char-body">
+                        <div class="head"></div>
+                        <div class="eyes"><div class="eye"></div><div class="eye"></div></div>
+                        <div class="feature" style="top:-4px;left:50%;transform:translateX(-50%);font-size:0.4rem">💻</div>
+                        <div class="arm-l"></div><div class="arm-r"></div>
+                        <div class="torso"></div>
+                        <div class="legs"><div class="leg"></div><div class="leg"></div></div>
+                    </div>
+                    <div class="char-shadow"></div>
+                    <div class="crew-name">Codex</div>
                 </div>
             </div>
         </div>
@@ -857,9 +1037,12 @@ async function loadAgents(){
             const roomEl=document.getElementById('room-'+name);
             if(roomEl){roomEl.classList.toggle('active',info.active);}
 
-            // Crew dot state
+            // Crew character state
             const crewEl=document.getElementById('crew-'+name);
-            if(crewEl){crewEl.classList.toggle('working',info.active);crewEl.classList.toggle('idle',!info.active);}
+            if(crewEl){
+                crewEl.classList.toggle('working',info.active);
+                crewEl.classList.toggle('idle',!info.active);
+            }
         });
 
         // Update ship systems panel
