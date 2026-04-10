@@ -102,6 +102,14 @@ app.add_typer(agents_app, name="agents")
 app.add_typer(models_app, name="models")
 
 
+@app.command("tui")
+def tui_command():
+    """Launch the terminal UI — ASCII art Spider Web with persistent header."""
+    import asyncio
+    from agentic_hub.cli.tui import tui_chat
+    asyncio.run(tui_chat())
+
+
 @app.command("setup")
 def setup_command():
     """Re-run the first-launch setup wizard."""

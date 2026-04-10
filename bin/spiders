@@ -16,9 +16,20 @@ if ! curl -s http://localhost:8420/health >/dev/null 2>&1; then
     done
 fi
 
-# Open browser
-xdg-open http://localhost:8420 2>/dev/null || open http://localhost:8420 2>/dev/null &
+# Check terminal_only preference
+TERMINAL_ONLY=$(python3 -c "
+from agentic_hub.core.preferences import load_prefs
+print('true' if load_prefs().get('terminal_only') else 'false')
+" 2>/dev/null)
 
-echo "🕸 Spider Web running at http://localhost:8420"
-echo "   hub chat  — CLI mode"
-echo "   hub stats — Gamification"
+if [ "$TERMINAL_ONLY" = "true" ] || [ "$1" = "--tui" ] || [ "$1" = "-t" ]; then
+    # Terminal mode — ASCII art Spider Web
+    hub tui
+else
+    # Browser mode
+    xdg-open http://localhost:8420 2>/dev/null || open http://localhost:8420 2>/dev/null &
+    echo "🕸 Spider Web running at http://localhost:8420"
+    echo "   spiders --tui  — Terminal mode"
+    echo "   hub tui        — Terminal UI directly"
+    echo "   hub chat       — Simple CLI chat"
+fi

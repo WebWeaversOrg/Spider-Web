@@ -40,6 +40,7 @@ DEFAULT_PREFS = {
     # System
     "theme": "tokyo-ghoul",            # tokyo-ghoul | cyberpunk | minimal
     "ship_scale": 0.78,
+    "terminal_only": False,            # True = spiders launches TUI instead of browser
 }
 
 

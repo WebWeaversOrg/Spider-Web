@@ -494,6 +494,9 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
                 <label style="font-size:0.7rem;color:var(--bone);display:flex;align-items:center;gap:0.4rem">
                     <input type="checkbox" id="pref-rag" /> Scholar uses RAG
                 </label>
+                <label style="font-size:0.7rem;color:var(--bone);display:flex;align-items:center;gap:0.4rem">
+                    <input type="checkbox" id="pref-terminal" /> Terminal only (spiders launches TUI)
+                </label>
             </div>
             <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">OPUS REVIEW LEVEL</label>
             <select id="pref-review" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.5rem;margin-bottom:0.8rem;font-family:'JetBrains Mono';font-size:0.8rem">
@@ -995,6 +998,7 @@ async function loadPrefs(){
         document.getElementById('pref-japanese').checked=p.use_japanese!==false;
         document.getElementById('pref-autoexec').checked=p.auto_execute!==false;
         document.getElementById('pref-rag').checked=p.scholar_use_rag!==false;
+        document.getElementById('pref-terminal').checked=!!p.terminal_only;
         document.getElementById('pref-review').value=p.opus_review_level||'thorough';
         document.getElementById('pref-rounds').value=String(p.code_team_rounds||3);
         document.getElementById('pref-m-scholar').value=p.scholar_model||'';
@@ -1014,6 +1018,7 @@ async function savePrefs(){
         use_japanese:document.getElementById('pref-japanese').checked,
         auto_execute:document.getElementById('pref-autoexec').checked,
         scholar_use_rag:document.getElementById('pref-rag').checked,
+        terminal_only:document.getElementById('pref-terminal').checked,
         opus_review_level:document.getElementById('pref-review').value,
         code_team_rounds:parseInt(document.getElementById('pref-rounds').value),
         scholar_model:document.getElementById('pref-m-scholar').value,
