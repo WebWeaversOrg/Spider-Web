@@ -45,9 +45,10 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 
 /* === LAYOUT === */
 .view{display:none;height:calc(100vh - 44px)}.view.active{display:flex;flex-direction:column}
+#v-settings.active{display:block}
 
 /* === BRIDGE (Ship + Chat) === */
-#v-bridge{display:flex;flex-direction:column;margin-right:260px}
+#v-bridge.active{display:flex;flex-direction:column;margin-right:260px}
 .ship-panel{
     height:300px;flex-shrink:0;position:relative;overflow:hidden;
     background:radial-gradient(ellipse at 50% 50%,#0c0c0c,#040404);
@@ -416,7 +417,7 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 </div>
 
 <!-- ===== SETTINGS ===== -->
-<div class="page" id="v-settings" style="max-width:700px">
+<div class="view" id="v-settings" style="max-width:700px;margin:0 auto;padding:1.5rem;overflow-y:auto">
     <div class="sec-t">Settings</div>
     <div class="sec-s">設定 — Configure Spider Web to your workflow</div>
 
