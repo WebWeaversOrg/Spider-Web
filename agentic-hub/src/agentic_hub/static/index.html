@@ -35,11 +35,13 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
     font-family:'Space Grotesk',sans-serif;
 }
 .n-tab:hover{color:var(--bone)}.n-tab.active{color:var(--red);border-bottom-color:var(--red)}
-.n-stats{margin-left:auto;display:flex;align-items:center;gap:0.6rem;font-size:0.6rem}
-.n-stats .lv{color:var(--red);font-weight:700;font-family:'Space Grotesk',sans-serif}
-.n-stats .xp-bar{width:70px;height:3px;background:var(--dim2);border-radius:2px;overflow:hidden}
-.n-stats .xp-fill{height:100%;background:var(--red);border-radius:2px;transition:width 0.8s}
-.n-stats .streak{color:var(--amber)}
+.n-stats{margin-left:auto;display:flex;align-items:center;gap:1rem;font-size:0.7rem}
+.n-stats .lv{color:var(--red);font-weight:700;font-family:'Space Grotesk',sans-serif;font-size:0.85rem}
+.n-stats .xp-wrap{display:flex;flex-direction:column;gap:2px;align-items:flex-end}
+.n-stats .xp-text{font-size:0.6rem;color:var(--bone);font-weight:600}
+.n-stats .xp-bar{width:100px;height:5px;background:var(--dim2);border-radius:2px;overflow:hidden}
+.n-stats .xp-fill{height:100%;background:linear-gradient(90deg,var(--red),var(--purple));border-radius:2px;transition:width 0.8s;box-shadow:0 0 6px var(--red-glow)}
+.n-stats .streak{color:var(--amber);font-size:0.75rem;font-weight:600}
 
 /* === LAYOUT === */
 .view{display:none;height:calc(100vh - 44px)}.view.active{display:flex;flex-direction:column}
@@ -232,14 +234,15 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
     <div class="n-jp">スパイダーウェブ</div>
     <div class="n-tabs">
         <div class="n-tab active" data-t="bridge" onclick="go('bridge')">Bridge</div>
-        <div class="n-tab" data-t="models" onclick="go('models')">Models</div>
         <div class="n-tab" data-t="stats" onclick="go('stats')">Stats</div>
     </div>
     <div class="n-stats">
         <span class="streak" id="n-streak">🔥 0</span>
         <span class="lv" id="n-lv">Lv 0</span>
-        <div class="xp-bar"><div class="xp-fill" id="n-xp-bar" style="width:0%"></div></div>
-        <span style="color:var(--dim)" id="n-xp">0 XP</span>
+        <div class="xp-wrap">
+            <span class="xp-text" id="n-xp">0 XP</span>
+            <div class="xp-bar"><div class="xp-fill" id="n-xp-bar" style="width:0%"></div></div>
+        </div>
     </div>
 </nav>
 
@@ -297,12 +300,6 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
             <button id="send-btn" onclick="send()">SEND</button>
         </div>
     </div>
-</div>
-
-<!-- ===== MODELS ===== -->
-<div class="page" id="v-models">
-    <div class="sec-t">Models</div><div class="sec-s">モデル管理 — Assign any model to any agent</div>
-    <table class="m-table"><thead><tr><th>Model</th><th>Size</th><th>Family</th><th>Params</th><th>Assigned</th><th></th></tr></thead><tbody id="m-tbody"></tbody></table>
 </div>
 
 <!-- ===== STATS ===== -->
