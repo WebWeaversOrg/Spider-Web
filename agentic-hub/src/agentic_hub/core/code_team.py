@@ -1,11 +1,18 @@
-"""Opus ↔ Codex collaborative coding agent.
+"""Opus ↔ Codex adversarial coding agent.
+
+This is NOT a cooperative review. Opus and Codex genuinely debate each other:
 
 Flow:
-1. Opus formulates the coding problem with context
-2. Codex proposes a solution
-3. Opus reviews/critiques the solution
-4. Iterate up to max_rounds
-5. Opus presents the verified final result to the user
+1. Opus formulates the problem with sharp requirements
+2. Codex proposes Solution A
+3. Opus proposes its OWN independent Solution B (not a review — a competing solution)
+4. Codex critiques BOTH solutions, identifies which is stronger and why
+5. Opus makes the final call — picks the best approach, synthesizes, and fills gaps
+   that both solutions missed
+
+The key insight: neither model defers to the other. They each bring their own
+perspective, disagree openly, and the user gets the result of genuine debate —
+not comfortable agreement.
 """
 from __future__ import annotations
 
@@ -20,46 +27,67 @@ logger = logging.getLogger(__name__)
 
 
 @dataclass
-class CodeRound:
-    """One round of the Opus ↔ Codex conversation."""
-    round_num: int
-    codex_proposal: str
-    opus_review: str
-    approved: bool
+class DebateRound:
+    """One round of the Opus ↔ Codex debate."""
+    codex_solution: str
+    opus_solution: str
+    codex_critique: str
+    opus_verdict: str
 
 
-@dataclass
-class CodeTeamResult:
-    """Final result from the Code Team collaboration."""
-    final_response: str
-    rounds: list[CodeRound] = field(default_factory=list)
-    total_rounds: int = 0
+CODEX_SOLVE_SYSTEM = """You are a senior software engineer solving a coding problem.
+Write a complete, production-quality solution. No TODOs, no placeholders.
+Explain your architectural decisions and tradeoffs BEFORE the code.
+Defend your choices — explain WHY this approach over alternatives."""
 
+OPUS_COUNTER_SYSTEM = """You are a senior software architect who has just seen another
+engineer's proposed solution to a coding problem. You must now write YOUR OWN
+independent solution — a genuinely different approach.
 
-CODEX_SYSTEM = """You are an expert software engineer. Given a coding task, propose a clear,
-complete, production-quality solution. Include the full code — never leave TODOs or placeholders.
-Explain your approach briefly before the code. If the reviewer has feedback, revise accordingly."""
+Rules:
+- Do NOT simply agree with or tweak the other solution
+- Find a meaningfully different approach (different algorithm, different architecture,
+  different library, different paradigm)
+- If you genuinely believe the same approach is best, you MUST still improve it
+  significantly — find edge cases they missed, security holes, performance issues,
+  or a cleaner API design
+- Explain clearly why YOUR approach is superior
+- Write complete, runnable code — no stubs
 
-OPUS_REVIEW_SYSTEM = """You are a senior code reviewer verifying a proposed solution.
-Evaluate for:
-1. Correctness — does it solve the stated problem?
-2. Edge cases — are they handled?
-3. Code quality — clean, readable, follows best practices?
-4. Security — no vulnerabilities?
+Your goal is to give the user BETTER OPTIONS, not comfortable agreement."""
 
-If the solution is GOOD, respond with exactly: APPROVED
-Then provide the final polished response to present to the user (include the code).
+CODEX_JUDGE_SYSTEM = """You are a technical lead evaluating TWO competing solutions to
+the same problem. Be brutally honest. Do not be diplomatic — be correct.
 
-If the solution needs CHANGES, explain what's wrong and what to fix. Do NOT say APPROVED."""
+For each solution, identify:
+1. **Strengths** — what does it do well?
+2. **Weaknesses** — bugs, edge cases, security issues, performance problems, over-engineering
+3. **Blind spots** — what did this solution completely miss?
 
-OPUS_FORMULATE_SYSTEM = """You are preparing a coding task for another AI developer.
-Take the user's request and add any clarifying context needed to produce a great solution.
-Be specific about requirements, constraints, and expected behavior.
-If the user's request is already clear, pass it through with minimal additions."""
+Then declare a WINNER with your reasoning. If neither is clearly better, say so and
+explain what the ideal solution would take from each.
+
+Do NOT say both are good. ONE is better, or both have fatal flaws. Be specific."""
+
+OPUS_SYNTHESIZE_SYSTEM = """You are delivering the final solution to a user's coding request.
+You have seen:
+- Two competing solutions from different engineers
+- An independent technical evaluation comparing them
+
+Your job:
+1. Take the STRONGEST elements from both solutions
+2. Fix ALL identified weaknesses and blind spots
+3. Produce one clean, complete, production-ready solution
+4. Be honest about tradeoffs — if there's a genuine choice the user needs to make,
+   present both options clearly instead of pretending one is obviously correct
+5. If both original solutions had the same flaw, FIX IT — don't inherit shared blind spots
+
+Include the complete, final code. No placeholders. No "exercise for the reader."
+Explain your architectural decisions briefly."""
 
 
 class CodeTeam:
-    """Manages the Opus ↔ Codex collaborative coding process."""
+    """Manages the Opus ↔ Codex adversarial coding debate."""
 
     def __init__(self):
         config = load_models_config()
@@ -73,12 +101,12 @@ class CodeTeam:
         user_message: str,
         conversation_history: list[dict] | None = None,
     ) -> AsyncIterator[str]:
-        """Run the full Code Team collaboration, streaming progress to user."""
+        """Run the adversarial Code Team debate, streaming progress."""
         anthropic = get_anthropic()
         openai_client = get_openai()
 
-        # Step 1: Opus formulates the problem
-        yield "**[Code Team]** Opus is analyzing the problem...\n\n"
+        # === STEP 1: Opus formulates the problem sharply ===
+        yield "**[Code Team]** 🧠 Opus is analyzing the problem...\n\n"
 
         formulation_messages = []
         if conversation_history:
@@ -88,89 +116,93 @@ class CodeTeam:
         formulated_task = await anthropic.chat(
             messages=formulation_messages,
             model=self.opus_model,
-            system=OPUS_FORMULATE_SYSTEM,
+            system=(
+                "Sharpen this coding request into precise requirements. "
+                "Add edge cases the user probably didn't think of. "
+                "Specify constraints (performance, security, maintainability). "
+                "If the request is vague, make reasonable assumptions and state them."
+            ),
             max_tokens=1024,
             temperature=0.3,
         )
 
-        rounds: list[CodeRound] = []
+        # === STEP 2: Codex proposes Solution A ===
+        yield "**[Step 1/4]** Codex is writing Solution A...\n\n"
 
-        for round_num in range(1, self.max_rounds + 1):
-            # Step 2: Codex proposes solution
-            yield f"**[Round {round_num}/{self.max_rounds}]** Codex is writing code...\n\n"
+        codex_solution = await openai_client.chat(
+            messages=[{"role": "user", "content": formulated_task}],
+            model=self.codex_model,
+            max_tokens=4096,
+            temperature=0.4,
+        )
 
-            codex_messages = [{"role": "user", "content": formulated_task}]
-            if rounds:
-                # Include previous review feedback
-                last = rounds[-1]
-                codex_messages.append({"role": "assistant", "content": last.codex_proposal})
-                codex_messages.append({
-                    "role": "user",
-                    "content": f"Review feedback — please revise:\n\n{last.opus_review}",
-                })
+        # === STEP 3: Opus proposes its OWN Solution B (not a review) ===
+        yield "**[Step 2/4]** Opus is writing a competing Solution B...\n\n"
 
-            codex_response = await openai_client.chat(
-                messages=codex_messages,
-                model=self.codex_model,
-                max_tokens=4096,
-                temperature=0.4,
-            )
-
-            # Step 3: Opus reviews
-            yield f"**[Round {round_num}/{self.max_rounds}]** Opus is reviewing...\n\n"
-
-            review_messages = [
+        opus_solution = await anthropic.chat(
+            messages=[
                 {
                     "role": "user",
                     "content": (
-                        f"## Original request\n{user_message}\n\n"
-                        f"## Proposed solution\n{codex_response}\n\n"
-                        "Review this solution. If it's good, say APPROVED and present the final answer. "
-                        "If not, explain what needs to change."
+                        f"## Problem\n{formulated_task}\n\n"
+                        f"## Another engineer's solution (Solution A)\n{codex_solution}\n\n"
+                        "Now write YOUR OWN solution. It must be meaningfully different or "
+                        "significantly improved. Do not rubber-stamp their approach."
                     ),
                 }
-            ]
-
-            opus_review = await anthropic.chat(
-                messages=review_messages,
-                model=self.opus_model,
-                system=OPUS_REVIEW_SYSTEM,
-                max_tokens=4096,
-                temperature=0.3,
-            )
-
-            approved = "APPROVED" in opus_review[:50]
-            rounds.append(CodeRound(
-                round_num=round_num,
-                codex_proposal=codex_response,
-                opus_review=opus_review,
-                approved=approved,
-            ))
-
-            if approved:
-                # Strip the APPROVED prefix and yield the final response
-                final = opus_review.replace("APPROVED", "", 1).strip()
-                yield f"**[Verified in {round_num} round(s)]**\n\n{final}"
-                return
-
-        # Max rounds reached — present Opus's best judgment
-        yield f"**[Max rounds reached]** Presenting best solution:\n\n"
-        final_messages = [
-            {
-                "role": "user",
-                "content": (
-                    f"## Original request\n{user_message}\n\n"
-                    f"## Latest proposal\n{rounds[-1].codex_proposal}\n\n"
-                    f"## Your review\n{rounds[-1].opus_review}\n\n"
-                    "Present the best possible answer to the user, incorporating your feedback."
-                ),
-            }
-        ]
-        final_response = await anthropic.chat(
-            messages=final_messages,
+            ],
             model=self.opus_model,
-            system="Present a polished, complete response to the user's coding request.",
+            system=OPUS_COUNTER_SYSTEM,
+            max_tokens=4096,
+            temperature=0.5,
+        )
+
+        # === STEP 4: Codex judges both solutions (independent evaluation) ===
+        yield "**[Step 3/4]** Codex is evaluating both solutions...\n\n"
+
+        codex_critique = await openai_client.chat(
+            messages=[
+                {
+                    "role": "user",
+                    "content": (
+                        f"## Original Problem\n{formulated_task}\n\n"
+                        f"## Solution A (Engineer 1)\n{codex_solution}\n\n"
+                        f"## Solution B (Engineer 2)\n{opus_solution}\n\n"
+                        "Evaluate both solutions. Be brutally honest. Declare a winner."
+                    ),
+                }
+            ],
+            model=self.codex_model,
+            max_tokens=2048,
+            temperature=0.3,
+        )
+
+        # === STEP 5: Opus synthesizes the final answer ===
+        yield "**[Step 4/4]** Opus is synthesizing the best solution...\n\n"
+
+        final_response = await anthropic.chat(
+            messages=[
+                {
+                    "role": "user",
+                    "content": (
+                        f"## User's original request\n{user_message}\n\n"
+                        f"## Sharpened requirements\n{formulated_task}\n\n"
+                        f"## Solution A (Codex)\n{codex_solution}\n\n"
+                        f"## Solution B (Opus)\n{opus_solution}\n\n"
+                        f"## Independent evaluation\n{codex_critique}\n\n"
+                        "Synthesize the BEST possible solution. Take the strongest "
+                        "elements from both. Fix all identified weaknesses."
+                    ),
+                }
+            ],
+            model=self.opus_model,
+            system=OPUS_SYNTHESIZE_SYSTEM,
             max_tokens=4096,
             temperature=0.3,
         )
+
+        # === Show the debate summary + final answer ===
+        yield "---\n\n"
+        yield "**[Debate Complete]** Two independent solutions were written, "
+        yield "evaluated, and synthesized.\n\n"
         yield final_response
