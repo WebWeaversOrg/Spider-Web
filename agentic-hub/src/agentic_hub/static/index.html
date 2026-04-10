@@ -619,19 +619,11 @@ function scr(){const b=document.getElementById('chat-msgs');requestAnimationFram
 function fmt(t){return t.replace(/```(\w*)\n([\s\S]*?)```/g,'<pre><code>$2</code></pre>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/\*(.+?)\*/g,'<em>$1</em>').replace(/^#### (.+)$/gm,'<h4>$1</h4>').replace(/^### (.+)$/gm,'<h3>$1</h3>').replace(/^## (.+)$/gm,'<h2>$1</h2>').replace(/^- (.+)$/gm,'<div style="padding-left:1em">• $1</div>').replace(/\n\n/g,'<br><br>').replace(/\n/g,'<br>')}
 document.getElementById('chat-in').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
 
-// ===== SOUND EFFECTS (Web Audio API — no files needed) =====
-const audioCtx=new(window.AudioContext||window.webkitAudioContext)();
-function playTone(freq,dur,type='sine',vol=0.15){
-    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
-    o.type=type;o.frequency.value=freq;
-    g.gain.value=vol;g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+dur);
-    o.connect(g);g.connect(audioCtx.destination);
-    o.start();o.stop(audioCtx.currentTime+dur);
-}
-function sfxXP(){playTone(880,0.1);setTimeout(()=>playTone(1100,0.1),80)}
-function sfxLevelUp(){playTone(523,0.15);setTimeout(()=>playTone(659,0.15),100);setTimeout(()=>playTone(784,0.15),200);setTimeout(()=>playTone(1047,0.3),300)}
-function sfxAchievement(){playTone(700,0.1,'square',0.1);setTimeout(()=>playTone(900,0.1,'square',0.1),100);setTimeout(()=>playTone(1200,0.2,'square',0.1),200)}
-function sfxCombo(){playTone(600,0.08);setTimeout(()=>playTone(800,0.08),60);setTimeout(()=>playTone(1000,0.08),120)}
+// Sound effects disabled — user preference
+function sfxXP(){}
+function sfxLevelUp(){}
+function sfxAchievement(){}
+function sfxCombo(){}
 
 // ===== COMBO SYSTEM =====
 let lastMsgTime=0,comboCount=0,comboTimer=null;
