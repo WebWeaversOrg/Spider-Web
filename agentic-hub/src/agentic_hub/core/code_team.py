@@ -77,6 +77,7 @@ class CodeTeam:
         # Try Codex first
         if settings.openai_api_key:
             try:
+                yield "§SPIDER:code_team:💻 Codex writing solution..."
                 yield "**[Code Team]** 💻 Codex writing solution...\n\n"
                 from agentic_hub.core.cloud_client import get_openai
                 openai_client = get_openai()
@@ -86,18 +87,23 @@ class CodeTeam:
                     max_tokens=4096,
                     temperature=0.4,
                 )
+                yield "§SPIDER:code_team:✅ Solution ready — sending to Opus..."
             except Exception as e:
                 logger.warning(f"Codex unavailable: {e}")
                 code_solution = None
+                yield "§SPIDER:code_team:⚠️ Codex unavailable — local coder taking over"
 
         # Fallback to local coder
         if code_solution is None:
             local_model = await self._find_local_coder()
             coder_name = local_model.split(":")[0]
+            yield f"§SPIDER:code_team:🕷️ {coder_name} writing code..."
             yield f"**[Code Team]** 🕷️ {coder_name} writing solution...\n\n"
 
             scheduler = get_gpu_scheduler()
+            yield f"§SPIDER:code_team:⏳ Loading {coder_name}..."
             await scheduler.ensure_model(local_model)
+            yield f"§SPIDER:code_team:💻 Generating solution..."
 
             ollama = get_ollama()
             code_solution = await ollama.chat(
@@ -109,9 +115,13 @@ class CodeTeam:
                 stream=False,
                 keep_alive=settings.model_keep_alive,
             )
+            # Show snippet of what coder wrote
+            snippet = code_solution[:80].replace('\n', ' ').strip()
+            yield f"§SPIDER:code_team:✅ Done! \"{snippet}...\""
 
         # === STEP 2: Opus validates ===
         if settings.anthropic_api_key:
+            yield "§SPIDER:cockpit:🧠 Reviewing code from the team..."
             yield "**[Code Team]** 🧠 Opus validating...\n\n"
 
             try:
@@ -133,11 +143,17 @@ class CodeTeam:
                 )
 
                 # Opus returns the final answer directly
+                if "APPROVED" in validation[:50]:
+                    yield "§SPIDER:cockpit:✅ APPROVED — looks good!"
+                else:
+                    yield "§SPIDER:cockpit:🔧 Fixed some issues"
                 yield validation
             except Exception as e:
                 logger.warning(f"Opus validation failed: {e}")
+                yield "§SPIDER:cockpit:⚠️ Couldn't review — sending as-is"
                 yield code_solution
                 yield "\n\n*⚠️ Opus validation unavailable*"
         else:
             # No Opus — just return the coder's solution
+            yield "§SPIDER:code_team:📤 No reviewer — here's the solution"
             yield code_solution

@@ -28,7 +28,11 @@ AGENT_MAP = {
 # Keyword patterns for local-only classification fallback
 CODE_PATTERNS = re.compile(
     r"\b(code|function|class|def |import |debug|refactor|implement|compile|syntax|"
-    r"bug|error|exception|variable|method|api|endpoint|test|unit test|write a?\s*(?:script|program|app))\b",
+    r"bug|error|exception|variable|method|api|endpoint|test|unit test|"
+    r"write a |build a |create a |make a |algorithm|sort|search|parse|"
+    r"python|javascript|typescript|rust|java|golang|html|css|sql|regex|"
+    r"loop|array|string|hash|tree|graph|stack|queue|linked list|"
+    r"script|program|app|server|client|database)\b",
     re.IGNORECASE,
 )
 RESEARCH_PATTERNS = re.compile(
@@ -123,8 +127,17 @@ class Orchestrator:
         model_name = self._get_agent_model(agent_name)
         system_prompt = self._get_agent_system_prompt(agent_name)
 
+        SPIDER_THOUGHTS = {
+            "scholar": "📚 Loading knowledge base...",
+            "oracle": "🍵 Preparing thoughts...",
+            "automator": "⚙️ Spinning up engines...",
+        }
+        yield f"§SPIDER:{agent_name}:{SPIDER_THOUGHTS.get(agent_name, '🔄 Working...')}"
+
         scheduler = get_gpu_scheduler()
+        yield f"§SPIDER:{agent_name}:⏳ Loading {model_name}..."
         await scheduler.ensure_model(model_name)
+        yield f"§SPIDER:{agent_name}:💭 Thinking..."
 
         # RAG context injection for Scholar
         rag_context = ""

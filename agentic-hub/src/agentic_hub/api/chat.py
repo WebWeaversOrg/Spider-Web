@@ -146,6 +146,16 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
             message,
             conversation_history=memory.get_history(last_n=10),
         ):
+            # Spider bubble events (prefixed with §SPIDER:)
+            if chunk.startswith("§SPIDER:"):
+                parts = chunk[8:].split(":", 1)
+                if len(parts) == 2:
+                    yield {
+                        "event": "spider",
+                        "data": json.dumps({"spider": parts[0], "text": parts[1], "session_id": sid}),
+                    }
+                continue
+
             full_response.append(chunk)
             if chunk.startswith("*[") and "·" in chunk:
                 agent_name = chunk.split("[")[1].split("·")[0].strip()

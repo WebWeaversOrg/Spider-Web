@@ -148,12 +148,14 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 /* Crew characters */
 .crew{position:absolute;display:flex;flex-direction:column;align-items:center;z-index:5;transition:all 0.3s}
 .crew .bubble{
-    position:absolute;top:-22px;left:50%;transform:translateX(-50%);
-    font-size:0.45rem;background:rgba(0,0,0,0.8);color:var(--bone);
-    padding:0.1rem 0.4rem;border-radius:4px;white-space:nowrap;opacity:0;transition:opacity 0.3s;
-    border:1px solid var(--border);
+    position:absolute;top:-38px;left:50%;transform:translateX(-50%);
+    font-size:0.6rem;background:rgba(8,8,8,0.92);color:var(--bone);
+    padding:0.35rem 0.6rem;border-radius:6px;white-space:nowrap;opacity:0;transition:all 0.3s;
+    border:1px solid rgba(196,30,58,0.25);max-width:220px;overflow:hidden;text-overflow:ellipsis;
+    box-shadow:0 2px 12px rgba(0,0,0,0.5);z-index:20;
+    backdrop-filter:blur(6px);
 }
-.crew.working .bubble,.crew.walking .bubble{opacity:1}
+/* Bubble opacity controlled by JS updateSpiderBubble */
 .c-body{position:relative;width:20px;height:32px}
 .c-body .head{position:absolute;top:0;left:50%;transform:translateX(-50%);width:12px;height:12px;border-radius:50%;border:1.5px solid;background:rgba(0,0,0,0.5)}
 .c-body .eyes{position:absolute;top:3px;left:50%;transform:translateX(-50%);display:flex;gap:2px}
@@ -394,6 +396,48 @@ function bfs(from,to){if(from===to)return[to];const adj={};for(const[a,b]of CONN
 function walkTo(el,wps,cb){if(!el||!wps.length)return;el.classList.remove('idle','working');el.classList.add('walking');const hull=document.getElementById('hull');if(el.parentElement!==hull){const hr=hull.getBoundingClientRect(),cr=el.getBoundingClientRect();el.style.position='absolute';el.style.left=(cr.left-hr.left)+'px';el.style.top=(cr.top-hr.top)+'px';hull.appendChild(el)}let wi=0;const SPD=1.8;(function step(){if(wi>=wps.length){el.classList.remove('walking');el.classList.add('working');if(cb)cb();return}const t=wps[wi],cx=parseFloat(el.style.left)||0,cy=parseFloat(el.style.top)||0,dx=t.x-cx,dy=t.y-cy,d=Math.sqrt(dx*dx+dy*dy);if(d<SPD*2){el.style.left=t.x+'px';el.style.top=t.y+'px';wi++;if(Math.random()<0.3){const fp=document.createElement('div');fp.className='footprint';fp.style.left=(t.x+10)+'px';fp.style.top=(t.y+34)+'px';hull.appendChild(fp);setTimeout(()=>fp.remove(),1500)}}else{el.style.left=(cx+dx/d*SPD)+'px';el.style.top=(cy+dy/d*SPD)+'px'}requestAnimationFrame(step)})()}
 function dispatch(agent,task){const el=document.getElementById('crew-'+agent);if(!el)return;const b=el.querySelector('.bubble');if(b)b.textContent=task||'working...';const path=bfs(HOME_ROOM[agent]||agent,'ops');walkTo(el,path.map(r=>rc(r)),()=>{if(b)b.textContent=task;setTimeout(()=>{if(b)b.textContent='☕ done';const hp=bfs('ops',HOME_ROOM[agent]||agent);walkTo(el,hp.map(r=>rc(r)),()=>{el.classList.remove('working','walking');el.classList.add('idle');if(b)b.textContent=''})},10000)})}
 
+// Spider bubble updates on ship
+function updateSpiderBubble(spider, text){
+    // Map spider names to crew element IDs
+    const MAP={
+        scholar:'crew-scholar',oracle:'crew-oracle',automator:'crew-automator',
+        code_team:'room-code_team',cockpit:'room-cockpit',
+    };
+    // Try crew element first (has .bubble)
+    const crewId=MAP[spider];
+    if(!crewId)return;
+
+    // For rooms (code_team, cockpit), find all crew elements inside
+    let bubbles=[];
+    const el=document.getElementById(crewId);
+    if(!el)return;
+
+    if(el.classList.contains('crew')){
+        const b=el.querySelector('.bubble');
+        if(b)bubbles=[b];
+    } else {
+        // Room — update all crew bubbles inside
+        el.querySelectorAll('.crew .bubble').forEach(b=>bubbles.push(b));
+    }
+
+    // Truncate text to fit bubble
+    const display=text.length>100?text.slice(0,97)+'...':text;
+    bubbles.forEach(b=>{
+        b.textContent=display;
+        b.style.opacity='1';
+        // Flash effect
+        b.style.transition='none';
+        b.style.background='rgba(196,30,58,0.15)';
+        setTimeout(()=>{b.style.transition='all 0.3s';b.style.background='rgba(0,0,0,0.8)'},300);
+    });
+
+    // Auto-clear bubble after 10 seconds
+    clearTimeout(el._bubbleTimer);
+    el._bubbleTimer=setTimeout(()=>{
+        bubbles.forEach(b=>{b.style.opacity='0'});
+    },10000);
+}
+
 // Stats — HUD updater
 let prevXP=0;
 async function loadStats(flash){
@@ -475,6 +519,13 @@ async function send(){
                 if(!line.startsWith('data:'))continue;
                 let data;try{data=JSON.parse(line.slice(5).trim())}catch(e){continue}
 
+                if(curEvent==='spider'){
+                    // Update spider's speech bubble on the ship
+                    const spider=data.spider;
+                    const text=data.text;
+                    updateSpiderBubble(spider,text);
+                    continue;
+                }
                 if(curEvent==='token'){
                     const chunk=data.text||'';
                     if(!sid)sid=data.session_id;
