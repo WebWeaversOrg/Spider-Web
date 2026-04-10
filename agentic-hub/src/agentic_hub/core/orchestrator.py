@@ -22,7 +22,8 @@ AGENT_MAP = {
     "research": "scholar",
     "automate": "automator",
     "chat": "oracle",
-    "direct": "oracle",  # Cloud only for code — everything else stays local
+    "direct": "oracle",
+    "image": "image",
 }
 
 # Keyword patterns for local-only classification fallback
@@ -33,6 +34,10 @@ CODE_PATTERNS = re.compile(
     r"python|javascript|typescript|rust|java|golang|html|css|sql|regex|"
     r"loop|array|string|hash|tree|graph|stack|queue|linked list|"
     r"script|program|app|server|client|database)\b",
+    re.IGNORECASE,
+)
+IMAGE_PATTERNS = re.compile(
+    r"\b(generate|draw|create|make|paint|sketch|render|design)\s+(an?\s+)?(image|picture|photo|illustration|art|drawing|icon|logo|banner|wallpaper)\b",
     re.IGNORECASE,
 )
 RESEARCH_PATTERNS = re.compile(
@@ -51,6 +56,10 @@ AUTOMATE_PATTERNS = re.compile(
 
 def _keyword_classify(text: str) -> dict:
     """Fast keyword-based classification when Opus isn't available."""
+    # Image generation — check first (specific)
+    if IMAGE_PATTERNS.search(text):
+        return {"route": "image", "reason": "image generation request", "complexity": "medium"}
+
     code_score = len(CODE_PATTERNS.findall(text))
     research_score = len(RESEARCH_PATTERNS.findall(text))
     auto_score = len(AUTOMATE_PATTERNS.findall(text))
@@ -116,6 +125,21 @@ class Orchestrator:
         yield f"*[{agent_name} · {mode}]*\n\n"
 
         # Step 2: Route
+        if agent_name == "image":
+            yield "§SPIDER:cockpit:🎨 Generating image..."
+            yield "*[image · generating]*\n\n"
+            from agentic_hub.core.imagegen import generate_image
+            result = await generate_image(user_message)
+            if "error" in result:
+                yield f"⚠️ Image generation failed: {result['error']}\n"
+            else:
+                yield f"🎨 Generated via **{result['source']}** ({result['time_ms']}ms)\n\n"
+                yield f"![image](/api/images/{result['filename']})\n"
+                if result.get("revised_prompt"):
+                    yield f"\n*Prompt: {result['revised_prompt']}*\n"
+            yield "§SPIDER:cockpit:✅ Done"
+            return
+
         if agent_name == "code_team":
             from agentic_hub.core.code_team import CodeTeam
             code_team = CodeTeam()

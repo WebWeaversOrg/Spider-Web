@@ -150,6 +150,15 @@ async def save_preferences(request: Request):
     return {"status": "ok"}
 
 
+@app.get("/api/images/{filename}")
+async def serve_image(filename: str):
+    """Serve generated images."""
+    img_path = Path(__file__).parent.parent.parent / "data" / "images" / filename
+    if img_path.exists():
+        return FileResponse(img_path, media_type="image/png")
+    return {"error": "not found"}
+
+
 @app.get("/")
 async def serve_ui():
     return FileResponse(STATIC_DIR / "index.html")

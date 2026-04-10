@@ -740,6 +740,7 @@ function addM(r,h){const b=document.getElementById('chat-msgs');const e=document
 function scr(){const b=document.getElementById('chat-msgs');requestAnimationFrame(()=>b.scrollTop=b.scrollHeight)}
 function fmt(t){
     return t
+        .replace(/!\[([^\]]*)\]\(([^)]+)\)/g,'<img src="$2" alt="$1" style="max-width:100%;border-radius:4px;margin:0.5rem 0;border:1px solid var(--border)" />')
         .replace(/```(\w*)\n([\s\S]*?)```/g,(m,lang,code)=>{
             const escaped=code.replace(/</g,'&lt;').replace(/>/g,'&gt;');
             const id='cp'+Math.random().toString(36).slice(2,8);
