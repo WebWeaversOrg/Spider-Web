@@ -420,23 +420,63 @@
         .crew-codex .leg { background:rgba(0,255,136,0.6); }
         .crew-codex .arm-l, .crew-codex .arm-r { background:rgba(0,255,136,0.5); }
 
-        /* Room positions on the ship */
-        .room-cockpit  { top:120px; left:10px;  width:110px; height:100px; border-radius:50px 8px 8px 50px; }
-        .room-sensors  { top:30px;  left:180px; width:150px; height:120px; border-radius:4px; }
-        .room-bridge   { top:190px; left:180px; width:150px; height:120px; border-radius:4px; }
-        .room-engines  { top:105px; left:390px; width:140px; height:130px; border-radius:4px; }
-        .room-weapons  { top:40px;  left:540px; width:140px; height:260px; border-radius:4px 30px 30px 4px; }
+        /* Room sizes (positions set by JS) */
+        .ship-room { width:150px; height:130px; border-radius:4px; }
 
-        /* Corridors connecting rooms */
-        .corridor {
-            position:absolute; background:rgba(255,179,71,0.06);
-            border-top:1px solid rgba(255,179,71,0.1);
-            border-bottom:1px solid rgba(255,179,71,0.1);
+        /* SVG corridors layer */
+        .corridor-svg {
+            position:absolute; inset:0; pointer-events:none; z-index:0;
         }
-        .corridor-h { height:16px; }
-        .corridor-v { width:16px; border-top:none; border-bottom:none;
-            border-left:1px solid rgba(255,179,71,0.1);
-            border-right:1px solid rgba(255,179,71,0.1); }
+        .corridor-line {
+            stroke:rgba(255,179,71,0.35); stroke-width:14;
+            stroke-linecap:round; fill:none;
+        }
+        .corridor-line-glow {
+            stroke:rgba(255,179,71,0.08); stroke-width:22;
+            stroke-linecap:round; fill:none;
+        }
+        .corridor-line-inner {
+            stroke:rgba(255,179,71,0.06); stroke-width:10;
+            stroke-linecap:round; fill:none;
+        }
+        /* Corridor wall lines */
+        .corridor-wall {
+            stroke:rgba(255,179,71,0.5); stroke-width:1;
+            stroke-dasharray:4 3; fill:none;
+        }
+
+        /* Edit mode */
+        .ship-room.draggable { cursor:grab; }
+        .ship-room.draggable:active { cursor:grabbing; }
+        .ship-room.dragging { opacity:0.8; z-index:50; box-shadow:0 0 30px rgba(255,179,71,0.3); }
+        .edit-mode .ship-room { border-style:dashed; }
+        .edit-mode .ship-room:hover { border-color:var(--gold); }
+
+        /* Edit toolbar */
+        .ship-toolbar {
+            position:absolute; top:10px; left:10px; z-index:60;
+            display:flex; gap:0.5rem; align-items:center;
+        }
+        .ship-btn {
+            background:rgba(0,0,0,0.6); border:1px solid var(--border);
+            color:var(--text-warm); padding:0.35rem 0.7rem; border-radius:4px;
+            font-size:0.65rem; cursor:pointer; font-family:'Space Grotesk',sans-serif;
+            text-transform:uppercase; letter-spacing:1px; transition:all 0.2s;
+            backdrop-filter:blur(8px);
+        }
+        .ship-btn:hover { border-color:var(--amber); color:var(--amber); }
+        .ship-btn.active { background:rgba(255,179,71,0.15); border-color:var(--amber); color:var(--amber); }
+        .edit-hint {
+            font-size:0.55rem; color:var(--dim); font-style:italic;
+            margin-left:0.5rem;
+        }
+        .grid-overlay {
+            position:absolute; inset:0; pointer-events:none; display:none;
+            background:
+                repeating-linear-gradient(90deg, rgba(255,179,71,0.04) 0px, transparent 1px, transparent 20px),
+                repeating-linear-gradient(0deg, rgba(255,179,71,0.04) 0px, transparent 1px, transparent 20px);
+        }
+        .edit-mode .grid-overlay { display:block; }
 
         /* Ship status panel (side bar) */
         .ship-systems {
@@ -685,16 +725,20 @@
     <div class="section-jp">蜘蛛の巣号 — Your ship. Your crew. Your agents.</div>
     <div class="ship-viewport" id="ship-viewport">
         <div class="stars" id="stars"></div>
-        <div class="ship-hull">
+        <!-- Ship toolbar -->
+        <div class="ship-toolbar">
+            <button class="ship-btn" id="edit-toggle" onclick="toggleEditMode()">🔧 Edit Ship</button>
+            <button class="ship-btn" id="reset-layout-btn" onclick="resetLayout()" style="display:none">↺ Reset</button>
+            <span class="edit-hint" id="edit-hint" style="display:none">Drag rooms to reposition · Layout auto-saves</span>
+        </div>
+
+        <div class="ship-hull" id="ship-hull">
             <div class="hull-outline"></div>
             <div class="hull-grid"></div>
+            <div class="grid-overlay"></div>
 
-            <!-- Corridors -->
-            <div class="corridor corridor-h" style="top:162px;left:120px;width:60px"></div>
-            <div class="corridor corridor-h" style="top:240px;left:120px;width:60px"></div>
-            <div class="corridor corridor-h" style="top:162px;left:330px;width:60px"></div>
-            <div class="corridor corridor-h" style="top:240px;left:330px;width:60px"></div>
-            <div class="corridor corridor-h" style="top:165px;left:530px;width:10px"></div>
+            <!-- Dynamic corridor SVG -->
+            <svg class="corridor-svg" id="corridor-svg" width="700" height="340"></svg>
 
             <!-- COCKPIT — Orchestrator (Opus brain) -->
             <div class="ship-room room-cockpit active" id="room-cockpit">
@@ -988,6 +1032,145 @@ async function loadFullStats(){
     }catch(e){console.error(e);}
 }
 
+// ===== SHIP BUILDER =====
+
+const DEFAULT_LAYOUT = {
+    cockpit:   {x:10,  y:120, w:110, h:100},
+    scholar:   {x:180, y:30,  w:150, h:120},
+    oracle:    {x:180, y:190, w:150, h:120},
+    automator: {x:390, y:105, w:140, h:130},
+    code_team: {x:540, y:40,  w:140, h:260},
+};
+
+const ROOM_CONNECTIONS = [
+    ['cockpit','scholar'], ['cockpit','oracle'],
+    ['scholar','automator'], ['oracle','automator'],
+    ['automator','code_team'],
+];
+
+let shipLayout = {};
+let editMode = false;
+let dragState = null;
+const GRID_SNAP = 10;
+
+function loadLayout(){
+    const saved = localStorage.getItem('spider-web-ship-layout');
+    if(saved){ try{ shipLayout=JSON.parse(saved); return; }catch(e){} }
+    shipLayout = JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
+}
+
+function saveLayout(){
+    localStorage.setItem('spider-web-ship-layout', JSON.stringify(shipLayout));
+}
+
+function applyLayout(){
+    for(const[id,pos] of Object.entries(shipLayout)){
+        const el = document.getElementById('room-'+(id==='cockpit'?'cockpit':id));
+        if(!el) continue;
+        el.style.position='absolute';
+        el.style.left=pos.x+'px'; el.style.top=pos.y+'px';
+        el.style.width=pos.w+'px'; el.style.height=pos.h+'px';
+    }
+    drawCorridors();
+}
+
+function drawCorridors(){
+    const svg=document.getElementById('corridor-svg');
+    if(!svg) return;
+    let html='';
+    for(const[a,b] of ROOM_CONNECTIONS){
+        const ra=shipLayout[a], rb=shipLayout[b];
+        if(!ra||!rb) continue;
+        const ax=ra.x+ra.w/2, ay=ra.y+ra.h/2;
+        const bx=rb.x+rb.w/2, by=rb.y+rb.h/2;
+        // Glow layer
+        html+=`<line class="corridor-line-glow" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/>`;
+        // Main corridor
+        html+=`<line class="corridor-line" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/>`;
+        // Inner lighter fill
+        html+=`<line class="corridor-line-inner" x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}"/>`;
+        // Wall edges (offset lines)
+        const dx=bx-ax, dy=by-ay;
+        const len=Math.sqrt(dx*dx+dy*dy)||1;
+        const nx=-dy/len*7, ny=dx/len*7;
+        html+=`<line class="corridor-wall" x1="${ax+nx}" y1="${ay+ny}" x2="${bx+nx}" y2="${by+ny}"/>`;
+        html+=`<line class="corridor-wall" x1="${ax-nx}" y1="${ay-ny}" x2="${bx-nx}" y2="${by-ny}"/>`;
+    }
+    svg.innerHTML=html;
+}
+
+function toggleEditMode(){
+    editMode=!editMode;
+    const hull=document.getElementById('ship-hull');
+    const btn=document.getElementById('edit-toggle');
+    const hint=document.getElementById('edit-hint');
+    const resetBtn=document.getElementById('reset-layout-btn');
+    hull.classList.toggle('edit-mode',editMode);
+    btn.classList.toggle('active',editMode);
+    btn.textContent=editMode?'✓ Done Editing':'🔧 Edit Ship';
+    hint.style.display=editMode?'inline':'none';
+    resetBtn.style.display=editMode?'inline':'none';
+
+    // Toggle draggable on rooms
+    document.querySelectorAll('.ship-room').forEach(r=>{
+        r.classList.toggle('draggable',editMode);
+    });
+}
+
+function resetLayout(){
+    if(!confirm('Reset ship layout to default?')) return;
+    shipLayout=JSON.parse(JSON.stringify(DEFAULT_LAYOUT));
+    saveLayout(); applyLayout();
+}
+
+// Drag system
+function initDrag(){
+    const hull=document.getElementById('ship-hull');
+    if(!hull) return;
+
+    hull.addEventListener('pointerdown',e=>{
+        if(!editMode) return;
+        const room=e.target.closest('.ship-room');
+        if(!room) return;
+        e.preventDefault();
+        room.setPointerCapture(e.pointerId);
+
+        // Find which layout key this room is
+        const roomId=room.id.replace('room-','');
+        const layoutKey=Object.keys(shipLayout).find(k=> room.id==='room-'+k || (k==='cockpit'&&room.id==='room-cockpit'));
+        if(!layoutKey) return;
+
+        const rect=hull.getBoundingClientRect();
+        const startX=e.clientX-rect.left-shipLayout[layoutKey].x;
+        const startY=e.clientY-rect.top-shipLayout[layoutKey].y;
+
+        room.classList.add('dragging');
+
+        const onMove=ev=>{
+            let nx=ev.clientX-rect.left-startX;
+            let ny=ev.clientY-rect.top-startY;
+            // Snap to grid
+            nx=Math.round(nx/GRID_SNAP)*GRID_SNAP;
+            ny=Math.round(ny/GRID_SNAP)*GRID_SNAP;
+            // Clamp
+            nx=Math.max(0,Math.min(700-shipLayout[layoutKey].w, nx));
+            ny=Math.max(0,Math.min(340-shipLayout[layoutKey].h, ny));
+            shipLayout[layoutKey].x=nx;
+            shipLayout[layoutKey].y=ny;
+            room.style.left=nx+'px'; room.style.top=ny+'px';
+            drawCorridors();
+        };
+        const onUp=()=>{
+            room.classList.remove('dragging');
+            room.removeEventListener('pointermove',onMove);
+            room.removeEventListener('pointerup',onUp);
+            saveLayout();
+        };
+        room.addEventListener('pointermove',onMove);
+        room.addEventListener('pointerup',onUp);
+    });
+}
+
 // Generate starfield
 function initStars(){
     const el=document.getElementById('stars'); if(!el) return;
@@ -1001,12 +1184,18 @@ function initStars(){
     el.innerHTML=html;
 }
 
+function initShip(){
+    loadLayout();
+    applyLayout();
+    initDrag();
+    initStars();
+}
+
 async function loadAgents(){
     try{
         const r=await fetch(`${API}/api/agents`);
         const d=await r.json();
 
-        // Fetch GPU status to highlight active room
         let gpuModel='';
         try{
             const sr=await fetch(`${API}/api/agents/status`);
@@ -1014,30 +1203,25 @@ async function loadAgents(){
             gpuModel=sd.gpu?.tracked_model||'';
         }catch(e){}
 
-        // Map agent models to room elements
         const agentMap={};
         for(const a of d.agents){
             agentMap[a.name]={model:a.local_model||(a.cloud_models||[]).join('+'), active:gpuModel&&a.local_model===gpuModel};
         }
 
-        // Update room models + power pips + crew states
         ['scholar','automator','oracle'].forEach(name=>{
             const info=agentMap[name];
             if(!info) return;
             const modelEl=document.getElementById('rm-'+name+'-model');
             if(modelEl) modelEl.textContent=info.model;
 
-            // Power pips (3 pips, active ones are lit)
             const ppEl=document.getElementById('rp-'+name);
             if(ppEl) ppEl.innerHTML=info.active
                 ?'<div class="power-pip on"></div><div class="power-pip on"></div><div class="power-pip on"></div>'
                 :'<div class="power-pip"></div><div class="power-pip"></div><div class="power-pip"></div>';
 
-            // Room active state
             const roomEl=document.getElementById('room-'+name);
-            if(roomEl){roomEl.classList.toggle('active',info.active);}
+            if(roomEl) roomEl.classList.toggle('active',info.active);
 
-            // Crew character state
             const crewEl=document.getElementById('crew-'+name);
             if(crewEl){
                 crewEl.classList.toggle('working',info.active);
@@ -1045,7 +1229,6 @@ async function loadAgents(){
             }
         });
 
-        // Update ship systems panel
         loadShipSystems();
     }catch(e){console.error(e);}
 }
@@ -1054,14 +1237,11 @@ async function loadShipSystems(){
     try{
         const r=await fetch(`${API}/api/game/stats`);
         const s=await r.json();
-        // Hull = XP progress to next level
         const pct=s.next_level_total_xp>0?(s.xp_progress_in_level/(s.xp_progress_in_level+s.xp_to_next_level))*100:0;
         const hullEl=document.getElementById('sys-hull');
         if(hullEl) hullEl.style.width=Math.min(100,pct)+'%';
-        // Shields = streak (max 30 for full bar)
         const shieldEl=document.getElementById('sys-shields');
         if(shieldEl) shieldEl.style.width=Math.min(100,(s.streak.current/30)*100)+'%';
-        // Fuel = local %
         const src=s.sources||{}, loc=src.local||0, tot=loc+(src.cloud||0)+(src.system||0);
         const fuelEl=document.getElementById('sys-fuel');
         if(fuelEl) fuelEl.style.width=(tot>0?Math.round(loc/tot*100):0)+'%';
@@ -1140,7 +1320,7 @@ function fmtMd(t){
         .replace(/\n\n/g,'<br><br>').replace(/\n/g,'<br>');
 }
 document.getElementById('chat-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}});
-initStars();
+initShip();
 loadStats();
 </script>
 </body>
