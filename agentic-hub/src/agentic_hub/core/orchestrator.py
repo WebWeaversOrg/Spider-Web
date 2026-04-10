@@ -38,7 +38,9 @@ RESEARCH_PATTERNS = re.compile(
 )
 AUTOMATE_PATTERNS = re.compile(
     r"\b(git |docker|deploy|build|make|npm |pip |shell|bash|cron|file|directory|"
-    r"move|copy|delete|rename|chmod|systemctl|service|install)\b",
+    r"move|copy|delete|rename|chmod|systemctl|service|install|disk|space|"
+    r"run |execute|check |list |show |status|process|port|kill|restart|"
+    r"ls |df |du |free |top |ps |uptime|who)\b",
     re.IGNORECASE,
 )
 
@@ -153,14 +155,53 @@ class Orchestrator:
         messages.append({"role": "user", "content": user_message})
 
         ollama = get_ollama()
-        stream = await ollama.chat(
-            model=model_name,
-            messages=messages,
-            stream=True,
-            keep_alive=self._settings.model_keep_alive,
-        )
-        async for chunk in stream:
-            yield chunk
+        # For Automator: collect full response, then extract and run commands
+        if agent_name == "automator":
+            full_response = await ollama.chat(
+                model=model_name,
+                messages=messages,
+                stream=False,
+                keep_alive=self._settings.model_keep_alive,
+            )
+            yield full_response
+
+            # Extract and execute FIRST shell command from code blocks
+            import re
+            code_blocks = re.findall(r"```(?:bash|sh|shell)?\n(.*?)```", full_response, re.DOTALL)
+            if code_blocks:
+                from agentic_hub.core.sandbox import execute, is_blocked, is_safe
+                # Only run the first code block to avoid spam
+                cmd_block = code_blocks[0]
+                executed = False
+                for line in cmd_block.strip().split("\n"):
+                    cmd = line.strip()
+                    if not cmd or cmd.startswith("#"):
+                        continue
+                    if executed:
+                        break  # One command per request
+                    block = is_blocked(cmd)
+                    if block:
+                        yield f"\n\n> ⛔ `{cmd}` — {block}\n"
+                        continue
+                    safe = is_safe(cmd)
+                    yield f"\n\n> 🔧 Running: `{cmd}`{' ✓' if safe else ''}\n"
+                    result = await execute(cmd)
+                    if result.stdout:
+                        yield f"```\n{result.stdout}\n```\n"
+                    if result.stderr and result.returncode != 0:
+                        yield f"⚠️ `{result.stderr[:200]}`\n"
+                    if result.timed_out:
+                        yield "⏱️ Timed out.\n"
+                    executed = True
+        else:
+            stream = await ollama.chat(
+                model=model_name,
+                messages=messages,
+                stream=True,
+                keep_alive=self._settings.model_keep_alive,
+            )
+            async for chunk in stream:
+                yield chunk
 
     def _build_messages(
         self, user_message: str, conversation_history: list[dict] | None
