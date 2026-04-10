@@ -82,14 +82,8 @@ class Orchestrator:
     async def _classify(
         self, user_message: str, conversation_history: list[dict] | None
     ) -> dict:
-        """Classify using Opus if available, else keyword fallback."""
-        if self._has_anthropic:
-            try:
-                from agentic_hub.core.cloud_client import get_anthropic
-                anthropic = get_anthropic()
-                return await anthropic.classify(user_message, conversation_history)
-            except Exception as e:
-                logger.warning(f"Opus classification failed, falling back to keywords: {e}")
+        """Classify using fast keyword router. Opus only for code validation, not routing.
+        This saves an API call on every single message."""
         return _keyword_classify(user_message)
 
     async def process(
