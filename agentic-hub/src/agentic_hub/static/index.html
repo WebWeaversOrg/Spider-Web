@@ -202,69 +202,161 @@
         .chat-input-bar button:hover { transform:scale(1.03); box-shadow:0 0 25px rgba(255,179,71,0.2); }
         .chat-input-bar button:disabled { opacity:0.35; cursor:not-allowed; transform:none; box-shadow:none; }
 
-        /* === AGENTS PAGE — ROOMS === */
-        .bistro-floor {
-            display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; margin-top:1rem;
+        /* === AGENTS PAGE — FTL SHIP === */
+        .ship-viewport {
+            position:relative; margin-top:1rem;
+            background:radial-gradient(ellipse at 50% 50%, rgba(12,10,14,1) 0%, #050408 100%);
+            border-radius:4px; overflow:hidden; min-height:600px;
+            border:1px solid rgba(255,179,71,0.08);
         }
-        .room {
-            background:var(--bg-card); border:1px solid var(--border);
-            border-radius:4px; overflow:hidden; transition:all 0.3s;
-            backdrop-filter:blur(8px); position:relative;
+        /* Starfield */
+        .stars { position:absolute; inset:0; overflow:hidden; }
+        .star {
+            position:absolute; width:2px; height:2px; background:#fff; border-radius:50%;
+            animation:twinkle 3s ease-in-out infinite alternate;
         }
-        .room:hover { border-color:var(--amber); box-shadow:0 8px 30px rgba(255,179,71,0.06); }
-        .room-header {
-            padding:0.6rem 1rem; display:flex; align-items:center; gap:0.6rem;
-            border-bottom:1px solid var(--border);
-            background:rgba(255,179,71,0.03);
-        }
-        .room-header .room-name {
-            font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:0.85rem;
-        }
-        .room-header .room-jp {
-            font-family:'Noto Sans JP',sans-serif; font-size:0.6rem; color:var(--dim);
-        }
-        .room-header .room-status {
-            margin-left:auto; font-size:0.6rem; text-transform:uppercase;
-            letter-spacing:1.5px; padding:0.15rem 0.5rem; border-radius:3px;
-        }
-        .room-status.idle { background:rgba(255,255,255,0.03); color:var(--dim); }
-        .room-status.active { background:rgba(0,255,136,0.1); color:var(--green); animation:statusPulse 2s ease infinite; }
-        .room-status.loading { background:rgba(255,179,71,0.1); color:var(--amber); animation:statusPulse 1s ease infinite; }
-        @keyframes statusPulse { 50%{opacity:0.6} }
+        @keyframes twinkle { 0%{opacity:0.15} 100%{opacity:0.7} }
 
-        .room-scene {
-            height:140px; position:relative; overflow:hidden;
+        /* Ship hull outline */
+        .ship-hull {
+            position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+            width:700px; height:340px;
+        }
+        .hull-outline {
+            position:absolute; inset:0;
+            border:2px solid rgba(255,179,71,0.2);
+            border-radius:160px 40px 40px 160px;
+            background:rgba(18,16,26,0.6);
+            backdrop-filter:blur(4px);
+            clip-path: polygon(
+                0% 50%, 5% 20%, 15% 8%, 30% 2%, 50% 0%, 70% 2%, 85% 8%, 92% 18%, 98% 35%, 100% 50%,
+                98% 65%, 92% 82%, 85% 92%, 70% 98%, 50% 100%, 30% 98%, 15% 92%, 5% 80%, 0% 50%
+            );
+        }
+        /* Internal grid lines (FTL style) */
+        .hull-grid {
+            position:absolute; inset:0;
             background:
-                radial-gradient(ellipse at 50% 100%, rgba(255,179,71,0.04) 0%, transparent 70%);
-        }
-        /* Character sprites (CSS art) */
-        .character {
-            position:absolute; bottom:20px; left:50%; transform:translateX(-50%);
-            display:flex; flex-direction:column; align-items:center; gap:2px;
-        }
-        .char-emoji { font-size:2.2rem; filter:drop-shadow(0 2px 8px rgba(0,0,0,0.5)); }
-        .char-name-tag {
-            font-size:0.55rem; color:var(--dim); background:rgba(0,0,0,0.4);
-            padding:0.1rem 0.4rem; border-radius:2px;
-        }
-        /* Idle bob animation */
-        .character.idle .char-emoji { animation:idleBob 3s ease-in-out infinite; }
-        @keyframes idleBob { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-4px)} }
-        /* Working animation */
-        .character.working .char-emoji { animation:workBounce 0.6s ease-in-out infinite; }
-        @keyframes workBounce { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-6px) scale(1.05)} }
-
-        /* Room furniture/decorations */
-        .room-decor {
-            position:absolute; font-size:1.1rem; opacity:0.25;
+                linear-gradient(90deg, rgba(255,179,71,0.04) 1px, transparent 1px),
+                linear-gradient(0deg, rgba(255,179,71,0.04) 1px, transparent 1px);
+            background-size: 70px 68px;
+            clip-path: polygon(
+                0% 50%, 5% 20%, 15% 8%, 30% 2%, 50% 0%, 70% 2%, 85% 8%, 92% 18%, 98% 35%, 100% 50%,
+                98% 65%, 92% 82%, 85% 92%, 70% 98%, 50% 100%, 30% 98%, 15% 92%, 5% 80%, 0% 50%
+            );
         }
 
-        .room-info {
-            padding:0.8rem 1rem; display:flex; align-items:center; justify-content:space-between;
-            border-top:1px solid var(--border);
+        /* Ship rooms */
+        .ship-room {
+            position:absolute; border:1px solid rgba(255,179,71,0.15);
+            background:rgba(0,0,0,0.3); transition:all 0.4s;
+            cursor:default; overflow:hidden;
         }
-        .room-info .ri-model { font-size:0.68rem; color:var(--dim); }
-        .room-info .ri-meta { display:flex; gap:0.6rem; align-items:center; }
+        .ship-room::before {
+            content:''; position:absolute; inset:0;
+            transition:background 0.4s;
+        }
+        .ship-room:hover { border-color:rgba(255,179,71,0.4); }
+        .ship-room.active { border-color:rgba(0,255,136,0.5); }
+        .ship-room.active::before { background:rgba(0,255,136,0.03); }
+
+        .ship-room .room-label {
+            position:absolute; top:6px; left:8px;
+            font-size:0.55rem; font-family:'Space Grotesk',sans-serif;
+            font-weight:700; text-transform:uppercase; letter-spacing:1.5px;
+            opacity:0.7;
+        }
+        .ship-room .room-jp-label {
+            position:absolute; top:5px; right:8px;
+            font-family:'Noto Sans JP',sans-serif; font-size:0.55rem;
+            color:var(--dim); opacity:0.4;
+        }
+        .ship-room .room-model {
+            position:absolute; bottom:6px; left:8px;
+            font-size:0.5rem; color:var(--dim); opacity:0.6;
+        }
+        .ship-room .room-power {
+            position:absolute; bottom:5px; right:8px;
+            display:flex; gap:2px;
+        }
+        .power-pip {
+            width:6px; height:10px; border:1px solid rgba(255,179,71,0.3);
+            border-radius:1px;
+        }
+        .power-pip.on { background:var(--green); border-color:var(--green);
+            box-shadow:0 0 4px rgba(0,255,136,0.4); }
+        .power-pip.amber { background:var(--amber); border-color:var(--amber);
+            box-shadow:0 0 4px rgba(255,179,71,0.4); }
+
+        /* Crew dots (FTL-style little circles) */
+        .crew-dot {
+            position:absolute; width:14px; height:14px; border-radius:50%;
+            border:2px solid; transition:all 0.5s ease;
+            box-shadow:0 0 6px;
+        }
+        .crew-dot.idle { animation:crewIdle 4s ease-in-out infinite; }
+        @keyframes crewIdle { 0%,100%{transform:translate(0,0)} 25%{transform:translate(2px,-1px)} 50%{transform:translate(-1px,2px)} 75%{transform:translate(1px,-2px)} }
+        .crew-dot.working { animation:crewWork 0.8s ease-in-out infinite; }
+        @keyframes crewWork { 0%,100%{transform:scale(1)} 50%{transform:scale(1.3)} }
+        .crew-dot .crew-label {
+            position:absolute; top:-14px; left:50%; transform:translateX(-50%);
+            font-size:0.45rem; white-space:nowrap; font-family:'Space Grotesk',sans-serif;
+            text-transform:uppercase; letter-spacing:1px;
+        }
+
+        /* Room positions on the ship */
+        .room-cockpit  { top:120px; left:10px;  width:110px; height:100px; border-radius:50px 8px 8px 50px; }
+        .room-sensors  { top:30px;  left:180px; width:150px; height:120px; border-radius:4px; }
+        .room-bridge   { top:190px; left:180px; width:150px; height:120px; border-radius:4px; }
+        .room-engines  { top:105px; left:390px; width:140px; height:130px; border-radius:4px; }
+        .room-weapons  { top:40px;  left:540px; width:140px; height:260px; border-radius:4px 30px 30px 4px; }
+
+        /* Corridors connecting rooms */
+        .corridor {
+            position:absolute; background:rgba(255,179,71,0.06);
+            border-top:1px solid rgba(255,179,71,0.1);
+            border-bottom:1px solid rgba(255,179,71,0.1);
+        }
+        .corridor-h { height:16px; }
+        .corridor-v { width:16px; border-top:none; border-bottom:none;
+            border-left:1px solid rgba(255,179,71,0.1);
+            border-right:1px solid rgba(255,179,71,0.1); }
+
+        /* Ship status panel (side bar) */
+        .ship-systems {
+            position:absolute; top:10px; right:10px; width:180px;
+            background:rgba(0,0,0,0.5); border:1px solid var(--border);
+            border-radius:4px; padding:0.6rem; backdrop-filter:blur(8px);
+        }
+        .sys-title {
+            font-family:'Space Grotesk',sans-serif; font-size:0.6rem;
+            text-transform:uppercase; letter-spacing:2px; color:var(--amber);
+            margin-bottom:0.5rem;
+        }
+        .sys-row {
+            display:flex; align-items:center; gap:0.4rem; padding:0.25rem 0;
+            font-size:0.6rem;
+        }
+        .sys-row .sys-name { flex:1; color:var(--text-warm); }
+        .sys-row .sys-bar {
+            width:60px; height:5px; background:rgba(255,255,255,0.05);
+            border-radius:2px; overflow:hidden;
+        }
+        .sys-row .sys-fill { height:100%; border-radius:2px; transition:width 0.5s; }
+        .sys-fill.green { background:var(--green); }
+        .sys-fill.amber { background:var(--amber); }
+        .sys-fill.teal { background:var(--teal); }
+        .sys-fill.sakura { background:var(--sakura); }
+        .sys-fill.magenta { background:var(--magenta); }
+
+        /* Ship name plate */
+        .ship-nameplate {
+            position:absolute; bottom:10px; left:50%; transform:translateX(-50%);
+            font-family:'Space Grotesk',sans-serif; font-size:0.65rem;
+            color:var(--dim); letter-spacing:3px; text-transform:uppercase;
+        }
+        .ship-nameplate span { color:var(--amber); }
+
         .type-pill {
             font-size:0.55rem; padding:0.15rem 0.5rem; border-radius:3px;
             text-transform:uppercase; letter-spacing:1.5px; font-weight:600;
@@ -273,17 +365,10 @@
         .type-pill.cloud { background:var(--sakura-dim); color:var(--sakura); }
         .xp-pill { font-size:0.6rem; color:var(--gold); }
 
-        /* Room color themes */
-        .room.scholar .room-header .room-name { color:var(--teal); }
-        .room.automator .room-header .room-name { color:var(--amber); }
-        .room.oracle .room-header .room-name { color:var(--cyan); }
-        .room.code_team .room-header .room-name { color:var(--magenta); }
-        .room.scholar .room-scene { background:radial-gradient(ellipse at 50% 100%, rgba(79,209,197,0.04) 0%, transparent 70%); }
-        .room.automator .room-scene { background:radial-gradient(ellipse at 50% 100%, rgba(255,179,71,0.04) 0%, transparent 70%); }
-        .room.oracle .room-scene { background:radial-gradient(ellipse at 50% 100%, rgba(0,229,255,0.04) 0%, transparent 70%); }
-        .room.code_team .room-scene { background:radial-gradient(ellipse at 50% 100%, rgba(255,45,138,0.04) 0%, transparent 70%); }
-
-        @media (max-width:700px) { .bistro-floor { grid-template-columns:1fr; } }
+        @media (max-width:780px) {
+            .ship-hull { transform:translate(-50%,-50%) scale(0.6); }
+            .ship-viewport { min-height:400px; }
+        }
 
         /* === MODELS PAGE === */
         .model-table { width:100%; border-collapse:collapse; margin-top:1rem; }
@@ -478,11 +563,95 @@
     </div>
 </div>
 
-<!-- ===== AGENTS ===== -->
+<!-- ===== AGENTS (FTL SHIP) ===== -->
 <div class="page" id="page-agents">
-    <div class="section-title">The Bistro</div>
-    <div class="section-jp">ビストロ — Each agent has their own room. Watch them work.</div>
-    <div class="bistro-floor" id="bistro-floor"></div>
+    <div class="section-title">The Web</div>
+    <div class="section-jp">蜘蛛の巣号 — Your ship. Your crew. Your agents.</div>
+    <div class="ship-viewport" id="ship-viewport">
+        <div class="stars" id="stars"></div>
+        <div class="ship-hull">
+            <div class="hull-outline"></div>
+            <div class="hull-grid"></div>
+
+            <!-- Corridors -->
+            <div class="corridor corridor-h" style="top:162px;left:120px;width:60px"></div>
+            <div class="corridor corridor-h" style="top:240px;left:120px;width:60px"></div>
+            <div class="corridor corridor-h" style="top:162px;left:330px;width:60px"></div>
+            <div class="corridor corridor-h" style="top:240px;left:330px;width:60px"></div>
+            <div class="corridor corridor-h" style="top:165px;left:530px;width:10px"></div>
+
+            <!-- COCKPIT — Orchestrator (Opus brain) -->
+            <div class="ship-room room-cockpit active" id="room-cockpit">
+                <div class="room-label" style="color:var(--amber)">Cockpit</div>
+                <div class="room-jp-label">操縦室</div>
+                <div class="room-model">opus · brain</div>
+                <div class="room-power"><div class="power-pip on"></div><div class="power-pip on"></div><div class="power-pip on"></div></div>
+                <div class="crew-dot working" style="top:45px;left:50px;border-color:var(--amber);background:rgba(255,179,71,0.3);box-shadow:0 0 8px var(--amber)">
+                    <div class="crew-label" style="color:var(--amber)">Opus</div>
+                </div>
+            </div>
+
+            <!-- SENSORS — Scholar -->
+            <div class="ship-room room-sensors" id="room-scholar">
+                <div class="room-label" style="color:var(--teal)">Sensors</div>
+                <div class="room-jp-label">書斎</div>
+                <div class="room-model" id="rm-scholar-model">qwen2.5:7b</div>
+                <div class="room-power" id="rp-scholar"></div>
+                <div class="crew-dot idle" id="crew-scholar" style="top:55px;left:65px;border-color:var(--teal);background:rgba(79,209,197,0.3);box-shadow:0 0 6px var(--teal)">
+                    <div class="crew-label" style="color:var(--teal)">Scholar</div>
+                </div>
+            </div>
+
+            <!-- BRIDGE — Oracle -->
+            <div class="ship-room room-bridge" id="room-oracle">
+                <div class="room-label" style="color:var(--cyan)">Bridge</div>
+                <div class="room-jp-label">茶室</div>
+                <div class="room-model" id="rm-oracle-model">llama3.1:8b</div>
+                <div class="room-power" id="rp-oracle"></div>
+                <div class="crew-dot idle" id="crew-oracle" style="top:55px;left:70px;border-color:var(--cyan);background:rgba(0,229,255,0.3);box-shadow:0 0 6px var(--cyan)">
+                    <div class="crew-label" style="color:var(--cyan)">Oracle</div>
+                </div>
+            </div>
+
+            <!-- ENGINES — Automator -->
+            <div class="ship-room room-engines" id="room-automator">
+                <div class="room-label" style="color:var(--amber)">Engines</div>
+                <div class="room-jp-label">工房</div>
+                <div class="room-model" id="rm-automator-model">phi3</div>
+                <div class="room-power" id="rp-automator"></div>
+                <div class="crew-dot idle" id="crew-automator" style="top:60px;left:65px;border-color:var(--amber);background:rgba(255,179,71,0.3);box-shadow:0 0 6px var(--amber)">
+                    <div class="crew-label" style="color:var(--amber)">Auto</div>
+                </div>
+            </div>
+
+            <!-- WEAPONS — Code Team -->
+            <div class="ship-room room-weapons" id="room-code_team">
+                <div class="room-label" style="color:var(--magenta)">Weapons</div>
+                <div class="room-jp-label">作戦室</div>
+                <div class="room-model">opus + codex</div>
+                <div class="room-power"><div class="power-pip amber"></div><div class="power-pip amber"></div><div class="power-pip"></div></div>
+                <div class="crew-dot idle" style="top:80px;left:35px;border-color:var(--magenta);background:rgba(255,45,138,0.3);box-shadow:0 0 6px var(--magenta)">
+                    <div class="crew-label" style="color:var(--magenta)">Opus</div>
+                </div>
+                <div class="crew-dot idle" style="top:140px;left:80px;border-color:var(--green);background:rgba(0,255,136,0.3);box-shadow:0 0 6px var(--green)">
+                    <div class="crew-label" style="color:var(--green)">Codex</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ship systems panel -->
+        <div class="ship-systems">
+            <div class="sys-title">Ship Systems</div>
+            <div class="sys-row"><span class="sys-name">Hull (XP)</span><div class="sys-bar"><div class="sys-fill green" id="sys-hull" style="width:0%"></div></div></div>
+            <div class="sys-row"><span class="sys-name">Shields (Streak)</span><div class="sys-bar"><div class="sys-fill amber" id="sys-shields" style="width:0%"></div></div></div>
+            <div class="sys-row"><span class="sys-name">Fuel (Local %)</span><div class="sys-bar"><div class="sys-fill teal" id="sys-fuel" style="width:0%"></div></div></div>
+            <div class="sys-row"><span class="sys-name">Sensors</span><div class="sys-bar"><div class="sys-fill teal" style="width:80%"></div></div></div>
+            <div class="sys-row"><span class="sys-name">Engines</span><div class="sys-bar"><div class="sys-fill amber" style="width:70%"></div></div></div>
+            <div class="sys-row"><span class="sys-name">Weapons</span><div class="sys-bar"><div class="sys-fill magenta" style="width:60%"></div></div></div>
+        </div>
+
+        <div class="ship-nameplate">S.S. <span>Spider Web</span> // 蜘蛛の巣号</div>
+    </div>
 </div>
 
 <!-- ===== MODELS ===== -->
@@ -639,99 +808,81 @@ async function loadFullStats(){
     }catch(e){console.error(e);}
 }
 
-const ROOM_DATA = {
-    scholar: {
-        room: '書斎 Library', emoji: '🦉', decor: [
-            {e:'📚',x:'12%',y:'25%'},{e:'📜',x:'78%',y:'35%'},{e:'🕯️',x:'20%',y:'60%'},
-            {e:'🔍',x:'75%',y:'65%'},{e:'📖',x:'40%',y:'20%'},{e:'🏮',x:'85%',y:'15%'},
-        ]
-    },
-    automator: {
-        room: '工房 Workshop', emoji: '🤖', decor: [
-            {e:'⚙️',x:'15%',y:'30%'},{e:'🔧',x:'80%',y:'25%'},{e:'💻',x:'22%',y:'55%'},
-            {e:'📟',x:'72%',y:'60%'},{e:'🔩',x:'45%',y:'15%'},{e:'🏮',x:'88%',y:'12%'},
-        ]
-    },
-    oracle: {
-        room: '茶室 Tea Room', emoji: '🐉', decor: [
-            {e:'🍵',x:'18%',y:'40%'},{e:'🪷',x:'78%',y:'30%'},{e:'🌸',x:'25%',y:'20%'},
-            {e:'🕯️',x:'70%',y:'55%'},{e:'💨',x:'50%',y:'15%'},{e:'🏮',x:'12%',y:'10%'},
-        ]
-    },
-    code_team: {
-        room: '作戦室 War Room', emoji: '⚔️', decor: [
-            {e:'🧠',x:'20%',y:'30%'},{e:'💡',x:'75%',y:'25%'},{e:'📊',x:'15%',y:'55%'},
-            {e:'🗡️',x:'82%',y:'55%'},{e:'🔥',x:'50%',y:'12%'},{e:'🏮',x:'90%',y:'10%'},
-        ],
-        extraChars: [
-            {emoji:'🟣',name:'Opus',x:'35%'},{emoji:'🟢',name:'Codex',x:'65%'}
-        ]
+// Generate starfield
+function initStars(){
+    const el=document.getElementById('stars'); if(!el) return;
+    let html='';
+    for(let i=0;i<80;i++){
+        const x=Math.random()*100, y=Math.random()*100;
+        const s=Math.random()*1.5+0.5;
+        const d=Math.random()*5;
+        html+=`<div class="star" style="left:${x}%;top:${y}%;width:${s}px;height:${s}px;animation-delay:${d}s"></div>`;
     }
-};
+    el.innerHTML=html;
+}
 
 async function loadAgents(){
     try{
         const r=await fetch(`${API}/api/agents`);
         const d=await r.json();
 
-        // Also fetch GPU status
-        let gpuModel = '';
-        try {
-            const sr = await fetch(`${API}/api/agents/status`);
-            const sd = await sr.json();
-            gpuModel = sd.gpu?.tracked_model || '';
-        } catch(e){}
+        // Fetch GPU status to highlight active room
+        let gpuModel='';
+        try{
+            const sr=await fetch(`${API}/api/agents/status`);
+            const sd=await sr.json();
+            gpuModel=sd.gpu?.tracked_model||'';
+        }catch(e){}
 
-        document.getElementById('bistro-floor').innerHTML=d.agents.map(a=>{
-            const rd = ROOM_DATA[a.name] || {room:'Room',emoji:'👤',decor:[]};
-            const jp = JP_AGENTS[a.name]||'';
-            const model = a.local_model||(a.cloud_models||[]).join(' + ');
-            const isActive = gpuModel && a.local_model && gpuModel === a.local_model;
-            const status = isActive ? 'active' : 'idle';
-            const statusLabel = isActive ? 'Active' : 'Idle';
-            const charState = isActive ? 'working' : 'idle';
+        // Map agent models to room elements
+        const agentMap={};
+        for(const a of d.agents){
+            agentMap[a.name]={model:a.local_model||(a.cloud_models||[]).join('+'), active:gpuModel&&a.local_model===gpuModel};
+        }
 
-            const decorHTML = rd.decor.map(d =>
-                `<div class="room-decor" style="left:${d.x};top:${d.y}">${d.e}</div>`
-            ).join('');
+        // Update room models + power pips + crew states
+        ['scholar','automator','oracle'].forEach(name=>{
+            const info=agentMap[name];
+            if(!info) return;
+            const modelEl=document.getElementById('rm-'+name+'-model');
+            if(modelEl) modelEl.textContent=info.model;
 
-            let charsHTML;
-            if (rd.extraChars) {
-                // War Room — two characters facing off
-                charsHTML = rd.extraChars.map(c =>
-                    `<div class="character ${charState}" style="left:${c.x};transform:translateX(-50%)">
-                        <div class="char-emoji">${c.emoji}</div>
-                        <div class="char-name-tag">${c.name}</div>
-                    </div>`
-                ).join('') +
-                `<div class="room-decor" style="left:48%;top:50%;font-size:1.5rem;opacity:0.4">⚡</div>`;
-            } else {
-                charsHTML = `<div class="character ${charState}">
-                    <div class="char-emoji">${rd.emoji}</div>
-                    <div class="char-name-tag">${a.display_name}</div>
-                </div>`;
-            }
+            // Power pips (3 pips, active ones are lit)
+            const ppEl=document.getElementById('rp-'+name);
+            if(ppEl) ppEl.innerHTML=info.active
+                ?'<div class="power-pip on"></div><div class="power-pip on"></div><div class="power-pip on"></div>'
+                :'<div class="power-pip"></div><div class="power-pip"></div><div class="power-pip"></div>';
 
-            return `<div class="room ${a.name}">
-                <div class="room-header">
-                    <span class="room-name">${a.display_name}</span>
-                    <span class="room-jp">${rd.room}</span>
-                    <span class="room-status ${status}">${statusLabel}</span>
-                </div>
-                <div class="room-scene">
-                    ${decorHTML}
-                    ${charsHTML}
-                </div>
-                <div class="room-info">
-                    <span class="ri-model">${model}</span>
-                    <div class="ri-meta">
-                        <span class="type-pill ${a.type}">${a.type}</span>
-                        <span class="xp-pill">+${a.xp_base} XP</span>
-                    </div>
-                </div>
-            </div>`;
-        }).join('');
+            // Room active state
+            const roomEl=document.getElementById('room-'+name);
+            if(roomEl){roomEl.classList.toggle('active',info.active);}
+
+            // Crew dot state
+            const crewEl=document.getElementById('crew-'+name);
+            if(crewEl){crewEl.classList.toggle('working',info.active);crewEl.classList.toggle('idle',!info.active);}
+        });
+
+        // Update ship systems panel
+        loadShipSystems();
     }catch(e){console.error(e);}
+}
+
+async function loadShipSystems(){
+    try{
+        const r=await fetch(`${API}/api/game/stats`);
+        const s=await r.json();
+        // Hull = XP progress to next level
+        const pct=s.next_level_total_xp>0?(s.xp_progress_in_level/(s.xp_progress_in_level+s.xp_to_next_level))*100:0;
+        const hullEl=document.getElementById('sys-hull');
+        if(hullEl) hullEl.style.width=Math.min(100,pct)+'%';
+        // Shields = streak (max 30 for full bar)
+        const shieldEl=document.getElementById('sys-shields');
+        if(shieldEl) shieldEl.style.width=Math.min(100,(s.streak.current/30)*100)+'%';
+        // Fuel = local %
+        const src=s.sources||{}, loc=src.local||0, tot=loc+(src.cloud||0)+(src.system||0);
+        const fuelEl=document.getElementById('sys-fuel');
+        if(fuelEl) fuelEl.style.width=(tot>0?Math.round(loc/tot*100):0)+'%';
+    }catch(e){}
 }
 
 async function loadModels(){
@@ -806,6 +957,7 @@ function fmtMd(t){
         .replace(/\n\n/g,'<br><br>').replace(/\n/g,'<br>');
 }
 document.getElementById('chat-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}});
+initStars();
 loadStats();
 </script>
 </body>
