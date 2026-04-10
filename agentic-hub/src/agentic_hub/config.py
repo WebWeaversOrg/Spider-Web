@@ -1,0 +1,61 @@
+from __future__ import annotations
+
+import yaml
+from pathlib import Path
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    # Cloud API keys
+    anthropic_api_key: str = ""
+    openai_api_key: str = ""
+
+    # Ollama
+    ollama_base_url: str = "http://localhost:11434"
+
+    # Database
+    database_url: str = "postgresql+asyncpg://hub:hub_local_dev@localhost:5434/agentic_hub"
+
+    # Redis
+    redis_url: str = "redis://localhost:6380/0"
+
+    # Server
+    hub_host: str = "0.0.0.0"
+    hub_port: int = 8420
+
+    # Model overrides (take precedence over models.yaml)
+    scholar_model: str = ""
+    automator_model: str = ""
+    oracle_model: str = ""
+
+    # GPU scheduler
+    model_keep_alive: str = "10m"
+
+
+def load_models_config(config_path: Path | None = None) -> dict:
+    """Load agent-to-model mapping from models.yaml."""
+    if config_path is None:
+        # Look relative to project root
+        config_path = Path(__file__).parent.parent.parent / "config" / "models.yaml"
+    if not config_path.exists():
+        raise FileNotFoundError(f"Models config not found: {config_path}")
+    with open(config_path) as f:
+        return yaml.safe_load(f)
+
+
+# Singleton
+_settings: Settings | None = None
+
+
+def get_settings() -> Settings:
+    global _settings
+    if _settings is None:
+        _settings = Settings()
+    return _settings

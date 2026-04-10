@@ -1,0 +1,20 @@
+# Ignore everything by default
+*
+
+# Allow Git to see directories
+!*/
+
+# Whitelist only the project directories you actually want
+!uwm-stub/
+!hello/
+!hello_api/
+!hello_cross/
+!project/
+!test/
+!agentic-hub/
+!agentic-hub/**
+
+# Whitelist specific files if needed
+!app32.exe
+!app64.exe
+!hello.exe

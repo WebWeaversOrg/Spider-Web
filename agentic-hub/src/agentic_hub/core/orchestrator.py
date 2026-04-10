@@ -1,0 +1,174 @@
+"""Opus Orchestrator — the brain of Spider Web.
+
+All user input flows through here. When cloud API keys are configured,
+Opus (Claude) classifies tasks and routes them. Without keys, a fast
+keyword-based classifier handles routing to local agents.
+"""
+from __future__ import annotations
+
+import logging
+import re
+from dataclasses import dataclass
+from typing import AsyncIterator
+
+from agentic_hub.config import get_settings, load_models_config
+from agentic_hub.core.gpu_scheduler import get_gpu_scheduler
+from agentic_hub.core.ollama_client import get_ollama
+
+logger = logging.getLogger(__name__)
+
+AGENT_MAP = {
+    "code": "code_team",
+    "research": "scholar",
+    "automate": "automator",
+    "chat": "oracle",
+    "direct": "opus",
+}
+
+# Keyword patterns for local-only classification fallback
+CODE_PATTERNS = re.compile(
+    r"\b(code|function|class|def |import |debug|refactor|implement|compile|syntax|"
+    r"bug|error|exception|variable|method|api|endpoint|test|unit test|write a?\s*(?:script|program|app))\b",
+    re.IGNORECASE,
+)
+RESEARCH_PATTERNS = re.compile(
+    r"\b(research|summarize|explain|what is|how does|compare|analyze|overview|"
+    r"tell me about|look up|find out|information|define)\b",
+    re.IGNORECASE,
+)
+AUTOMATE_PATTERNS = re.compile(
+    r"\b(git |docker|deploy|build|make|npm |pip |shell|bash|cron|file|directory|"
+    r"move|copy|delete|rename|chmod|systemctl|service|install)\b",
+    re.IGNORECASE,
+)
+
+
+def _keyword_classify(text: str) -> dict:
+    """Fast keyword-based classification when Opus isn't available."""
+    code_score = len(CODE_PATTERNS.findall(text))
+    research_score = len(RESEARCH_PATTERNS.findall(text))
+    auto_score = len(AUTOMATE_PATTERNS.findall(text))
+
+    if code_score > research_score and code_score > auto_score:
+        return {"route": "code", "reason": "keyword match: code", "complexity": "medium"}
+    if research_score > auto_score:
+        return {"route": "research", "reason": "keyword match: research", "complexity": "low"}
+    if auto_score > 0:
+        return {"route": "automate", "reason": "keyword match: automation", "complexity": "low"}
+    return {"route": "chat", "reason": "default: general conversation", "complexity": "low"}
+
+
+class Orchestrator:
+    """Central brain of Spider Web. Classifies → routes → streams response."""
+
+    def __init__(self):
+        self._models_config = load_models_config()
+        self._settings = get_settings()
+        self._has_anthropic = bool(self._settings.anthropic_api_key)
+        self._has_openai = bool(self._settings.openai_api_key)
+
+    def _get_agent_model(self, agent_name: str) -> str:
+        """Resolve the local model for an agent, respecting env overrides."""
+        override = getattr(self._settings, f"{agent_name}_model", "")
+        if override:
+            return override
+        return self._models_config["agents"][agent_name]["local_model"]
+
+    def _get_agent_system_prompt(self, agent_name: str) -> str:
+        return self._models_config["agents"][agent_name].get("system_prompt", "")
+
+    async def _classify(
+        self, user_message: str, conversation_history: list[dict] | None
+    ) -> dict:
+        """Classify using Opus if available, else keyword fallback."""
+        if self._has_anthropic:
+            try:
+                from agentic_hub.core.cloud_client import get_anthropic
+                anthropic = get_anthropic()
+                return await anthropic.classify(user_message, conversation_history)
+            except Exception as e:
+                logger.warning(f"Opus classification failed, falling back to keywords: {e}")
+        return _keyword_classify(user_message)
+
+    async def process(
+        self,
+        user_message: str,
+        conversation_history: list[dict] | None = None,
+    ) -> AsyncIterator[str]:
+        """Process user input: classify → route → stream response."""
+        # Step 1: Classify
+        routing = await self._classify(user_message, conversation_history)
+        route = routing.get("route", "chat")
+        complexity = routing.get("complexity", "medium")
+        agent_name = AGENT_MAP.get(route, "oracle")
+
+        # If cloud not available, downgrade cloud-only routes
+        if agent_name == "code_team" and not (self._has_anthropic and self._has_openai):
+            # Fall back to local oracle for code tasks when no cloud keys
+            agent_name = "oracle"
+            logger.info("Code Team unavailable (no API keys), routing to Oracle")
+        if agent_name == "opus" and not self._has_anthropic:
+            agent_name = "oracle"
+
+        logger.info(f"Route: {route} -> {agent_name} (complexity: {complexity})")
+
+        mode = "cloud" if agent_name in ("code_team", "opus") else "local"
+        yield f"*[{agent_name} · {mode}]*\n\n"
+
+        # Step 2: Route
+        if agent_name == "code_team":
+            from agentic_hub.core.code_team import CodeTeam
+            code_team = CodeTeam()
+            async for chunk in code_team.solve(user_message, conversation_history):
+                yield chunk
+            return
+
+        if agent_name == "opus":
+            from agentic_hub.core.cloud_client import get_anthropic
+            anthropic = get_anthropic()
+            response = await anthropic.chat(
+                messages=self._build_messages(user_message, conversation_history),
+                max_tokens=2048,
+                temperature=0.7,
+                stream=True,
+            )
+            async for chunk in response:
+                yield chunk
+            return
+
+        # Local agent (scholar, automator, oracle)
+        model_name = self._get_agent_model(agent_name)
+        system_prompt = self._get_agent_system_prompt(agent_name)
+
+        scheduler = get_gpu_scheduler()
+        await scheduler.ensure_model(model_name)
+
+        messages = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        if conversation_history:
+            messages.extend(conversation_history[-6:])
+        messages.append({"role": "user", "content": user_message})
+
+        ollama = get_ollama()
+        stream = await ollama.chat(
+            model=model_name,
+            messages=messages,
+            stream=True,
+            keep_alive=self._settings.model_keep_alive,
+        )
+        async for chunk in stream:
+            yield chunk
+
+    def _build_messages(
+        self, user_message: str, conversation_history: list[dict] | None
+    ) -> list[dict]:
+        messages = []
+        if conversation_history:
+            messages.extend(conversation_history[-6:])
+        messages.append({"role": "user", "content": user_message})
+        return messages
+
+    async def get_routing_info(self, user_message: str) -> dict:
+        """Preview how a message would be routed."""
+        return await self._classify(user_message, None)
