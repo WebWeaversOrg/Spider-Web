@@ -8,7 +8,7 @@ agents:
     description: Research, analysis, reasoning, and summarization
     cloud_model: gemini-3.1-pro
     cloud_provider: google
-    local_model: huihui_ai/qwen3.5-abliterated:9b
+    local_model: qwen-fast
     # Gemini 3.1 Pro: 94.3% GPQA Diamond (best reasoning), 80.6% SWE-bench
     system_prompt: |
       You are Scholar on an Arch Linux system. You have FULL ACCESS to the filesystem and shell.
@@ -23,7 +23,7 @@ agents:
     description: System automation, git ops, shell commands, file management
     cloud_model: gpt-5.4
     cloud_provider: openai
-    local_model: huihui_ai/qwen3.5-abliterated:9b
+    local_model: qwen-fast
     # GPT-5.4: 75.1% Terminal-Bench (best shell execution), strong at agentic ops
     system_prompt: |
       You are Automator on Arch Linux (CachyOS). AMD Ryzen 7, RX 7600, 16GB RAM.
@@ -39,7 +39,7 @@ agents:
     description: General conversation, brainstorming, writing
     cloud_model: grok-4.20
     cloud_provider: xai
-    local_model: huihui_ai/qwen3.5-abliterated:9b
+    local_model: qwen-fast
     # Grok 4.20: 75% SWE-bench, $2/$6 (cheapest frontier), 256K context
     system_prompt: |
       You are Oracle, a thoughtful conversational partner with FULL SYSTEM ACCESS.
@@ -135,12 +135,12 @@ money_maker:
   research_spiders:
     markets:
       display_name: Markets
-      model: huihui_ai/qwen3.5-abliterated:9b
+      model: qwen-fast
       # Dolphin3: uncensored, won't refuse stock/crypto analysis
       focus: "Stock market trends, crypto market cycles, macro indicators, earnings, sector analysis"
     gambling:
       display_name: Gambling
-      model: huihui_ai/qwen3.5-abliterated:9b
+      model: qwen-fast
       # Dolphin-Llama3: uncensored, won't refuse gambling/betting strategy
       focus: "Fantasy sports DFS, sportsbook odds/lines, casino EV, poker GTO, bankroll management"
 
