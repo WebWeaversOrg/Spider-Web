@@ -41,6 +41,9 @@ class Span:
     tool_output: str = ""
     tool_success: bool = True
 
+    # Prompt (for optimization analysis)
+    prompt: str = ""
+
     # Status
     status: str = "ok"          # "ok", "error", "timeout"
     error: str = ""

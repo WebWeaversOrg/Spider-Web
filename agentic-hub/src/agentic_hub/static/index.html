@@ -381,6 +381,50 @@ body.mm-mode .mm-exit{display:block}
 .btn-p{background:var(--red);border:none;color:#fff;padding:0.4rem 1rem;cursor:pointer;font-family:'Space Grotesk';font-weight:700;font-size:0.72rem}
 
 @media(max-width:768px){.hull{transform:translate(-50%,-50%) scale(0.5)}.st-grid{grid-template-columns:repeat(2,1fr)}.n-stats{display:none}.ship-panel{height:220px}}
+/* === WORKFLOWS === */
+#v-workflows.active{display:flex;flex-direction:row;height:calc(100vh - 44px)}
+.wf-sidebar{width:220px;background:var(--bg2);border-right:1px solid var(--border);padding:0.8rem;display:flex;flex-direction:column;gap:0.6rem;overflow-y:auto}
+.wf-sidebar h3{font-family:var(--font-heading);font-size:0.7rem;color:var(--red);letter-spacing:2px;text-transform:uppercase;margin-bottom:0.3rem}
+.wf-palette-item{display:flex;align-items:center;gap:0.5rem;padding:0.5rem 0.6rem;background:var(--card);border:1px solid var(--border2);border-radius:6px;cursor:grab;font-size:0.7rem;color:var(--bone);transition:all 0.2s}
+.wf-palette-item:hover{border-color:var(--red);background:var(--card-hover)}
+.wf-palette-item .ico{font-size:1rem}
+.wf-palette-item[data-agent="scholar"]{border-left:3px solid #22c55e}
+.wf-palette-item[data-agent="oracle"]{border-left:3px solid #7b2d8b}
+.wf-palette-item[data-agent="automator"]{border-left:3px solid #f59e0b}
+.wf-palette-item[data-agent="code_team"]{border-left:3px solid #c41e3a}
+.wf-palette-item[data-type="condition"]{border-left:3px solid #2dd4bf}
+.wf-palette-item[data-type="merge"]{border-left:3px solid #3b82f6}
+.wf-palette-item[data-type="hitl"]{border-left:3px solid #f59e0b}
+.wf-palette-item[data-type="loop"]{border-left:3px solid #a855f7}
+.wf-canvas-wrap{flex:1;position:relative;overflow:hidden;background:var(--bg)}
+.wf-canvas{position:absolute;top:0;left:0;width:3000px;height:2000px}
+.wf-canvas svg{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
+.wf-node{position:absolute;min-width:140px;padding:0.6rem 0.8rem;background:var(--card);border:1px solid var(--border2);border-radius:8px;cursor:move;z-index:10;font-size:0.65rem;transition:box-shadow 0.3s}
+.wf-node:hover{box-shadow:0 0 12px var(--red-glow)}
+.wf-node.selected{border-color:var(--red);box-shadow:0 0 16px var(--red-glow)}
+.wf-node .wf-title{font-weight:600;font-size:0.7rem;color:var(--bone);margin-bottom:0.3rem;display:flex;align-items:center;gap:0.3rem}
+.wf-node .wf-agent{font-size:0.6rem;color:var(--dim)}
+.wf-node .wf-port{position:absolute;width:10px;height:10px;background:var(--red);border-radius:50%;cursor:crosshair;z-index:20}
+.wf-node .wf-port-out{bottom:-5px;right:20px}
+.wf-node .wf-port-in{top:-5px;left:20px}
+.wf-node.pending{opacity:0.5}
+.wf-node.running{border-color:var(--teal);animation:wf-pulse 1.5s infinite}
+.wf-node.done{border-color:var(--green)}
+.wf-node.failed{border-color:#ef4444}
+.wf-node.hitl-waiting{border-color:var(--amber);animation:wf-pulse 2s infinite}
+@keyframes wf-pulse{0%,100%{box-shadow:0 0 6px var(--teal)}50%{box-shadow:0 0 18px var(--teal)}}
+.wf-toolbar{position:absolute;top:0.5rem;right:0.5rem;display:flex;gap:0.4rem;z-index:30}
+.wf-toolbar button{padding:0.4rem 0.8rem;background:var(--card);border:1px solid var(--border2);border-radius:6px;color:var(--bone);font-size:0.65rem;cursor:pointer;font-family:var(--font-heading)}
+.wf-toolbar button:hover{border-color:var(--red);color:var(--red)}
+.wf-saved-list{margin-top:auto;border-top:1px solid var(--border2);padding-top:0.5rem}
+.wf-saved-item{padding:0.4rem 0.5rem;font-size:0.6rem;color:var(--dim);cursor:pointer;border-radius:4px}
+.wf-saved-item:hover{color:var(--bone);background:var(--card)}
+.wf-config{position:absolute;bottom:0;right:0;width:280px;background:var(--bg2);border-left:1px solid var(--border);border-top:1px solid var(--border);padding:0.8rem;display:none;z-index:30;max-height:50%}
+.wf-config.open{display:block}
+.wf-config h4{font-family:var(--font-heading);font-size:0.7rem;color:var(--red);margin-bottom:0.5rem}
+.wf-config label{font-size:0.6rem;color:var(--dim);display:block;margin-top:0.4rem}
+.wf-config input,.wf-config select,.wf-config textarea{width:100%;padding:0.3rem 0.5rem;background:var(--card);border:1px solid var(--border2);border-radius:4px;color:var(--bone);font-size:0.65rem;font-family:var(--font-code);margin-top:0.2rem}
+.wf-config textarea{min-height:60px;resize:vertical}
 </style>
 </head>
 <body>
@@ -390,6 +434,7 @@ body.mm-mode .mm-exit{display:block}
     <div class="n-jp">スパイダーウェブ</div>
     <div class="n-tabs">
         <div class="n-tab active" data-t="bridge" onclick="go('bridge')">Bridge</div>
+        <div class="n-tab" data-t="workflows" onclick="go('workflows')">Workflows</div>
         <div class="n-tab" data-t="settings" onclick="go('settings')">Settings</div>
     </div>
     <button class="n-team-btn" id="team-btn" onclick="toggleTeamPanel()" title="Toggle team communications panel">🕷 Team</button>
@@ -550,6 +595,51 @@ body.mm-mode .mm-exit{display:block}
     </div>
 </div>
 
+<!-- ===== WORKFLOWS ===== -->
+<div class="view" id="v-workflows">
+    <div class="wf-sidebar">
+        <h3>Node Palette</h3>
+        <div class="wf-palette-item" data-type="agent" data-agent="scholar" draggable="true"><span class="ico">📚</span> Scholar</div>
+        <div class="wf-palette-item" data-type="agent" data-agent="oracle" draggable="true"><span class="ico">🔮</span> Oracle</div>
+        <div class="wf-palette-item" data-type="agent" data-agent="automator" draggable="true"><span class="ico">⚙️</span> Automator</div>
+        <div class="wf-palette-item" data-type="agent" data-agent="code_team" draggable="true"><span class="ico">💻</span> Code Team</div>
+        <hr style="border-color:var(--border2)">
+        <div class="wf-palette-item" data-type="condition" draggable="true"><span class="ico">🔀</span> Condition</div>
+        <div class="wf-palette-item" data-type="merge" draggable="true"><span class="ico">🔗</span> Merge</div>
+        <div class="wf-palette-item" data-type="hitl" draggable="true"><span class="ico">⏸️</span> HITL</div>
+        <div class="wf-palette-item" data-type="loop" draggable="true"><span class="ico">🔄</span> Loop</div>
+        <div class="wf-saved-list" id="wf-saved-list">
+            <h3>Saved Workflows</h3>
+            <div id="wf-dag-list"></div>
+        </div>
+    </div>
+    <div class="wf-canvas-wrap" id="wf-canvas-wrap">
+        <div class="wf-canvas" id="wf-canvas">
+            <svg id="wf-svg"></svg>
+        </div>
+        <div class="wf-toolbar">
+            <button onclick="wfNew()">New</button>
+            <button onclick="wfSave()">Save</button>
+            <button onclick="wfRun()">Run</button>
+            <button onclick="wfDelete()">Delete</button>
+            <button onclick="wfZoomFit()">Fit</button>
+        </div>
+        <div class="wf-config" id="wf-config">
+            <h4 id="wf-cfg-title">Node Config</h4>
+            <label>Label<input id="wf-cfg-label" onchange="wfUpdateNode()"></label>
+            <label>Agent<select id="wf-cfg-agent" onchange="wfUpdateNode()">
+                <option value="">—</option>
+                <option value="scholar">Scholar</option>
+                <option value="oracle">Oracle</option>
+                <option value="automator">Automator</option>
+                <option value="code_team">Code Team</option>
+            </select></label>
+            <label>Prompt<textarea id="wf-cfg-prompt" onchange="wfUpdateNode()" placeholder="Use {user_message} for original input"></textarea></label>
+            <label>Condition<input id="wf-cfg-condition" onchange="wfUpdateNode()" placeholder="Python expression"></label>
+        </div>
+    </div>
+</div>
+
 <!-- ===== SETTINGS ===== -->
 <div class="view" id="v-settings" style="max-width:700px;margin:0 auto;padding:1.5rem;overflow-y:auto">
     <div class="sec-t">Settings</div>
@@ -687,6 +777,7 @@ function go(t){
     document.querySelector(`.n-tab[data-t="${t}"]`)?.classList.add('active');
     if(t==='models')loadModels();if(t==='settings')loadPrefs();
     if(t==='bridge')document.getElementById('chat-in')?.focus();
+    if(t==='workflows')wfLoadList();
 }
 
 // Ship layout
@@ -1371,6 +1462,246 @@ async function checkSleepingSpiders(){
 function activateWarRoom(active){
     const wr=document.getElementById('room-warroom');
     if(wr)wr.classList.toggle('active',active);
+}
+
+// ===== WORKFLOW BUILDER =====
+const WF={nodes:[],edges:[],nextId:1,selected:null,connecting:null,dragNode:null,dagName:'',offset:{x:0,y:0}};
+const WF_COLORS={scholar:'#22c55e',oracle:'#7b2d8b',automator:'#f59e0b',code_team:'#c41e3a',condition:'#2dd4bf',merge:'#3b82f6',hitl:'#f59e0b',loop:'#a855f7'};
+const WF_ICONS={scholar:'📚',oracle:'🔮',automator:'⚙️',code_team:'💻',condition:'🔀',merge:'🔗',hitl:'⏸️',loop:'🔄'};
+
+function wfNew(){WF.nodes=[];WF.edges=[];WF.nextId=1;WF.dagName='';WF.selected=null;wfRender();document.getElementById('wf-config').classList.remove('open')}
+
+function wfAddNode(type,agent,x,y){
+    const id='n'+WF.nextId++;
+    const label=agent?agent.replace('_',' '):type;
+    WF.nodes.push({id,type,agent:agent||'',label,x,y,prompt_template:'{user_message}',condition:'',max_tool_rounds:3,max_iterations:5,metadata:{}});
+    wfRender();return id;
+}
+
+function wfRemoveNode(id){
+    WF.nodes=WF.nodes.filter(n=>n.id!==id);
+    WF.edges=WF.edges.filter(e=>e.source!==id&&e.target!==id);
+    if(WF.selected===id){WF.selected=null;document.getElementById('wf-config').classList.remove('open')}
+    wfRender();
+}
+
+function wfAddEdge(src,tgt,cond=''){
+    if(src===tgt)return;
+    if(WF.edges.some(e=>e.source===src&&e.target===tgt))return;
+    WF.edges.push({source:src,target:tgt,condition_value:cond});
+    wfRender();
+}
+
+function wfRender(){
+    const canvas=document.getElementById('wf-canvas');
+    // Clear old nodes
+    canvas.querySelectorAll('.wf-node').forEach(el=>el.remove());
+    // Render nodes
+    WF.nodes.forEach(n=>{
+        const el=document.createElement('div');
+        el.className='wf-node'+(WF.selected===n.id?' selected':'');
+        el.id='wfn-'+n.id;
+        el.style.cssText=`left:${n.x}px;top:${n.y}px`;
+        const color=WF_COLORS[n.agent||n.type]||'var(--red)';
+        el.style.borderLeftColor=color;el.style.borderLeftWidth='3px';
+        el.innerHTML=`
+            <div class="wf-title"><span>${WF_ICONS[n.agent||n.type]||'📦'}</span> ${n.label}</div>
+            <div class="wf-agent">${n.type}${n.agent?' · '+n.agent:''}</div>
+            <div class="wf-port wf-port-in" data-node="${n.id}" data-dir="in"></div>
+            <div class="wf-port wf-port-out" data-node="${n.id}" data-dir="out"></div>
+        `;
+        // Node drag
+        el.addEventListener('mousedown',e=>{
+            if(e.target.classList.contains('wf-port'))return;
+            WF.dragNode=n.id;WF.offset={x:e.clientX-n.x,y:e.clientY-n.y};
+            e.preventDefault();
+        });
+        // Select
+        el.addEventListener('click',e=>{
+            if(e.target.classList.contains('wf-port'))return;
+            WF.selected=n.id;wfRender();wfShowConfig(n);
+        });
+        // Delete on right-click
+        el.addEventListener('contextmenu',e=>{e.preventDefault();wfRemoveNode(n.id)});
+        // Port connect
+        el.querySelectorAll('.wf-port').forEach(port=>{
+            port.addEventListener('mousedown',e=>{
+                e.stopPropagation();
+                const dir=port.dataset.dir;
+                if(dir==='out')WF.connecting=port.dataset.node;
+            });
+            port.addEventListener('mouseup',e=>{
+                if(WF.connecting&&port.dataset.dir==='in'){
+                    wfAddEdge(WF.connecting,port.dataset.node);
+                    WF.connecting=null;
+                }
+            });
+        });
+        canvas.appendChild(el);
+    });
+    wfDrawEdges();
+}
+
+function wfDrawEdges(){
+    const svg=document.getElementById('wf-svg');
+    svg.innerHTML='';
+    WF.edges.forEach(e=>{
+        const src=WF.nodes.find(n=>n.id===e.source);
+        const tgt=WF.nodes.find(n=>n.id===e.target);
+        if(!src||!tgt)return;
+        const x1=src.x+140,y1=src.y+40;
+        const x2=tgt.x+20,y2=tgt.y;
+        const mx=(x1+x2)/2,my1=y1,my2=y2;
+        const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+        path.setAttribute('d',`M${x1},${y1} C${mx},${my1} ${mx},${my2} ${x2},${y2}`);
+        path.setAttribute('stroke','rgba(196,30,58,0.4)');
+        path.setAttribute('stroke-width','2');
+        path.setAttribute('fill','none');
+        // Arrowhead
+        const arrow=document.createElementNS('http://www.w3.org/2000/svg','circle');
+        arrow.setAttribute('cx',x2);arrow.setAttribute('cy',y2);arrow.setAttribute('r','4');
+        arrow.setAttribute('fill','var(--red)');
+        svg.appendChild(path);svg.appendChild(arrow);
+        // Label
+        if(e.condition_value){
+            const txt=document.createElementNS('http://www.w3.org/2000/svg','text');
+            txt.setAttribute('x',(x1+x2)/2);txt.setAttribute('y',(y1+y2)/2-8);
+            txt.setAttribute('fill','var(--dim)');txt.setAttribute('font-size','10');
+            txt.setAttribute('text-anchor','middle');txt.textContent=e.condition_value;
+            svg.appendChild(txt);
+        }
+    });
+}
+
+function wfShowConfig(node){
+    const cfg=document.getElementById('wf-config');cfg.classList.add('open');
+    document.getElementById('wf-cfg-title').textContent=`${node.type}: ${node.label}`;
+    document.getElementById('wf-cfg-label').value=node.label;
+    document.getElementById('wf-cfg-agent').value=node.agent;
+    document.getElementById('wf-cfg-prompt').value=node.prompt_template||'';
+    document.getElementById('wf-cfg-condition').value=node.condition||'';
+}
+
+function wfUpdateNode(){
+    const n=WF.nodes.find(n=>n.id===WF.selected);if(!n)return;
+    n.label=document.getElementById('wf-cfg-label').value;
+    n.agent=document.getElementById('wf-cfg-agent').value;
+    n.prompt_template=document.getElementById('wf-cfg-prompt').value;
+    n.condition=document.getElementById('wf-cfg-condition').value;
+    wfRender();wfShowConfig(n);
+}
+
+// Canvas mouse handlers
+document.addEventListener('mousemove',e=>{
+    if(WF.dragNode){
+        const n=WF.nodes.find(n=>n.id===WF.dragNode);
+        if(n){n.x=e.clientX-WF.offset.x;n.y=e.clientY-WF.offset.y;wfRender()}
+    }
+});
+document.addEventListener('mouseup',()=>{WF.dragNode=null;WF.connecting=null});
+
+// Palette drag
+document.querySelectorAll('.wf-palette-item').forEach(item=>{
+    item.addEventListener('dragstart',e=>{
+        e.dataTransfer.setData('type',item.dataset.type);
+        e.dataTransfer.setData('agent',item.dataset.agent||'');
+    });
+});
+document.getElementById('wf-canvas-wrap')?.addEventListener('dragover',e=>e.preventDefault());
+document.getElementById('wf-canvas-wrap')?.addEventListener('drop',e=>{
+    e.preventDefault();
+    const type=e.dataTransfer.getData('type');
+    const agent=e.dataTransfer.getData('agent');
+    const rect=e.currentTarget.getBoundingClientRect();
+    wfAddNode(type,agent,e.clientX-rect.left,e.clientY-rect.top);
+});
+
+function wfToDAG(){
+    return{
+        name:WF.dagName||'custom_workflow',
+        description:'Visual workflow',
+        nodes:WF.nodes.map(n=>({id:n.id,type:n.type,agent:n.agent,prompt_template:n.prompt_template,condition:n.condition,tools:null,max_tool_rounds:n.max_tool_rounds||3,max_iterations:n.max_iterations||5,label:n.label,metadata:n.metadata||{}})),
+        edges:WF.edges.map(e=>({source:e.source,target:e.target,condition_value:e.condition_value||''}))
+    };
+}
+
+function wfFromDAG(dag){
+    WF.dagName=dag.name;WF.nodes=[];WF.edges=[];WF.nextId=1;
+    // Auto-layout if no positions
+    dag.nodes.forEach((n,i)=>{
+        const x=n.x||150+(i%3)*200;const y=n.y||100+Math.floor(i/3)*120;
+        WF.nodes.push({id:n.id,type:n.type,agent:n.agent||'',label:n.label||n.id,x,y,prompt_template:n.prompt_template||'',condition:n.condition||'',max_tool_rounds:n.max_tool_rounds||3,max_iterations:n.max_iterations||5,metadata:n.metadata||{}});
+        const numId=parseInt(n.id.replace(/\D/g,''))||0;
+        if(numId>=WF.nextId)WF.nextId=numId+1;
+    });
+    dag.edges.forEach(e=>WF.edges.push({source:e.source,target:e.target,condition_value:e.condition_value||''}));
+    WF.selected=null;wfRender();
+}
+
+async function wfSave(){
+    const dag=wfToDAG();
+    const name=prompt('Workflow name:',dag.name);if(!name)return;
+    dag.name=name;WF.dagName=name;
+    const res=await fetch('/api/dag',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(dag)});
+    const data=await res.json();
+    if(data.status==='ok'){showToast('Workflow saved: '+name);wfLoadList()}
+    else showToast('Error: '+(data.errors||data.message),'error');
+}
+
+async function wfRun(){
+    const dag=wfToDAG();
+    const msg=prompt('Message for workflow:');if(!msg)return;
+    // Set all nodes to pending
+    WF.nodes.forEach(n=>{const el=document.getElementById('wfn-'+n.id);if(el)el.classList.add('pending')});
+    showToast('Running workflow...');
+    const res=await fetch(`/api/dag/${encodeURIComponent(dag.name)}/run`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:msg})});
+    const data=await res.json();
+    if(data.status==='ok'){
+        // Update node statuses
+        if(data.node_status?.nodes){
+            Object.entries(data.node_status.nodes).forEach(([id,info])=>{
+                const el=document.getElementById('wfn-'+id);
+                if(el){el.classList.remove('pending','running','done','failed');el.classList.add(info.status==='done'?'done':'failed')}
+            });
+        }
+        showToast('Workflow complete');
+    }else showToast('Run error: '+data.message,'error');
+}
+
+function wfDelete(){
+    if(!WF.selected)return;
+    wfRemoveNode(WF.selected);
+}
+
+function wfZoomFit(){
+    if(!WF.nodes.length)return;
+    const wrap=document.getElementById('wf-canvas-wrap');
+    const minX=Math.min(...WF.nodes.map(n=>n.x))-50;
+    const minY=Math.min(...WF.nodes.map(n=>n.y))-50;
+    WF.nodes.forEach(n=>{n.x-=minX;n.y-=minY});
+    wfRender();wrap.scrollTo(0,0);
+}
+
+async function wfLoadList(){
+    try{
+        const res=await fetch('/api/dag');const data=await res.json();
+        const list=document.getElementById('wf-dag-list');
+        if(!list)return;
+        list.innerHTML='';
+        if(data.dags){
+            Object.entries(data.dags).forEach(([name,info])=>{
+                const el=document.createElement('div');el.className='wf-saved-item';
+                el.textContent=`${name} (${info.nodes} nodes)`;
+                el.onclick=()=>wfLoadDAG(name);
+                list.appendChild(el);
+            });
+        }
+    }catch(e){}
+}
+
+async function wfLoadDAG(name){
+    const res=await fetch(`/api/dag/${encodeURIComponent(name)}`);const data=await res.json();
+    if(data.dag)wfFromDAG(data.dag);
 }
 
 // Init

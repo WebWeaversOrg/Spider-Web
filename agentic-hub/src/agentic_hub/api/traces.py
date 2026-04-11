@@ -44,6 +44,35 @@ async def trace_stats():
     return stats
 
 
+@router.get("/traces/prompt-analysis")
+async def prompt_analysis(agent: str = ""):
+    """Analyze prompt effectiveness across traces."""
+    from agentic_hub.core.prompt_optimizer import get_prompt_optimizer
+    optimizer = get_prompt_optimizer()
+    if agent:
+        return {"status": "ok", "analysis": optimizer.analyze_agent(agent)}
+    return {"status": "ok", "analysis": optimizer.analyze_all_agents()}
+
+
+@router.get("/traces/prompt-candidates")
+async def prompt_candidates(agent: str = ""):
+    """List saved prompt optimization candidates."""
+    from agentic_hub.core.prompt_optimizer import get_prompt_optimizer
+    optimizer = get_prompt_optimizer()
+    return {"status": "ok", "candidates": optimizer.get_candidates(agent)}
+
+
+@router.post("/traces/prompt-optimize/{agent_name}")
+async def optimize_prompt(agent_name: str):
+    """Generate an improved prompt for an agent (manual review required)."""
+    from agentic_hub.core.prompt_optimizer import get_prompt_optimizer
+    optimizer = get_prompt_optimizer()
+    result = await optimizer.generate_improved_prompt(agent_name)
+    if result:
+        return {"status": "ok", "agent": agent_name, "candidate": result[:500], "message": "Saved to data/optimized_prompts/"}
+    return {"status": "skipped", "agent": agent_name, "message": "Not enough data or already performing well"}
+
+
 @router.get("/traces/{trace_id}")
 async def get_trace(trace_id: str):
     """Get a specific trace with full span detail."""
