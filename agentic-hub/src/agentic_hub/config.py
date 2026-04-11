@@ -23,11 +23,11 @@ class Settings(BaseSettings):
     # Ollama
     ollama_base_url: str = "http://localhost:11434"
 
-    # Database
-    database_url: str = "postgresql+asyncpg://hub:hub_local_dev@localhost:5434/agentic_hub"
+    # Database — credentials via .env, not hardcoded
+    database_url: str = ""  # set DATABASE_URL in .env
 
     # Redis
-    redis_url: str = "redis://localhost:6380/0"
+    redis_url: str = ""  # set REDIS_URL in .env
 
     # Server
     hub_host: str = "127.0.0.1"  # SECURITY: localhost only. Use --host 0.0.0.0 to expose.
@@ -38,8 +38,8 @@ class Settings(BaseSettings):
     automator_model: str = ""
     oracle_model: str = ""
 
-    # GPU scheduler
-    model_keep_alive: str = "10m"
+    # GPU scheduler — keep models loaded longer to avoid reload latency
+    model_keep_alive: str = "30m"  # was 10m — 30m reduces GPU swap frequency
 
 
 def load_models_config(config_path: Path | None = None) -> dict:

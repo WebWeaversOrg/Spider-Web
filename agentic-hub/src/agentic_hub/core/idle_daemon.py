@@ -196,51 +196,62 @@ async def _automator_research():
         try:
             checks = {}
 
-            # Disk space
+            # Disk space — no shell
             try:
                 result = subprocess.run(
-                    "df -h / /home --output=pcent,avail | tail -2",
-                    shell=True, capture_output=True, text=True, timeout=5
+                    ["df", "-h", "/", "/home", "--output=pcent,avail"],
+                    capture_output=True, text=True, timeout=5
                 )
-                checks["disk"] = result.stdout.strip()
+                lines = result.stdout.strip().split("\n")
+                checks["disk"] = "\n".join(lines[1:]) if len(lines) > 1 else result.stdout.strip()
             except Exception:
                 pass
 
-            # Memory
+            # Memory — no shell
             try:
                 result = subprocess.run(
-                    "free -h | head -2",
-                    shell=True, capture_output=True, text=True, timeout=5
+                    ["free", "-h"],
+                    capture_output=True, text=True, timeout=5
                 )
-                checks["memory"] = result.stdout.strip()
+                lines = result.stdout.strip().split("\n")
+                checks["memory"] = "\n".join(lines[:2])
             except Exception:
                 pass
 
-            # GPU
+            # GPU — try rocm-smi first, then nvidia-smi (no shell)
             try:
                 result = subprocess.run(
-                    "rocm-smi --showuse --showtemp 2>/dev/null || nvidia-smi --query-gpu=utilization.gpu,temperature.gpu,memory.used --format=csv,noheader 2>/dev/null || echo 'no GPU info'",
-                    shell=True, capture_output=True, text=True, timeout=5
+                    ["rocm-smi", "--showuse", "--showtemp"],
+                    capture_output=True, text=True, timeout=5
                 )
-                checks["gpu"] = result.stdout.strip()
+                checks["gpu"] = result.stdout.strip() if result.returncode == 0 else ""
+            except FileNotFoundError:
+                pass
+            if not checks.get("gpu"):
+                try:
+                    result = subprocess.run(
+                        ["nvidia-smi", "--query-gpu=utilization.gpu,temperature.gpu,memory.used",
+                         "--format=csv,noheader"],
+                        capture_output=True, text=True, timeout=5
+                    )
+                    checks["gpu"] = result.stdout.strip() if result.returncode == 0 else "no GPU info"
+                except FileNotFoundError:
+                    checks["gpu"] = "no GPU info"
+
+            # Ollama models loaded — httpx instead of curl
+            try:
+                import httpx
+                resp = httpx.get("http://localhost:11434/api/ps", timeout=5)
+                checks["ollama_loaded"] = resp.text[:500]
             except Exception:
                 pass
 
-            # Ollama models loaded
+            # Git status of agentic-hub — no shell
             try:
                 result = subprocess.run(
-                    "curl -s http://localhost:11434/api/ps",
-                    shell=True, capture_output=True, text=True, timeout=5
-                )
-                checks["ollama_loaded"] = result.stdout.strip()[:500]
-            except Exception:
-                pass
-
-            # Git status of agentic-hub
-            try:
-                result = subprocess.run(
-                    "cd ~/agentic-hub && git status --short",
-                    shell=True, capture_output=True, text=True, timeout=5
+                    ["git", "status", "--short"],
+                    capture_output=True, text=True, timeout=5,
+                    cwd=str(Path.home() / "agentic-hub"),
                 )
                 checks["git_status"] = result.stdout.strip()[:500]
             except Exception:

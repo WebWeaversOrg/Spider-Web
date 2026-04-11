@@ -24,12 +24,25 @@ STALE_HOURS = 24
 
 
 def _run(cmd: str, timeout: int = 5) -> str:
-    """Run a command and return stdout, or empty string on failure."""
+    """Run a command and return stdout. Uses shlex to avoid shell=True."""
+    import shlex
     try:
-        r = subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout)
+        # Split into args list — no shell injection possible
+        args = shlex.split(cmd)
+        r = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
         return r.stdout.strip()
     except Exception:
+        # Fallback for piped commands — read files directly in Python instead
         return ""
+
+
+def _read_file(path: str, default: str = "") -> str:
+    """Read a file directly — faster and safer than subprocess."""
+    try:
+        with open(path, "r") as f:
+            return f.read().strip()
+    except Exception:
+        return default
 
 
 def _detect_cpu() -> dict:
@@ -56,7 +69,11 @@ def _detect_cpu() -> dict:
                     pass
 
     if not info["model"]:
-        info["model"] = _run("cat /proc/cpuinfo | grep 'model name' | head -1 | cut -d: -f2").strip()
+        cpuinfo = _read_file("/proc/cpuinfo")
+        for line in cpuinfo.split("\n"):
+            if "model name" in line:
+                info["model"] = line.split(":", 1)[1].strip()
+                break
 
     return info
 
