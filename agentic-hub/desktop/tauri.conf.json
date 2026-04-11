@@ -8,7 +8,7 @@
   "app": {
     "windows": [
       {
-        "title": "Spider Web // スパイダーウェブ",
+        "title": "spider.Web // スパイダーウェブ",
         "width": 1400,
         "height": 900,
         "minWidth": 800,
@@ -16,11 +16,12 @@
         "resizable": true,
         "fullscreen": false,
         "decorations": true,
-        "transparent": false
+        "transparent": false,
+        "url": "http://localhost:8420"
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self' 'unsafe-inline' 'unsafe-eval' http://localhost:8420 https://fonts.googleapis.com https://fonts.gstatic.com; img-src 'self' http://localhost:8420 data:; connect-src 'self' http://localhost:8420 ws://localhost:8420 https://fonts.googleapis.com https://fonts.gstatic.com"
     }
   },
   "bundle": {
