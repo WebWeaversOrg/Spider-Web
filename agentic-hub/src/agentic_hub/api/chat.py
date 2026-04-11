@@ -28,6 +28,7 @@ _cancel_tokens: dict[str, asyncio.Event] = {}  # session_id -> cancel event
 class ChatRequest(BaseModel):
     message: str
     session_id: str | None = None
+    temperature: float | None = None  # Per-interaction temperature override
 
 
 class ChatResponse(BaseModel):

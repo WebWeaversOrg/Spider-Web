@@ -42,15 +42,32 @@ class Settings(BaseSettings):
     model_keep_alive: str = "30m"  # was 10m — 30m reduces GPU swap frequency
 
 
+# Hot-reload cache for models.yaml
+_models_config_cache: dict | None = None
+_models_config_mtime: float = 0.0
+
+
 def load_models_config(config_path: Path | None = None) -> dict:
-    """Load agent-to-model mapping from models.yaml."""
+    """Load agent-to-model mapping from models.yaml.
+
+    Hot-reload: re-reads the file when its mtime changes, so edits
+    to models.yaml take effect without restarting the server.
+    """
+    global _models_config_cache, _models_config_mtime
+
     if config_path is None:
-        # Look relative to project root
         config_path = Path(__file__).parent.parent.parent / "config" / "models.yaml"
     if not config_path.exists():
         raise FileNotFoundError(f"Models config not found: {config_path}")
+
+    current_mtime = config_path.stat().st_mtime
+    if _models_config_cache is not None and current_mtime == _models_config_mtime:
+        return _models_config_cache
+
     with open(config_path) as f:
-        return yaml.safe_load(f)
+        _models_config_cache = yaml.safe_load(f)
+    _models_config_mtime = current_mtime
+    return _models_config_cache
 
 
 # Singleton

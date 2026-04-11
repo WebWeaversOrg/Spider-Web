@@ -725,6 +725,8 @@ class Orchestrator:
             bool(getattr(self._settings, 'xai_api_key', '')),
         ])
 
+        all_perspectives = []
+
         if has_any_cloud:
             # Parallel — cloud calls can happen simultaneously
             yield "§SPIDER:warroom:⚡ Parallel debate (cloud)..."
@@ -738,6 +740,7 @@ class Orchestrator:
                 display = SPIDER_ROLES.get(spider_name, (spider_name,))[0]
                 yield f"§SPIDER:{spider_name}:💬 {display} speaking..."
                 yield f"\n\n**{display}:**\n{response}\n"
+                all_perspectives.append(f"**{display}:** {response}")
         else:
             # Sequential — single GPU, load one model at a time
             yield "§SPIDER:warroom:🔄 Round-table debate (local)..."
@@ -748,9 +751,56 @@ class Orchestrator:
                     _, response = await _get_spider_response(spider_name)
                     yield f"§SPIDER:{spider_name}:💬 {display} speaking..."
                     yield f"\n\n**{display}:**\n{response}\n"
+                    all_perspectives.append(f"**{display}:** {response}")
                 except Exception as e:
                     logger.warning(f"Council {spider_name} failed: {e}")
                     yield f"\n\n**{display}:** *Could not respond*\n"
+
+        # === COUNCIL SYNTHESIS — unified conclusion from all perspectives ===
+        if all_perspectives:
+            yield "§SPIDER:warroom:🧠 Synthesizing consensus..."
+            combined = "\n\n".join(all_perspectives)
+            synthesis_messages = [
+                {"role": "system", "content": (
+                    "You are the War Room moderator. Read all spider perspectives below "
+                    "and synthesize them into ONE coherent conclusion. Note:\n"
+                    "- Where they AGREE (consensus)\n"
+                    "- Where they DISAGREE (conflicts)\n"
+                    "- The recommended ACTION based on the strongest arguments\n"
+                    "Be concise — 3-5 sentences max. Start with '**Consensus:**'"
+                )},
+                {"role": "user", "content": f"Topic: {user_message}\n\nPerspectives:\n{combined[:4000]}"},
+            ]
+            try:
+                # Use the first available model for synthesis
+                oracle_cfg = self._models_config.get("agents", {}).get("oracle", {})
+                oracle_cloud = oracle_cfg.get("cloud_model", "")
+                oracle_provider = oracle_cfg.get("cloud_provider", "")
+                oracle_local = oracle_cfg.get("local_model", "")
+
+                synthesis = None
+                if oracle_cloud and oracle_provider:
+                    try:
+                        from agentic_hub.core.cloud_client import get_cloud_client
+                        client = get_cloud_client(oracle_provider)
+                        if client:
+                            synthesis = await client.chat(messages=synthesis_messages, model=oracle_cloud, max_tokens=512)
+                    except Exception:
+                        pass
+
+                if synthesis is None and oracle_local:
+                    scheduler = get_gpu_scheduler()
+                    await scheduler.ensure_model(oracle_local)
+                    synthesis = await get_ollama().chat(
+                        model=oracle_local, messages=synthesis_messages,
+                        stream=False, keep_alive=self._settings.model_keep_alive,
+                    )
+
+                if synthesis:
+                    yield f"\n\n---\n\n{synthesis}\n"
+                    yield "§SPIDER:warroom:✅ Consensus reached"
+            except Exception as e:
+                logger.warning(f"Council synthesis failed: {e}")
 
         yield "\n\n§SPIDER:warroom:✅ Council complete"
 
