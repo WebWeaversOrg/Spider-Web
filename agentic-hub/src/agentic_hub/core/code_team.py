@@ -190,6 +190,9 @@ class CodeTeam:
 
                 coder_response = final_code
 
+            # Emit revision round count for achievement tracking
+            yield f"§META:code_team_rounds:{rounds}"
+
         except Exception as e:
             logger.warning(f"Lead review failed: {e}")
             yield f"\n\n*{lead_name} couldn't review — here's the code as-is.*"

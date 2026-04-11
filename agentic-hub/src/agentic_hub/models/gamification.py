@@ -27,7 +27,7 @@ class XPEvent(Base):
     agent = Column(String(20), nullable=False)      # scholar, automator, oracle, code_team
     xp_amount = Column(Integer, nullable=False)
     reason = Column(String(100), nullable=False)     # chat_completion, code_generation, etc.
-    source = Column(String(10), nullable=False)      # local or cloud
+    source = Column(String(20), nullable=False)      # local, cloud, council, money_maker, idle, etc.
     model_used = Column(String(50), default="")
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 

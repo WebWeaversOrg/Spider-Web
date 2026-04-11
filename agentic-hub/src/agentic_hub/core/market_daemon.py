@@ -13,10 +13,21 @@ import asyncio
 import json
 import logging
 import subprocess
+import time
 from datetime import datetime
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
+
+# Daemon uptime tracking (for achievement: cron_overlord)
+_daemon_started_at: float = 0.0
+
+
+def get_daemon_uptime_hours() -> float:
+    """Return how long the market daemon has been running, in hours."""
+    if _daemon_started_at == 0.0:
+        return 0.0
+    return (time.time() - _daemon_started_at) / 3600
 
 DATA_DIR = Path(__file__).parent.parent.parent.parent / "data"
 INTEL_DIR = DATA_DIR / "market_intel"
@@ -320,6 +331,8 @@ def get_latest_intel() -> str:
 
 async def start_daemon():
     """Start all background research loops. Called on server startup."""
+    global _daemon_started_at
+    _daemon_started_at = time.time()
     _ensure_dirs()
     logger.info("Starting Money Maker research daemon...")
     asyncio.create_task(market_data_loop())

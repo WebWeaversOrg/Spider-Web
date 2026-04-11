@@ -58,7 +58,11 @@ def _resolve_agent_xp(agent_name: str) -> tuple[int, str]:
     return agent_cfg.get("xp_base", 5), "local"
 
 
-async def _award_gamification(agent_name: str, source: str, base_xp: int) -> tuple[dict, list[dict]]:
+async def _award_gamification(
+    agent_name: str, source: str, base_xp: int,
+    reason: str = "chat_completion",
+    context: dict | None = None,
+) -> tuple[dict, list[dict]]:
     """Award XP and check achievements. Returns (xp_info, new_achievements)."""
     try:
         engine = GamificationEngine()
@@ -70,7 +74,7 @@ async def _award_gamification(agent_name: str, source: str, base_xp: int) -> tup
                 session=session,
                 agent=agent_name,
                 base_xp=base_xp,
-                reason="chat_completion",
+                reason=reason,
                 source=source,
             )
 
@@ -82,6 +86,7 @@ async def _award_gamification(agent_name: str, source: str, base_xp: int) -> tup
                 level=xp_info["level"],
                 current_streak=xp_info["current_streak"],
                 hour=datetime.now().hour,
+                context=context,
             )
 
             await session.commit()
@@ -105,10 +110,28 @@ async def chat(req: ChatRequest):
 
     full_response = []
     agent_name = "oracle"
+    achievement_ctx: dict = {"memory_messages": len(memory.get_history())}
     async for chunk in orchestrator.process(
         req.message,
         conversation_history=memory.get_history(last_n=10),
     ):
+        # Parse §META markers
+        if chunk.startswith("§META:"):
+            parts = chunk[6:].split(":", 1)
+            if len(parts) == 2:
+                key, value = parts
+                if value in ("true", "True"):
+                    achievement_ctx[key] = True
+                elif value in ("false", "False"):
+                    achievement_ctx[key] = False
+                else:
+                    try:
+                        achievement_ctx[key] = int(value)
+                    except ValueError:
+                        achievement_ctx[key] = value
+            continue
+        if chunk.startswith(("§SPIDER:", "§APPROVE:", "§EXEC:")):
+            continue
         full_response.append(chunk)
         # Detect agent from routing indicator
         if chunk.startswith("*[") and "·" in chunk:
@@ -118,8 +141,11 @@ async def chat(req: ChatRequest):
     await memory.add(Message(role="assistant", content=response_text))
 
     # Award XP
+    reason = "rag_query" if achievement_ctx.get("rag_chunks") else "chat_completion"
     base_xp, source = _resolve_agent_xp(agent_name)
-    xp_info, new_achievements = await _award_gamification(agent_name, source, base_xp)
+    xp_info, new_achievements = await _award_gamification(
+        agent_name, source, base_xp, reason=reason, context=achievement_ctx,
+    )
 
     return ChatResponse(
         session_id=sid,
@@ -174,7 +200,8 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
 
             response_text = "".join(full_response)
             await memory.add(Message(role="assistant", content=response_text))
-            xp_info, new_achievements = await _award_gamification("money_maker", "money_maker", 15)
+            mm_ctx = {"memory_messages": len(memory.get_history())}
+            xp_info, new_achievements = await _award_gamification("money_maker", "money_maker", 15, context=mm_ctx)
             yield {"event": "done", "data": json.dumps({"session_id": sid, "full_response": response_text, "agent": "money_maker", "xp": xp_info, "achievements": [{"key": a["key"], "name": a["name"], "icon": a["icon"]} for a in new_achievements]})}
             return
 
@@ -200,7 +227,13 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
             response_text = "".join(full_response)
             await memory.add(Message(role="assistant", content=response_text))
             base_xp, source = _resolve_agent_xp(agent_name)
-            xp_info, new_achievements = await _award_gamification(agent_name, source, base_xp)
+            run_ctx = {
+                "sandbox_used": True,
+                "exec_count": 1,
+                "exec_all_success": result.returncode == 0,
+                "memory_messages": len(memory.get_history()),
+            }
+            xp_info, new_achievements = await _award_gamification(agent_name, source, base_xp, reason="sandbox_exec", context=run_ctx)
             yield {"event": "done", "data": json.dumps({"session_id": sid, "full_response": response_text, "agent": agent_name, "xp": xp_info, "achievements": [{"key": a["key"], "name": a["name"], "icon": a["icon"]} for a in new_achievements]})}
             return
 
@@ -231,7 +264,8 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
             response_text = "".join(full_response)
             await memory.add(Message(role="assistant", content=response_text))
             base_xp, source = _resolve_agent_xp(agent_name)
-            xp_info, new_achievements = await _award_gamification(agent_name, source, base_xp)
+            read_ctx = {"file_read": True, "memory_messages": len(memory.get_history())}
+            xp_info, new_achievements = await _award_gamification(agent_name, source, base_xp, reason="file_read", context=read_ctx)
             yield {"event": "done", "data": json.dumps({"session_id": sid, "full_response": response_text, "agent": agent_name, "xp": xp_info, "achievements": [{"key": a["key"], "name": a["name"], "icon": a["icon"]} for a in new_achievements]})}
             return
 
@@ -252,7 +286,8 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
             response_text = "".join(full_response)
             await memory.add(Message(role="assistant", content=response_text))
             base_xp, source = 25, "council"
-            xp_info, new_achievements = await _award_gamification(agent_name, source, base_xp)
+            council_ctx = {"council_spiders": 5, "memory_messages": len(memory.get_history())}
+            xp_info, new_achievements = await _award_gamification(agent_name, source, base_xp, reason="council_session", context=council_ctx)
             yield {"event": "done", "data": json.dumps({"session_id": sid, "full_response": response_text, "agent": agent_name, "xp": xp_info, "achievements": [{"key": a["key"], "name": a["name"], "icon": a["icon"]} for a in new_achievements]})}
             return
 
@@ -281,14 +316,34 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
             response_text = "".join(full_response)
             await memory.add(Message(role="assistant", content=response_text))
             base_xp, source = _resolve_agent_xp(agent_name)
-            xp_info, new_achievements = await _award_gamification(agent_name, source, base_xp)
+            improve_ctx = {"improve_used": True, "memory_messages": len(memory.get_history())}
+            xp_info, new_achievements = await _award_gamification(agent_name, source, base_xp, reason="improve_task", context=improve_ctx)
             yield {"event": "done", "data": json.dumps({"session_id": sid, "full_response": response_text, "agent": agent_name, "xp": xp_info, "achievements": [{"key": a["key"], "name": a["name"], "icon": a["icon"]} for a in new_achievements]})}
             return
+
+        # Achievement context — populated from §META markers during streaming
+        achievement_ctx: dict = {"memory_messages": len(memory.get_history())}
 
         async for chunk in orchestrator.process(
             message,
             conversation_history=memory.get_history(last_n=10),
         ):
+            # Achievement signal markers (prefixed with §META:) — consumed, not sent to frontend
+            if chunk.startswith("§META:"):
+                parts = chunk[6:].split(":", 1)
+                if len(parts) == 2:
+                    key, value = parts
+                    if value in ("true", "True"):
+                        achievement_ctx[key] = True
+                    elif value in ("false", "False"):
+                        achievement_ctx[key] = False
+                    else:
+                        try:
+                            achievement_ctx[key] = int(value)
+                        except ValueError:
+                            achievement_ctx[key] = value
+                continue
+
             # Spider bubble events (prefixed with §SPIDER:)
             if chunk.startswith("§SPIDER:"):
                 parts = chunk[8:].split(":", 1)
@@ -341,9 +396,16 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
         response_text = "".join(full_response)
         await memory.add(Message(role="assistant", content=response_text))
 
-        # Award XP
+        # Determine reason from context signals
+        reason = "chat_completion"
+        if achievement_ctx.get("rag_chunks"):
+            reason = "rag_query"
+
+        # Award XP with achievement context
         base_xp, source = _resolve_agent_xp(agent_name)
-        xp_info, new_achievements = await _award_gamification(agent_name, source, base_xp)
+        xp_info, new_achievements = await _award_gamification(
+            agent_name, source, base_xp, reason=reason, context=achievement_ctx,
+        )
 
         yield {
             "event": "done",

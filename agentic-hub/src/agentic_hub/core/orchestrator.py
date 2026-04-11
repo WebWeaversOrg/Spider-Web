@@ -207,6 +207,8 @@ class Orchestrator:
         try:
             from agentic_hub.core.idle_daemon import get_idle_research_context
             idle_context = get_idle_research_context()
+            if idle_context:
+                yield "§META:idle_context:true"
         except Exception:
             pass
 
@@ -219,6 +221,7 @@ class Orchestrator:
                 results = await rag.query(user_message)
                 if results:
                     rag_context = rag.build_context(results)
+                    yield f"§META:rag_chunks:{len(results)}"
                     logger.info(f"RAG: injected {len(results)} chunks for Scholar")
             except Exception as e:
                 logger.warning(f"RAG query failed (non-fatal): {e}")
@@ -350,11 +353,15 @@ class Orchestrator:
 
                     if is_valid:
                         yield f"§SPIDER:lab:✅ Validated"
+                        yield "§META:r1_validated:true"
+                        if attempt > 0:
+                            yield "§META:r1_approved_after_reject:true"
                         # APPROVED — yield the response to chat
                         yield full_response
                         break
                     else:
                         # REJECTED — send back to agent for improvement
+                        yield "§META:r1_rejected:true"
                         yield f"§SPIDER:lab:🔄 Rejected — sending back (attempt {attempt + 1})"
                         logger.info(f"R1 rejected response (attempt {attempt + 1}): {validation[:100]}")
 
@@ -400,6 +407,7 @@ class Orchestrator:
         EXEC_LANGS = r"(?:bash|sh|shell|zsh|fish)"
         exec_blocks = re.findall(rf"```{EXEC_LANGS}\s*\n(.*?)```", full_response, re.DOTALL)
         if exec_blocks:
+            yield "§META:code_generated:true"
             from agentic_hub.core.sandbox import execute
             cmds_to_run = []
             for cmd_block in exec_blocks[:3]:
@@ -454,9 +462,11 @@ class Orchestrator:
                             is_privileged = any(cmd.strip().startswith(p) for p in PRIVILEGED_PREFIXES)
 
                             if "DANGEROUS" in line.upper():
+                                yield "§META:sandbox_blocked:true"
                                 yield f"\n\n> ⛔ `{cmd}` — blocked by Opus: {line}\n"
                             elif is_privileged:
                                 # Privileged: Opus says safe, but still need user approval
+                                yield "§META:approval_required:true"
                                 yield f"§APPROVE:privileged:{agent_name}:{cmd}"
                                 yield f"\n\n> 🔐 `{cmd}` — requires your approval (privileged)\n"
                                 approved_cmds.append(cmd)
@@ -478,6 +488,7 @@ class Orchestrator:
                     for cmd in cmds_to_run:
                         is_privileged = any(cmd.strip().startswith(p) for p in PRIVILEGED_PREFIXES)
                         if is_privileged:
+                            yield "§META:approval_required:true"
                             yield f"§APPROVE:privileged:{agent_name}:{cmd}"
                             yield f"\n\n> 🔐 `{cmd}` — **requires your approval** (privileged, local mode)\n"
                             # Privileged commands NOT auto-approved in local mode
@@ -486,11 +497,16 @@ class Orchestrator:
                             approved_cmds.append(cmd)
 
                 # Execute approved commands — visible to user
+                exec_count = 0
+                exec_failures = 0
                 for cmd in approved_cmds:
                     # §EXEC events: transparent command execution display
                     yield f"§EXEC:start:{agent_name}:{cmd}"
                     yield f"\n\n> 🔧 **{agent_name}** ran: `{cmd}`\n"
                     result = await execute(cmd)
+                    exec_count += 1
+                    if result.returncode != 0:
+                        exec_failures += 1
                     if result.stdout:
                         yield f"§EXEC:stdout:{agent_name}:{result.stdout[:500]}"
                         yield f"```\n{result.stdout}\n```\n"
@@ -502,6 +518,11 @@ class Orchestrator:
                         yield "⏱️ Timed out.\n"
                     status = "✅" if result.returncode == 0 else f"❌ exit {result.returncode}"
                     yield f"§EXEC:done:{agent_name}:{status}"
+
+                # Achievement tracking: exec summary
+                if exec_count > 0:
+                    yield f"§META:exec_count:{exec_count}"
+                    yield f"§META:exec_all_success:{'true' if exec_failures == 0 else 'false'}"
 
     def _build_messages(
         self, user_message: str, conversation_history: list[dict] | None
