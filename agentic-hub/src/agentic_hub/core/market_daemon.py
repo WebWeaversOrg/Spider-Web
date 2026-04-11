@@ -70,15 +70,7 @@ async def _fetch_url(url: str, timeout: int = 15) -> str:
         return f"Error: {e}"
 
 
-def _fetch_cmd(cmd: str, timeout: int = 30) -> str:
-    """Run a shell command and return output. DEPRECATED — use _fetch_url for HTTP."""
-    try:
-        result = subprocess.run(
-            cmd, shell=True, capture_output=True, text=True, timeout=timeout
-        )
-        return result.stdout.strip()
-    except Exception as e:
-        return f"Error: {e}"
+    # _fetch_cmd removed — all HTTP calls now use _fetch_url (httpx, no shell)
 
 
 async def _fetch_stock_prices() -> dict:
