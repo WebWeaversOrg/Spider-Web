@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 # 🕸 Spider Web — launch from anywhere
+# Server runs as systemd user service — survives terminal close
 cd /home/bobbyblowssmoke/agentic-hub
 source .venv/bin/activate
 
 # Start docker if not running
 docker compose up -d 2>/dev/null
 
-# Start server if not running
+# Start server via systemd (survives terminal close)
 if ! curl -s http://localhost:8420/health >/dev/null 2>&1; then
-    uvicorn agentic_hub.main:app --host 127.0.0.1 --port 8420 &>/tmp/spider-web-server.log &
     echo "🕸 Starting Spider Web..."
+    systemctl --user start spider-web 2>/dev/null || {
+        # Fallback if systemd service not installed
+        uvicorn agentic_hub.main:app --host 127.0.0.1 --port 8420 &>/tmp/spider-web-server.log &
+    }
     for i in $(seq 1 20); do
         sleep 0.5
         curl -s http://localhost:8420/health >/dev/null 2>&1 && break
@@ -32,4 +36,6 @@ else
     echo "   spiders --tui  — Terminal mode"
     echo "   hub tui        — Terminal UI directly"
     echo "   hub chat       — Simple CLI chat"
+    echo "   systemctl --user status spider-web  — Server status"
+    echo "   systemctl --user stop spider-web     — Stop server"
 fi
