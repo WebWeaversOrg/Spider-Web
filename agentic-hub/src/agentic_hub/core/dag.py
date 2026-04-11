@@ -273,9 +273,8 @@ class DAGExecutor:
                 yield event
 
         elif node.type == NodeType.HITL:
-            # Phase 6 will implement this — for now, pass through
-            yield f"§SPIDER:dag:⏸️ {label} — HITL (pass-through until Phase 6)"
-            self._node_outputs[node_id] = self._state.get("user_message", "")
+            async for event in self._run_hitl(node):
+                yield event
 
         self._node_status[node_id] = "done"
         yield f"§SPIDER:dag:✅ {label}"
@@ -460,6 +459,50 @@ class DAGExecutor:
             "",
         )
         yield f"§SPIDER:dag:🏁 Loop {node.label or node.id} finished after {self._loop_counts[count_key]} iterations"
+
+    async def _run_hitl(self, node: DAGNode) -> AsyncIterator[str]:
+        """Pause execution for human input via HITL manager."""
+        from agentic_hub.core.hitl import get_hitl_manager, HITLType, HITLRequest
+
+        hitl_mgr = get_hitl_manager()
+
+        # Determine HITL type from metadata
+        hitl_type_str = node.metadata.get("hitl_type", "approval").upper()
+        try:
+            hitl_type = HITLType[hitl_type_str]
+        except KeyError:
+            hitl_type = HITLType.APPROVAL
+
+        # Resolve prompt template
+        prompt = self._resolve_template(node.prompt_template) if node.prompt_template else "Approval required to continue"
+
+        request = HITLRequest(
+            request_id=f"{self.dag.name}:{node.id}",
+            type=hitl_type,
+            prompt=prompt,
+            options=node.metadata.get("options", []),
+            context=node.metadata.get("context", ""),
+            timeout_seconds=node.metadata.get("timeout", 300),
+            default_action=node.metadata.get("default_action", "timeout"),
+            agent=node.agent or "dag",
+            node_id=node.id,
+        )
+
+        yield f"§SPIDER:dag:⏸️ {node.label or node.id} — waiting for user input"
+        yield f"\n\n**{node.label or 'User Input Required'}**: {prompt}\n\n"
+
+        if request.options:
+            for i, opt in enumerate(request.options, 1):
+                yield f"{i}. {opt}\n"
+            yield "\n"
+
+        response = await hitl_mgr.request_input(request)
+
+        self._node_outputs[node.id] = response.user_input or response.action
+        self._state[f"hitl_{node.id}"] = response.action
+        self._state[f"hitl_{node.id}_input"] = response.user_input
+
+        yield f"§SPIDER:dag:▶️ User responded: {response.action}"
 
     def _resolve_template(self, template: str) -> str:
         """Resolve {variable} placeholders in a template."""

@@ -117,7 +117,7 @@ def _register_builtins(registry: ToolRegistry) -> None:
     """Register all built-in tools."""
     from agentic_hub.core.tools.builtin import (
         ShellTool, ReadFileTool, WriteFileTool, ListDirectoryTool,
-        WebFetchTool, RAGSearchTool, PythonEvalTool,
+        WebFetchTool, RAGSearchTool, PythonEvalTool, EntitySearchTool,
     )
     # Tools + their default agent permissions
     registry.register(ShellTool(), agents=["automator", "code_team"])
@@ -127,6 +127,7 @@ def _register_builtins(registry: ToolRegistry) -> None:
     registry.register(WebFetchTool(), agents=["scholar", "oracle"])
     registry.register(RAGSearchTool(), agents=["scholar", "automator", "oracle", "code_team"])
     registry.register(PythonEvalTool(), agents=["code_team"])
+    registry.register(EntitySearchTool(), agents=["scholar", "oracle", "automator", "code_team"])
 
     # Load YAML overrides if available
     try:

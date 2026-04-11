@@ -127,13 +127,28 @@ async def ws_chat(websocket: WebSocket):
                 })
 
             elif msg_type == "approve":
-                # Approval responses are handled via HITL manager (Phase 6)
-                # For now, log and acknowledge
-                logger.info(f"WS approve: {data}")
+                from agentic_hub.core.hitl import get_hitl_manager, HITLResponse
+                hitl_mgr = get_hitl_manager()
+                # Convert approve message to HITL response format
+                req_id = data.get("request_id", "")
+                approved = data.get("approved", False)
+                response = HITLResponse(
+                    request_id=req_id,
+                    action="approve" if approved else "reject",
+                )
+                await hitl_mgr.receive_response(response)
+                logger.info(f"WS approve: {req_id} -> {'approved' if approved else 'rejected'}")
 
             elif msg_type == "hitl_response":
-                # HITL responses handled in Phase 6
-                logger.info(f"WS HITL response: {data}")
+                from agentic_hub.core.hitl import get_hitl_manager, HITLResponse
+                hitl_mgr = get_hitl_manager()
+                response = HITLResponse.from_dict(data)
+                ok = await hitl_mgr.receive_response(response)
+                await manager.send(session_id, {
+                    "type": "hitl_ack",
+                    "request_id": data.get("request_id", ""),
+                    "accepted": ok,
+                })
 
             elif msg_type == "ping":
                 await manager.send(session_id, {"type": "pong"})

@@ -253,6 +253,17 @@ class Orchestrator:
             except Exception as e:
                 logger.warning(f"RAG query failed (non-fatal): {e}")
 
+        # Entity memory context — cross-session knowledge graph
+        try:
+            from agentic_hub.core.entity_memory import get_entity_memory
+            entity_mem = get_entity_memory()
+            entity_ctx = await entity_mem.build_entity_context(user_message)
+            if entity_ctx:
+                messages.append({"role": "system", "content": entity_ctx})
+                yield "§META:entity_context:true"
+        except Exception:
+            pass
+
         # Build platform awareness + user preferences + system hardware context
         from agentic_hub.core.preferences import load_prefs, get_agent_context
         from agentic_hub.core.system_profile import get_system_context

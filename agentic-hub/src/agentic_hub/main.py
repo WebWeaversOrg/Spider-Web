@@ -189,6 +189,14 @@ app.websocket("/ws/chat")(ws_chat)
 
 # ── DAG API ────────────────────────────────────────────────────────
 
+@app.get("/api/hitl/pending")
+async def hitl_pending():
+    """Get pending HITL requests waiting for user input."""
+    from agentic_hub.core.hitl import get_hitl_manager
+    mgr = get_hitl_manager()
+    return {"status": "ok", "pending": mgr.get_pending_requests()}
+
+
 @app.get("/api/dag")
 async def list_dags():
     """List all available DAG workflows (built-in + saved)."""

@@ -424,6 +424,15 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
         response_text = "".join(full_response)
         await memory.add(Message(role="assistant", content=response_text))
 
+        # Background entity extraction (non-blocking)
+        try:
+            from agentic_hub.core.entity_memory import get_entity_memory
+            entity_mem = get_entity_memory()
+            combined_text = f"User: {message}\nAssistant: {response_text[:1500]}"
+            asyncio.create_task(entity_mem.extract_and_store_background(combined_text, sid))
+        except Exception:
+            pass
+
         # Determine reason from context signals
         reason = "chat_completion"
         if achievement_ctx.get("r1_validated"):

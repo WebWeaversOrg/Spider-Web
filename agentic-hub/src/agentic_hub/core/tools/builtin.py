@@ -303,3 +303,63 @@ class PythonEvalTool(BaseTool):
             return ToolResult(output=str(result), success=True)
         except Exception as e:
             return ToolResult(output="", success=False, error=f"Eval error: {e}")
+
+
+class EntitySearchTool(BaseTool):
+    """Search the entity knowledge graph for cross-session knowledge."""
+
+    @property
+    def name(self) -> str:
+        return "entity_search"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Search the entity knowledge graph for information about people, projects, "
+            "stocks, tools, or concepts remembered from previous conversations. "
+            "Returns entity details, relationships, and recent mentions."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("query", "string", "Entity name or keyword to search for"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        query = kwargs.get("query", "")
+        if not query:
+            return ToolResult(output="", success=False, error="No query specified")
+
+        try:
+            from agentic_hub.core.entity_memory import get_entity_memory
+            em = get_entity_memory()
+
+            # Direct lookup
+            entity = await em.query_entity(query)
+            if entity:
+                lines = [f"**{entity['name']}** ({entity['type']})"]
+                if entity.get("description"):
+                    lines.append(f"Description: {entity['description']}")
+                lines.append(f"Mentions: {entity['mention_count']}")
+                if entity.get("relations"):
+                    lines.append("Relations:")
+                    for rel in entity["relations"][:10]:
+                        if "target" in rel:
+                            lines.append(f"  → {rel['type']} → {rel['target']}")
+                        elif "source" in rel:
+                            lines.append(f"  ← {rel['source']} → {rel['type']}")
+                return ToolResult(output="\n".join(lines), success=True)
+
+            # No exact match — try related entities
+            related = await em.get_related_entities(query, depth=1)
+            if related:
+                lines = [f"No exact match for '{query}', but found related:"]
+                for r in related[:5]:
+                    lines.append(f"- **{r['name']}** ({r['type']}): {r.get('description', '')}")
+                return ToolResult(output="\n".join(lines), success=True)
+
+            return ToolResult(output=f"No entities found matching '{query}'", success=True)
+
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Entity search error: {e}")
