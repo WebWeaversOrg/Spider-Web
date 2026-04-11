@@ -1,0 +1,33 @@
+{
+  "productName": "Spider Web",
+  "version": "2.5.0",
+  "identifier": "com.spiderweb.app",
+  "build": {
+    "frontendDist": "http://localhost:8420"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Spider Web // スパイダーウェブ",
+        "width": 1400,
+        "height": 900,
+        "minWidth": 800,
+        "minHeight": 600,
+        "resizable": true,
+        "fullscreen": false,
+        "decorations": true,
+        "transparent": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/icon.png"
+    ]
+  }
+}
