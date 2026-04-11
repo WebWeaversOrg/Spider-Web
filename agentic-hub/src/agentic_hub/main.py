@@ -204,6 +204,96 @@ from agentic_hub.api.ws import ws_chat
 app.websocket("/ws/chat")(ws_chat)
 
 
+# ── Plaid API (The Vault — bank account integration) ───────────────
+
+
+@app.post("/api/plaid/link-token")
+async def plaid_link_token():
+    """Create a Plaid Link token for the frontend widget."""
+    try:
+        from agentic_hub.core.plaid_client import get_plaid_manager
+        mgr = get_plaid_manager()
+        token = mgr.create_link_token()
+        return {"status": "ok", "link_token": token}
+    except ValueError as e:
+        return {"status": "error", "message": str(e)}
+    except Exception as e:
+        return {"status": "error", "message": f"Plaid error: {e}"}
+
+
+@app.post("/api/plaid/exchange")
+async def plaid_exchange(request: Request):
+    """Exchange public_token from Plaid Link for access_token."""
+    body = await request.json()
+    public_token = body.get("public_token", "")
+    if not public_token:
+        return {"status": "error", "message": "public_token required"}
+    try:
+        from agentic_hub.core.plaid_client import get_plaid_manager
+        mgr = get_plaid_manager()
+        result = mgr.exchange_public_token(public_token)
+        return {"status": "ok", **result}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+@app.get("/api/plaid/accounts")
+async def plaid_accounts():
+    """Fetch all linked Plaid accounts with balances."""
+    try:
+        from agentic_hub.core.plaid_client import get_plaid_manager
+        from agentic_hub.core.secrets import get_vault
+        mgr = get_plaid_manager()
+        vault = get_vault()
+        if not vault:
+            return {"status": "error", "message": "Vault not unlocked"}
+
+        all_accounts = []
+        for key in vault.list_keys():
+            if key.startswith("PLAID_ACCESS_"):
+                token = vault.retrieve(key)
+                if token:
+                    try:
+                        accounts = mgr.get_balances(token)
+                        all_accounts.extend(accounts)
+                    except Exception as e:
+                        logger.warning(f"Plaid balance fetch failed for {key}: {e}")
+        return {"status": "ok", "accounts": all_accounts}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+@app.get("/api/plaid/transactions")
+async def plaid_transactions(days: int = 30):
+    """Fetch recent transactions from all linked accounts."""
+    from datetime import date, timedelta
+    try:
+        from agentic_hub.core.plaid_client import get_plaid_manager
+        from agentic_hub.core.secrets import get_vault
+        mgr = get_plaid_manager()
+        vault = get_vault()
+        if not vault:
+            return {"status": "error", "message": "Vault not unlocked"}
+
+        end = date.today()
+        start = end - timedelta(days=days)
+        all_txns = []
+        for key in vault.list_keys():
+            if key.startswith("PLAID_ACCESS_"):
+                token = vault.retrieve(key)
+                if token:
+                    try:
+                        txns = mgr.get_transactions(token, str(start), str(end))
+                        all_txns.extend(txns)
+                    except Exception as e:
+                        logger.warning(f"Plaid txn fetch failed for {key}: {e}")
+
+        all_txns.sort(key=lambda t: t["date"], reverse=True)
+        return {"status": "ok", "transactions": all_txns[:100]}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
 # ── DAG API ────────────────────────────────────────────────────────
 
 @app.get("/api/hitl/pending")
