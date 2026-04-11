@@ -294,6 +294,38 @@ async def plaid_transactions(days: int = 30):
         return {"status": "error", "message": str(e)}
 
 
+# ── Hot-Swap / Live Reload ─────────────────────────────────────────
+
+@app.post("/api/reload")
+async def reload_config():
+    """Hot-reload all configuration without restarting the server."""
+    reloaded = []
+    # Clear models.yaml cache
+    try:
+        from agentic_hub.config import _models_config_cache
+        import agentic_hub.config as cfg
+        cfg._models_config_cache = None
+        cfg._models_config_mtime = 0.0
+        reloaded.append("models.yaml")
+    except Exception:
+        pass
+    # Clear settings singleton
+    try:
+        import agentic_hub.config as cfg
+        cfg._settings = None
+        reloaded.append("settings (.env)")
+    except Exception:
+        pass
+    # Clear RBAC cache
+    try:
+        from agentic_hub.core.rbac import get_rbac
+        get_rbac().clear_cache()
+        reloaded.append("rbac")
+    except Exception:
+        pass
+    return {"status": "ok", "reloaded": reloaded}
+
+
 # ── DAG API ────────────────────────────────────────────────────────
 
 @app.get("/api/hitl/pending")

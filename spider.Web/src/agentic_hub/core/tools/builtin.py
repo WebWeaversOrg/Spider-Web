@@ -363,3 +363,144 @@ class EntitySearchTool(BaseTool):
 
         except Exception as e:
             return ToolResult(output="", success=False, error=f"Entity search error: {e}")
+
+
+class EditFileTool(BaseTool):
+    """Surgical file editing — replace specific text without rewriting the whole file."""
+
+    @property
+    def name(self) -> str:
+        return "edit_file"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Edit a file by replacing specific text. Provide the exact text to find "
+            "and the replacement text. Fails if the text is not found or is ambiguous. "
+            "Use replace_all=true to replace all occurrences."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("path", "string", "Path to the file to edit", required=True),
+            ToolParameter("old_text", "string", "Exact text to find and replace", required=True),
+            ToolParameter("new_text", "string", "Replacement text", required=True),
+            ToolParameter("replace_all", "boolean", "Replace all occurrences (default: false)"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        from agentic_hub.core.sandbox import edit_file
+        path = kwargs.get("path", "")
+        old_text = kwargs.get("old_text", "")
+        new_text = kwargs.get("new_text", "")
+        replace_all = kwargs.get("replace_all", False)
+        if not path or not old_text:
+            return ToolResult(output="", success=False, error="path and old_text required")
+        result = await edit_file(path, old_text, new_text, replace_all)
+        is_error = result.startswith("Error")
+        return ToolResult(output=result, success=not is_error, error=result if is_error else None)
+
+
+class GlobTool(BaseTool):
+    """Find files by glob pattern across the codebase."""
+
+    @property
+    def name(self) -> str:
+        return "glob"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Find files matching a glob pattern. Supports ** for recursive matching. "
+            "Examples: '**/*.py' finds all Python files, 'src/**/*.ts' finds TypeScript in src/."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("pattern", "string", "Glob pattern (e.g. **/*.py, src/**/*.ts)", required=True),
+            ToolParameter("path", "string", "Base directory to search in (default: current project)"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        from agentic_hub.core.sandbox import glob_files
+        pattern = kwargs.get("pattern", "")
+        path = kwargs.get("path", ".")
+        if not pattern:
+            return ToolResult(output="", success=False, error="pattern required")
+        result = await glob_files(pattern, path)
+        is_error = result.startswith("Glob error") or result.startswith("Access denied")
+        return ToolResult(output=result, success=not is_error, error=result if is_error else None)
+
+
+class GrepTool(BaseTool):
+    """Search file contents with regex."""
+
+    @property
+    def name(self) -> str:
+        return "grep"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Search file contents using regex patterns. Returns matching lines with "
+            "file path, line number, and content. Supports case-insensitive search "
+            "and file type filtering."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("pattern", "string", "Regex pattern to search for", required=True),
+            ToolParameter("path", "string", "Directory or file to search in (default: current project)"),
+            ToolParameter("case_sensitive", "boolean", "Case-sensitive search (default: true)"),
+            ToolParameter("file_glob", "string", "Filter files by glob (e.g. *.py, *.ts)"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        from agentic_hub.core.sandbox import grep_search
+        pattern = kwargs.get("pattern", "")
+        path = kwargs.get("path", ".")
+        case = kwargs.get("case_sensitive", True)
+        file_glob = kwargs.get("file_glob", "")
+        if not pattern:
+            return ToolResult(output="", success=False, error="pattern required")
+        result = await grep_search(pattern, path, case, file_glob)
+        is_error = result.startswith("Search error") or result.startswith("Access denied")
+        return ToolResult(output=result, success=not is_error, error=result if is_error else None)
+
+
+class GitTool(BaseTool):
+    """Git version control operations."""
+
+    @property
+    def name(self) -> str:
+        return "git"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Run git commands: status, diff, add, commit, push, pull, log, branch, "
+            "checkout, stash, show, remote, fetch, tag. Destructive operations "
+            "(force-push, reset --hard, clean -f) are blocked."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("command", "string", "Git subcommand: status, diff, add, commit, push, log, branch, etc.", required=True),
+            ToolParameter("args", "string", "Additional arguments (e.g. '-m \"commit message\"', '--oneline -10', 'src/file.py')"),
+            ToolParameter("cwd", "string", "Working directory (default: spider.Web project root)"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        from agentic_hub.core.sandbox import git_cmd
+        command = kwargs.get("command", "")
+        args = kwargs.get("args", "")
+        cwd = kwargs.get("cwd", "")
+        if not command:
+            return ToolResult(output="", success=False, error="command required")
+        result = await git_cmd(command, args, cwd)
+        is_error = result.startswith("Blocked") or result.startswith("Git error") or "not allowed" in result
+        return ToolResult(output=result, success=not is_error, error=result if is_error else None)

@@ -118,6 +118,7 @@ def _register_builtins(registry: ToolRegistry) -> None:
     from agentic_hub.core.tools.builtin import (
         ShellTool, ReadFileTool, WriteFileTool, ListDirectoryTool,
         WebFetchTool, RAGSearchTool, PythonEvalTool, EntitySearchTool,
+        EditFileTool, GlobTool, GrepTool, GitTool,
     )
     # Tools + their default agent permissions
     registry.register(ShellTool(), agents=["automator", "code_team"])
@@ -128,6 +129,12 @@ def _register_builtins(registry: ToolRegistry) -> None:
     registry.register(RAGSearchTool(), agents=["scholar", "automator", "oracle", "code_team"])
     registry.register(PythonEvalTool(), agents=["code_team"])
     registry.register(EntitySearchTool(), agents=["scholar", "oracle", "automator", "code_team"])
+
+    # Dev tools — the Claude Code replacements
+    registry.register(EditFileTool(), agents=["automator", "code_team"])
+    registry.register(GlobTool(), agents=["scholar", "automator", "oracle", "code_team"])
+    registry.register(GrepTool(), agents=["scholar", "automator", "oracle", "code_team"])
+    registry.register(GitTool(), agents=["automator", "code_team"])
 
     # Trading tools — Money Maker only (trade, portfolio access restricted)
     try:

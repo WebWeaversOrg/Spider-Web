@@ -388,3 +388,144 @@ async def list_dir(path: str = ".") -> str:
     """List directory contents."""
     result = await execute(f"ls -la {path}")
     return result.stdout or result.stderr
+
+
+async def edit_file(path: str, old_text: str, new_text: str, replace_all: bool = False) -> str:
+    """Surgical file editing — replace specific text without rewriting the whole file.
+
+    Fails if old_text is not found or appears multiple times (unless replace_all=True).
+    """
+    err = _validate_path(path)
+    if err:
+        return err
+    try:
+        with open(path, "r") as f:
+            content = f.read()
+    except Exception as e:
+        return f"Error reading {path}: {e}"
+
+    count = content.count(old_text)
+    if count == 0:
+        return f"Error: old_text not found in {path}"
+    if count > 1 and not replace_all:
+        return f"Error: old_text found {count} times in {path}. Use replace_all=True to replace all, or provide more context to make it unique."
+
+    new_content = content.replace(old_text, new_text) if replace_all else content.replace(old_text, new_text, 1)
+    try:
+        with open(path, "w") as f:
+            f.write(new_content)
+        replaced = count if replace_all else 1
+        return f"Edited {path}: replaced {replaced} occurrence(s), {len(new_content)} bytes written"
+    except Exception as e:
+        return f"Error writing {path}: {e}"
+
+
+async def glob_files(pattern: str, path: str = ".") -> str:
+    """Find files matching a glob pattern. Supports ** for recursive."""
+    import glob as _glob
+    from pathlib import Path
+
+    base = Path(path).resolve()
+    err = _validate_path(str(base))
+    if err:
+        return err
+
+    try:
+        matches = sorted(_glob.glob(str(base / pattern), recursive=True))
+        # Filter to only files (not dirs) and limit output
+        files = [str(Path(m).relative_to(base)) for m in matches if Path(m).is_file()]
+        if not files:
+            return f"No files matching '{pattern}' in {path}"
+        result = "\n".join(files[:200])
+        if len(files) > 200:
+            result += f"\n... and {len(files) - 200} more"
+        return f"{len(files)} files found:\n{result}"
+    except Exception as e:
+        return f"Glob error: {e}"
+
+
+async def grep_search(pattern: str, path: str = ".", case_sensitive: bool = True, file_glob: str = "") -> str:
+    """Search file contents with regex. Returns file:line:content matches."""
+    from pathlib import Path
+
+    base = Path(path).resolve()
+    err = _validate_path(str(base))
+    if err:
+        return err
+
+    # Build grep command — prefer ripgrep if available, fallback to grep
+    cmd_parts = ["rg" if _has_rg() else "grep", "-rn"]
+    if not case_sensitive:
+        cmd_parts.append("-i")
+    if file_glob:
+        if _has_rg():
+            cmd_parts.extend(["--glob", file_glob])
+        else:
+            cmd_parts.extend(["--include", file_glob])
+    cmd_parts.extend(["--", pattern, str(base)])
+
+    import subprocess
+    try:
+        result = subprocess.run(
+            cmd_parts, capture_output=True, text=True, timeout=30,
+            cwd=str(base),
+        )
+        output = result.stdout.strip()
+        if not output:
+            return f"No matches for '{pattern}' in {path}"
+        lines = output.split("\n")
+        if len(lines) > 200:
+            output = "\n".join(lines[:200]) + f"\n... and {len(lines) - 200} more matches"
+        return output
+    except subprocess.TimeoutExpired:
+        return "Search timed out (30s limit)"
+    except Exception as e:
+        return f"Search error: {e}"
+
+
+def _has_rg() -> bool:
+    """Check if ripgrep is available."""
+    import shutil
+    return shutil.which("rg") is not None
+
+
+async def git_cmd(command: str, args: str = "", cwd: str = "") -> str:
+    """Execute git commands with safety checks.
+
+    Allowed: status, diff, add, commit, push, pull, log, branch, checkout, stash, show, remote
+    Blocked: force-push, reset --hard, clean -f, branch -D
+    """
+    import subprocess
+    from pathlib import Path
+
+    ALLOWED = {"status", "diff", "add", "commit", "push", "pull", "log", "branch",
+               "checkout", "stash", "show", "remote", "fetch", "tag", "rebase", "merge"}
+    BLOCKED_PATTERNS = ["--force", "-f push", "reset --hard", "clean -f", "branch -D", "push --force"]
+
+    if command not in ALLOWED:
+        return f"Git command '{command}' not allowed. Allowed: {', '.join(sorted(ALLOWED))}"
+
+    full_args = f"{command} {args}".strip()
+    for blocked in BLOCKED_PATTERNS:
+        if blocked in full_args:
+            return f"Blocked: '{blocked}' is a destructive operation"
+
+    work_dir = cwd or str(Path.home() / "spider.Web")
+    err = _validate_path(work_dir)
+    if err:
+        return err
+
+    try:
+        result = subprocess.run(
+            ["git", command] + (args.split() if args else []),
+            capture_output=True, text=True, timeout=30,
+            cwd=work_dir,
+        )
+        output = result.stdout.strip()
+        if result.stderr.strip() and result.returncode != 0:
+            output += f"\n{result.stderr.strip()}"
+        return output or "(no output)"
+    except subprocess.TimeoutExpired:
+        return "Git command timed out (30s)"
+    except Exception as e:
+        return f"Git error: {e}"
