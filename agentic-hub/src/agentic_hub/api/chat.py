@@ -302,11 +302,37 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
                 "Write files using bash blocks with cat > file << 'EOF' syntax. "
                 "Test your changes if possible. Be specific and complete."
             )
+            improve_ctx: dict = {"improve_used": True, "memory_messages": len(memory.get_history())}
             async for chunk in orchestrator.process(improve_msg, conversation_history=memory.get_history(last_n=10)):
+                if chunk.startswith("§META:"):
+                    parts = chunk[6:].split(":", 1)
+                    if len(parts) == 2:
+                        key, value = parts
+                        if value in ("true", "True"):
+                            improve_ctx[key] = True
+                        elif value in ("false", "False"):
+                            improve_ctx[key] = False
+                        else:
+                            try:
+                                improve_ctx[key] = int(value)
+                            except ValueError:
+                                improve_ctx[key] = value
+                    continue
                 if chunk.startswith("§SPIDER:"):
                     parts = chunk[8:].split(":", 1)
                     if len(parts) == 2:
                         yield {"event": "spider", "data": json.dumps({"spider": parts[0], "text": parts[1], "session_id": sid})}
+                    continue
+                if chunk.startswith(("§APPROVE:", "§EXEC:")):
+                    # Forward exec/approve events to frontend
+                    if chunk.startswith("§EXEC:"):
+                        parts = chunk[6:].split(":", 2)
+                        if len(parts) >= 3:
+                            yield {"event": "exec", "data": json.dumps({"action": parts[0], "spider": parts[1], "detail": parts[2], "session_id": sid})}
+                    elif chunk.startswith("§APPROVE:"):
+                        parts = chunk[9:].split(":", 2)
+                        if len(parts) >= 3:
+                            yield {"event": "approve", "data": json.dumps({"level": parts[0], "spider": parts[1], "command": parts[2], "session_id": sid})}
                     continue
                 full_response.append(chunk)
                 if chunk.startswith("*[") and "·" in chunk:
@@ -316,7 +342,6 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
             response_text = "".join(full_response)
             await memory.add(Message(role="assistant", content=response_text))
             base_xp, source = _resolve_agent_xp(agent_name)
-            improve_ctx = {"improve_used": True, "memory_messages": len(memory.get_history())}
             xp_info, new_achievements = await _award_gamification(agent_name, source, base_xp, reason="improve_task", context=improve_ctx)
             yield {"event": "done", "data": json.dumps({"session_id": sid, "full_response": response_text, "agent": agent_name, "xp": xp_info, "achievements": [{"key": a["key"], "name": a["name"], "icon": a["icon"]} for a in new_achievements]})}
             return
@@ -398,7 +423,9 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
 
         # Determine reason from context signals
         reason = "chat_completion"
-        if achievement_ctx.get("rag_chunks"):
+        if achievement_ctx.get("r1_validated"):
+            reason = "r1_validated"
+        elif achievement_ctx.get("rag_chunks"):
             reason = "rag_query"
 
         # Award XP with achievement context

@@ -184,7 +184,6 @@ class AchievementChecker:
             # Set A operational (context-based)
             ("batch_commander", source == "council"),
             ("self_healing", ctx.get("r1_approved_after_reject", False)),
-            ("retry_architect", ctx.get("r1_approved_after_reject", False)),
             ("full_autopilot", ctx.get("improve_used", False) and ctx.get("code_generated", False) and ctx.get("exec_all_success", False)),
             ("first_fix", ctx.get("had_failure_then_success", False)),
             ("sub_second", ctx.get("latency_ms", 9999) < 1000),
@@ -252,7 +251,7 @@ class AchievementChecker:
             "self_improver", "full_trace_visibility", "context_architect",
             "deterministic_mode", "guardrail_builder", "secret_keeper",
             "boundary_enforcer", "tree_explorer", "sandbox_operator",
-            "zero_failure_25",
+            "zero_failure_25", "retry_architect",
         }
         pending_db = db_achievements - unlocked
         if not pending_db:
@@ -346,18 +345,18 @@ class AchievementChecker:
                 if has_council and has_ct:
                     self._unlock(session, user_id, "tree_explorer", unlocked, newly_unlocked)
 
-            # --- Query 6: Reason-based counts ---
-            if {"long_term_recall", "context_architect", "self_improver",
-                "guardrail_builder", "boundary_enforcer", "sandbox_operator"} & pending_db:
-                # Batch: count by reason
-                reason_counts: dict[str, int] = {}
-                for reason_val in ("rag_query", "improve_task", "r1_pass", "sandbox_blocked", "sandbox_exec"):
-                    r = await session.execute(
-                        select(func.count(XPEvent.id))
-                        .where(XPEvent.user_id == user_id)
-                        .where(XPEvent.reason == reason_val)
-                    )
-                    reason_counts[reason_val] = r.scalar() or 0
+            # --- Query 6: Reason-based counts (single grouped query) ---
+            reason_dependent = {"long_term_recall", "context_architect", "self_improver",
+                "guardrail_builder", "boundary_enforcer", "sandbox_operator", "retry_architect"}
+            if reason_dependent & pending_db:
+                tracked_reasons = ("rag_query", "improve_task", "r1_validated", "sandbox_blocked", "sandbox_exec")
+                reason_rows = await session.execute(
+                    select(XPEvent.reason, func.count(XPEvent.id))
+                    .where(XPEvent.user_id == user_id)
+                    .where(XPEvent.reason.in_(tracked_reasons))
+                    .group_by(XPEvent.reason)
+                )
+                reason_counts = {row[0]: row[1] for row in reason_rows.all()}
 
                 rag_count = reason_counts.get("rag_query", 0)
                 if rag_count >= 10:
@@ -366,8 +365,10 @@ class AchievementChecker:
                     self._unlock(session, user_id, "context_architect", unlocked, newly_unlocked)
                 if reason_counts.get("improve_task", 0) >= 1:
                     self._unlock(session, user_id, "self_improver", unlocked, newly_unlocked)
-                if reason_counts.get("r1_pass", 0) >= 5:
+                if reason_counts.get("r1_validated", 0) >= 5:
                     self._unlock(session, user_id, "guardrail_builder", unlocked, newly_unlocked)
+                if reason_counts.get("r1_validated", 0) >= 3:
+                    self._unlock(session, user_id, "retry_architect", unlocked, newly_unlocked)
                 if reason_counts.get("sandbox_blocked", 0) >= 3:
                     self._unlock(session, user_id, "boundary_enforcer", unlocked, newly_unlocked)
                 if reason_counts.get("sandbox_exec", 0) >= 10:
