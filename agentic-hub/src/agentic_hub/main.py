@@ -16,6 +16,7 @@ from agentic_hub.api.agents import router as agents_router
 from agentic_hub.api.chat import router as chat_router
 from agentic_hub.api.gamification import router as game_router
 from agentic_hub.api.models import router as models_router
+from agentic_hub.api.traces import router as traces_router
 from agentic_hub.core.ollama_client import get_ollama
 
 logging.basicConfig(
@@ -160,6 +161,7 @@ app.include_router(chat_router)
 app.include_router(agents_router)
 app.include_router(models_router)
 app.include_router(game_router)
+app.include_router(traces_router)
 
 
 STATIC_DIR = Path(__file__).parent / "static"
