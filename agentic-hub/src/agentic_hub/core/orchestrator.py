@@ -147,7 +147,10 @@ class Orchestrator:
                 yield chunk
             return
 
-        # Local agent (scholar, automator, oracle)
+        # Agent: try cloud first, fall back to local
+        agent_cfg = self._models_config.get("agents", {}).get(agent_name, {})
+        cloud_model = agent_cfg.get("cloud_model", "")
+        cloud_provider = agent_cfg.get("cloud_provider", "")
         model_name = self._get_agent_model(agent_name)
         system_prompt = self._get_agent_system_prompt(agent_name)
 
@@ -201,13 +204,39 @@ class Orchestrator:
 
         ollama = get_ollama()
 
-        # ALL agents: collect response, detect refusals, retry if needed
-        full_response = await ollama.chat(
-            model=model_name,
-            messages=messages,
-            stream=False,
-            keep_alive=self._settings.model_keep_alive,
-        )
+        # Try cloud first, fall back to local
+        full_response = None
+        used_cloud = False
+
+        if cloud_model and cloud_provider:
+            try:
+                from agentic_hub.core.cloud_client import get_cloud_client
+                client = get_cloud_client(cloud_provider)
+                if client:
+                    yield f"§SPIDER:{agent_name}:☁️ {cloud_model}..."
+                    if cloud_provider == "anthropic":
+                        system_msg = "\n".join(m["content"] for m in messages if m["role"] == "system")
+                        user_msgs = [m for m in messages if m["role"] != "system"]
+                        full_response = await client.chat(messages=user_msgs, model=cloud_model, system=system_msg, max_tokens=4096)
+                    else:
+                        full_response = await client.chat(messages=messages, model=cloud_model, max_tokens=4096)
+                    used_cloud = True
+                    yield f"§SPIDER:{agent_name}:✅ {cloud_provider}"
+            except Exception as e:
+                logger.warning(f"Cloud {cloud_provider}/{cloud_model} failed: {e}")
+                yield f"§SPIDER:{agent_name}:⚠️ Cloud failed — local fallback"
+                full_response = None
+
+        if full_response is None:
+            # Local fallback
+            scheduler = get_gpu_scheduler()
+            await scheduler.ensure_model(model_name)
+            full_response = await ollama.chat(
+                model=model_name,
+                messages=messages,
+                stream=False,
+                keep_alive=self._settings.model_keep_alive,
+            )
 
         # Detect model refusal
         refusal_phrases = [

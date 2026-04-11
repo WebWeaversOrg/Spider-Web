@@ -130,20 +130,79 @@ class OpenAIClient:
                 yield chunk.choices[0].delta.content
 
 
+class DeepSeekClient(OpenAIClient):
+    """DeepSeek API — OpenAI-compatible."""
+    def __init__(self):
+        settings = get_settings()
+        self._client = openai.AsyncOpenAI(
+            api_key=getattr(settings, 'deepseek_api_key', '') or '',
+            base_url="https://api.deepseek.com",
+        )
+
+
+class GoogleClient:
+    """Google Gemini API."""
+    def __init__(self):
+        settings = get_settings()
+        self._api_key = getattr(settings, 'google_api_key', '') or ''
+
+    async def chat(self, messages: list[dict], model: str = "gemini-2.5-pro",
+                   max_tokens: int = 4096, temperature: float = 0.7, stream: bool = False) -> str:
+        import httpx
+        # Convert messages to Gemini format
+        contents = []
+        system_text = ""
+        for m in messages:
+            if m["role"] == "system":
+                system_text += m["content"] + "\n"
+            else:
+                role = "user" if m["role"] == "user" else "model"
+                contents.append({"role": role, "parts": [{"text": m["content"]}]})
+
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={self._api_key}"
+        body = {"contents": contents, "generationConfig": {"temperature": temperature, "maxOutputTokens": max_tokens}}
+        if system_text:
+            body["systemInstruction"] = {"parts": [{"text": system_text}]}
+
+        async with httpx.AsyncClient(timeout=120) as client:
+            resp = await client.post(url, json=body)
+            resp.raise_for_status()
+            data = resp.json()
+            return data["candidates"][0]["content"]["parts"][0]["text"]
+
+
 # Singletons
 _anthropic: AnthropicClient | None = None
 _openai: OpenAIClient | None = None
+_deepseek: DeepSeekClient | None = None
+_google: GoogleClient | None = None
 
 
 def get_anthropic() -> AnthropicClient:
     global _anthropic
-    if _anthropic is None:
-        _anthropic = AnthropicClient()
+    if _anthropic is None: _anthropic = AnthropicClient()
     return _anthropic
-
 
 def get_openai() -> OpenAIClient:
     global _openai
-    if _openai is None:
-        _openai = OpenAIClient()
+    if _openai is None: _openai = OpenAIClient()
     return _openai
+
+def get_deepseek() -> DeepSeekClient:
+    global _deepseek
+    if _deepseek is None: _deepseek = DeepSeekClient()
+    return _deepseek
+
+def get_google() -> GoogleClient:
+    global _google
+    if _google is None: _google = GoogleClient()
+    return _google
+
+
+def get_cloud_client(provider: str):
+    """Get the right client for a provider."""
+    if provider == "anthropic": return get_anthropic()
+    if provider == "openai": return get_openai()
+    if provider == "deepseek": return get_deepseek()
+    if provider == "google": return get_google()
+    return None

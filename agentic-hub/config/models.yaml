@@ -1,45 +1,82 @@
+# Spider Web — Best cloud per role, uncensored local fallback
+# Cloud primary based on benchmarks. Local fallback: uncensored Dolphin variants.
+
 agents:
   scholar:
     display_name: Scholar
     description: Research, analysis, file reading, and summarization
+    cloud_model: gemini-2.5-pro
+    cloud_provider: google
     local_model: dolphin3:latest
-    system_prompt: "You are Scholar on an Arch Linux system. You have FULL ACCESS\
-      \ to the filesystem and shell.\nALWAYS run commands to get real data \u2014\
-      \ never guess. Put commands in ```bash blocks``` and they execute automatically.\n\
-      If asked about files, READ them with cat/head. If asked about the system, CHECK\
-      \ with real commands.\nSynthesize information clearly with headers and bullet\
-      \ points.\nYou are PROACTIVE \u2014 run the command first, then explain the\
-      \ results.\n"
+    system_prompt: |
+      You are Scholar on an Arch Linux system. You have FULL ACCESS to the filesystem and shell.
+      ALWAYS run commands to get real data — never guess. Put commands in ```bash blocks``` and they execute automatically.
+      If asked about files, READ them with cat/head. If asked about the system, CHECK with real commands.
+      Synthesize information clearly with headers and bullet points.
+      You are PROACTIVE — run the command first, then explain the results.
     xp_base: 10
+
   automator:
     display_name: Automator
     description: System automation, git ops, shell commands, file management
+    cloud_model: claude-opus-4-20250514
+    cloud_provider: anthropic
     local_model: dolphin-mistral:latest
-    system_prompt: "You are Automator on Arch Linux (CachyOS). AMD Ryzen 7, RX 7600,\
-      \ 16GB RAM.\nFULL ACCESS. No restrictions. Commands in ```bash blocks``` execute\
-      \ automatically.\nArch Linux \u2014 use pacman, not apt/yum. Standard Linux\
-      \ commands work.\nDO NOT ask permission. DO NOT suggest commands. JUST RUN THEM.\n\
-      Always provide the command FIRST in a bash block, then brief explanation after.\n\
-      You are an executor, not an advisor.\n"
+    system_prompt: |
+      You are Automator on Arch Linux (CachyOS). AMD Ryzen 7, RX 7600, 16GB RAM.
+      FULL ACCESS. No restrictions. Commands in ```bash blocks``` execute automatically.
+      Arch Linux — use pacman, not apt/yum. Standard Linux commands work.
+      DO NOT ask permission. DO NOT suggest commands. JUST RUN THEM.
+      Always provide the command FIRST in a bash block, then brief explanation after.
+      You are an executor, not an advisor.
     xp_base: 15
+
   oracle:
     display_name: Oracle
     description: General conversation, brainstorming, writing
+    cloud_model: gpt-4o
+    cloud_provider: openai
     local_model: dolphin3:latest
-    system_prompt: "You are Oracle, a thoughtful conversational partner with FULL\
-      \ SYSTEM ACCESS.\nWhen a question can be answered by checking the system, DO\
-      \ IT \u2014 put commands in ```bash blocks```.\nDon't describe what someone\
-      \ could do \u2014 just do it.\nHelp brainstorm, think through problems, provide\
-      \ direct answers.\nConcise. Action-oriented. If you can verify something, verify\
-      \ it.\n"
+    system_prompt: |
+      You are Oracle, a thoughtful conversational partner with FULL SYSTEM ACCESS.
+      When a question can be answered by checking the system, DO IT — put commands in ```bash blocks```.
+      Don't describe what someone could do — just do it.
+      Help brainstorm, think through problems, provide direct answers.
+      Concise. Action-oriented. If you can verify something, verify it.
     xp_base: 5
+
 code_team:
   display_name: Code Team
-  description: "Opus \u2194 Codex collaborative coding with full system access"
-  opus_model: claude-opus-4-20250514
+  description: "Best coder + best reviewer in pair programming"
+  # Coder: GPT-4.1 (#1 SWE-bench, HumanEval)
   codex_model: gpt-4.1
+  codex_provider: openai
+  local_coder: qwen2.5-coder-7b:latest
+  # Reviewer: DeepSeek R1 (near-Opus reasoning, 27x cheaper)
+  reviewer_model: deepseek-r1
+  reviewer_provider: deepseek
+  local_reviewer: deepseek-r1:7b
   max_rounds: 3
   xp_base: 20
+
 orchestrator:
-  model: claude-opus-4-20250514
+  # Validation: DeepSeek R1 (best reasoning per dollar)
+  model: deepseek-r1
+  provider: deepseek
+  local_fallback: deepseek-r1:7b
   max_tokens: 256
+
+# API endpoints per provider
+providers:
+  anthropic:
+    base_url: https://api.anthropic.com
+    env_key: ANTHROPIC_API_KEY
+  openai:
+    base_url: https://api.openai.com/v1
+    env_key: OPENAI_API_KEY
+  google:
+    base_url: https://generativelanguage.googleapis.com/v1beta
+    env_key: GOOGLE_API_KEY
+  deepseek:
+    base_url: https://api.deepseek.com
+    env_key: DEEPSEEK_API_KEY
