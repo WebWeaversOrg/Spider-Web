@@ -3,6 +3,10 @@
 All user input flows through here. When cloud API keys are configured,
 Opus (Claude) classifies tasks and routes them. Without keys, a fast
 keyword-based classifier handles routing to local agents.
+
+Tool calling: When models support it, agents receive tool schemas and make
+structured tool calls. Results are fed back for multi-turn tool use (max 5 rounds).
+Legacy fallback: Models without tool support use bash-block regex extraction.
 """
 from __future__ import annotations
 
@@ -14,6 +18,8 @@ from typing import AsyncIterator
 from agentic_hub.config import get_settings, load_models_config
 from agentic_hub.core.gpu_scheduler import get_gpu_scheduler
 from agentic_hub.core.ollama_client import get_ollama
+from agentic_hub.core.tools.registry import get_registry
+from agentic_hub.core.tools.llm_response import LLMResponse
 
 logger = logging.getLogger(__name__)
 
@@ -256,39 +262,126 @@ class Orchestrator:
 
         ollama = get_ollama()
 
-        # Try cloud first, fall back to local
-        full_response = None
+        # Get tool schemas for this agent
+        registry = get_registry()
+        tool_schemas = registry.get_schemas_for_agent(agent_name)
+        anthropic_schemas = registry.get_schemas_for_agent(agent_name, provider="anthropic") if cloud_provider == "anthropic" else None
+
+        # === TOOL-CALLING LOOP ===
+        # Try structured tool calling first. Max 5 rounds to prevent infinite loops.
+        # If the model doesn't support tools or returns no tool_calls, falls through
+        # to the legacy bash-block extraction path below.
+        MAX_TOOL_ROUNDS = 5
+        tool_round = 0
+        tool_messages = list(messages)  # Working copy for tool calling conversation
         used_cloud = False
+        full_response = None
+        used_tool_calling = False
 
-        if cloud_model and cloud_provider:
-            try:
-                from agentic_hub.core.cloud_client import get_cloud_client
-                client = get_cloud_client(cloud_provider)
-                if client:
-                    yield f"§SPIDER:{agent_name}:☁️ {cloud_model}..."
-                    if cloud_provider == "anthropic":
-                        system_msg = "\n".join(m["content"] for m in messages if m["role"] == "system")
-                        user_msgs = [m for m in messages if m["role"] != "system"]
-                        full_response = await client.chat(messages=user_msgs, model=cloud_model, system=system_msg, max_tokens=4096)
+        while tool_round < MAX_TOOL_ROUNDS:
+            # --- Get LLM response (cloud or local) ---
+            llm_result: LLMResponse | None = None
+
+            if cloud_model and cloud_provider and not used_cloud or (used_cloud and tool_round > 0):
+                try:
+                    from agentic_hub.core.cloud_client import get_cloud_client
+                    client = get_cloud_client(cloud_provider)
+                    if client and hasattr(client, 'chat_completion'):
+                        if tool_round == 0:
+                            yield f"§SPIDER:{agent_name}:☁️ {cloud_model}..."
+                        if cloud_provider == "anthropic":
+                            system_msg = "\n".join(m["content"] for m in tool_messages if m["role"] == "system")
+                            user_msgs = [m for m in tool_messages if m["role"] != "system"]
+                            llm_result = await client.chat_completion(
+                                messages=user_msgs, model=cloud_model, system=system_msg,
+                                tools=anthropic_schemas if tool_schemas else None, max_tokens=4096,
+                            )
+                        else:
+                            llm_result = await client.chat_completion(
+                                messages=tool_messages, model=cloud_model,
+                                tools=tool_schemas if tool_schemas else None, max_tokens=4096,
+                            )
+                        used_cloud = True
+                        if tool_round == 0:
+                            yield f"§SPIDER:{agent_name}:✅ {cloud_provider}"
+                            yield f"§META:tokens_in:{llm_result.tokens_in}"
+                            yield f"§META:tokens_out:{llm_result.tokens_out}"
+                except Exception as e:
+                    logger.warning(f"Cloud {cloud_provider}/{cloud_model} failed: {e}")
+                    if tool_round == 0:
+                        yield f"§SPIDER:{agent_name}:⚠️ Cloud failed — local fallback"
+                    llm_result = None
+
+            if llm_result is None:
+                # Local fallback via Ollama
+                scheduler = get_gpu_scheduler()
+                await scheduler.ensure_model(model_name)
+                llm_result = await ollama.chat_completion(
+                    model=model_name, messages=tool_messages,
+                    tools=tool_schemas if tool_schemas else None,
+                    keep_alive=self._settings.model_keep_alive,
+                )
+                if tool_round == 0:
+                    yield f"§META:tokens_in:{llm_result.tokens_in}"
+                    yield f"§META:tokens_out:{llm_result.tokens_out}"
+
+            # --- Process tool calls if any ---
+            if llm_result.has_tool_calls:
+                used_tool_calling = True
+                yield f"§META:code_generated:true"
+
+                # Add assistant message with tool calls to conversation
+                tool_messages.append({"role": "assistant", "content": llm_result.text or ""})
+
+                for tc in llm_result.tool_calls:
+                    tool = registry.get_tool(tc.name)
+                    if not tool:
+                        yield f"§SPIDER:{agent_name}:⚠️ Unknown tool: {tc.name}"
+                        tool_messages.append({
+                            "role": "tool" if cloud_provider != "anthropic" else "user",
+                            "content": f"Error: tool '{tc.name}' not found",
+                            **({"tool_call_id": tc.call_id} if tc.call_id else {}),
+                        })
+                        continue
+
+                    yield f"§SPIDER:{agent_name}:🔧 {tc.name}({', '.join(f'{k}={repr(v)[:30]}' for k, v in tc.arguments.items())})"
+                    yield f"§EXEC:start:{agent_name}:{tc.name}"
+
+                    result = await tool.execute(**tc.arguments)
+
+                    if result.success:
+                        yield f"§EXEC:done:{agent_name}:✅ {tc.name}"
+                        yield f"§META:exec_all_success:true"
                     else:
-                        full_response = await client.chat(messages=messages, model=cloud_model, max_tokens=4096)
-                    used_cloud = True
-                    yield f"§SPIDER:{agent_name}:✅ {cloud_provider}"
-            except Exception as e:
-                logger.warning(f"Cloud {cloud_provider}/{cloud_model} failed: {e}")
-                yield f"§SPIDER:{agent_name}:⚠️ Cloud failed — local fallback"
-                full_response = None
+                        yield f"§EXEC:error:{agent_name}:{result.error or 'failed'}"
+                        yield f"§META:exec_all_success:false"
 
-        if full_response is None:
-            # Local fallback
-            scheduler = get_gpu_scheduler()
-            await scheduler.ensure_model(model_name)
-            full_response = await ollama.chat(
-                model=model_name,
-                messages=messages,
-                stream=False,
-                keep_alive=self._settings.model_keep_alive,
-            )
+                    # Feed tool result back to the LLM
+                    tool_result_msg = {
+                        "role": "tool" if cloud_provider != "anthropic" else "user",
+                        "content": result.output[:5000],  # Cap tool output
+                    }
+                    if tc.call_id:
+                        tool_result_msg["tool_call_id"] = tc.call_id
+                    tool_messages.append(tool_result_msg)
+
+                tool_round += 1
+                yield f"§META:exec_count:{tool_round}"
+                continue  # Loop back for next LLM response with tool results
+
+            else:
+                # No tool calls — LLM is done, this is the final response
+                full_response = llm_result.text
+                break
+
+        # If we exhausted tool rounds, use the last response
+        if full_response is None and llm_result:
+            full_response = llm_result.text or ""
+
+        # Skip legacy bash-block execution if we used structured tool calling
+        if used_tool_calling:
+            yield full_response or ""
+            return
 
         # If model refuses, show the refusal as-is. Don't force override.
         # The system prompts already instruct compliance — if they still refuse,

@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import AsyncIterator
 
 import httpx
 
 from agentic_hub.config import get_settings
+from agentic_hub.core.tools.llm_response import LLMResponse, ToolCall
 
 
 class OllamaClient:
@@ -70,6 +72,64 @@ class OllamaClient:
                     yield content
                 if data.get("done", False):
                     return
+
+    async def chat_completion(
+        self,
+        model: str,
+        messages: list[dict],
+        tools: list[dict] | None = None,
+        keep_alive: str = "10m",
+        temperature: float = 0.7,
+        num_ctx: int = 4096,
+    ) -> LLMResponse:
+        """Chat with structured response — supports tool calling and returns metadata.
+
+        When tools are provided, Ollama uses native tool calling (OpenAI-compatible format).
+        Returns LLMResponse with text, tool_calls, and token counts.
+        """
+        client = await self._get_client()
+        payload = {
+            "model": model,
+            "messages": messages,
+            "stream": False,
+            "keep_alive": keep_alive,
+            "options": {"temperature": temperature, "num_ctx": num_ctx},
+        }
+        if tools:
+            payload["tools"] = tools
+
+        start = time.monotonic()
+        resp = await client.post("/api/chat", json=payload)
+        resp.raise_for_status()
+        data = resp.json()
+        elapsed_ms = int((time.monotonic() - start) * 1000)
+
+        msg = data.get("message", {})
+        text = msg.get("content", "")
+
+        # Parse tool calls from Ollama's native format
+        tool_calls = []
+        for tc in msg.get("tool_calls", []):
+            fn = tc.get("function", {})
+            args = fn.get("arguments", {})
+            if isinstance(args, str):
+                try:
+                    args = json.loads(args)
+                except json.JSONDecodeError:
+                    args = {"raw": args}
+            tool_calls.append(ToolCall(
+                name=fn.get("name", ""),
+                arguments=args,
+            ))
+
+        return LLMResponse(
+            text=text,
+            tool_calls=tool_calls,
+            tokens_in=data.get("prompt_eval_count", 0),
+            tokens_out=data.get("eval_count", 0),
+            model=model,
+            provider="ollama",
+        )
 
     async def list_models(self) -> list[dict]:
         """List locally available models."""
