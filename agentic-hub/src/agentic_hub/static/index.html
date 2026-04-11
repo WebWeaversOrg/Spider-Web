@@ -66,7 +66,7 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 @keyframes tw{0%{opacity:0.1}100%{opacity:0.6}}
 
 /* Ship hull */
-.hull{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(1.15);width:720px;height:320px}
+.hull{position:absolute;top:50%;left:45%;transform:translate(-50%,-50%) scale(1.1);width:720px;height:320px}
 .hull-bg{position:absolute;inset:0;background:transparent}
 /* SVG silk strands */
 .corr-svg{position:absolute;inset:0;pointer-events:none;z-index:1}
@@ -614,32 +614,23 @@ body.mm-mode .mm-exit{display:block}
         <h2>💰 The Vault</h2>
         <div class="vh-status">
             <span><span class="vh-dot live"></span> Money Maker</span>
-            <span><span class="vh-dot live"></span> Markets Spider</span>
-            <span><span class="vh-dot live"></span> Gambling Spider</span>
-            <span id="vault-uptime" style="color:var(--teal)">⏱️ 0h uptime</span>
+            <span><span class="vh-dot live"></span> Markets</span>
+            <span><span class="vh-dot live"></span> Gambling</span>
+            <span id="vault-uptime" style="color:var(--teal)">⏱️ daemon active</span>
         </div>
     </div>
     <div class="vault-panel">
-        <h3>Portfolio Overview</h3>
-        <div class="vault-card">
-            <div class="vc-title">Schwab Brokerage <span style="font-size:0.5rem;color:var(--dim)">Active Trading</span></div>
-            <div class="vc-val up" id="vault-brokerage">—</div>
-            <div class="vc-sub">Individual brokerage · active positions</div>
+        <h3>Accounts <button onclick="vaultAddAccount()" style="float:right;background:none;border:1px solid var(--border2);color:var(--green);padding:0.15rem 0.5rem;border-radius:3px;font-size:0.55rem;cursor:pointer;font-family:var(--font-heading)">+ Add</button></h3>
+        <div id="vault-accounts"></div>
+        <div class="vault-card" style="border-style:dashed;border-color:var(--border2);text-align:center;cursor:pointer;color:var(--dim)" onclick="vaultAddAccount()">
+            <div style="font-size:1.2rem;margin-bottom:0.3rem">+</div>
+            <div style="font-size:0.6rem">Add your first account</div>
         </div>
-        <div class="vault-card">
-            <div class="vc-title">Roth IRA <span style="font-size:0.5rem;color:var(--dim)">Long-term</span></div>
-            <div class="vc-val up" id="vault-roth">—</div>
-            <div class="vc-sub">Tax-free growth · buy and hold</div>
-        </div>
-        <div class="vault-card">
-            <div class="vc-title">Coinbase <span style="font-size:0.5rem;color:var(--dim)">Crypto</span></div>
-            <div class="vc-val" id="vault-crypto">—</div>
-            <div class="vc-sub">BTC · ETH · alts</div>
-        </div>
-        <div class="vault-card">
-            <div class="vc-title">Cash Flow <span style="font-size:0.5rem;color:var(--dim)">Liquid</span></div>
-            <div class="vc-val" id="vault-cash" style="color:var(--bone)">—</div>
-            <div class="vc-sub">Chime + CashApp + Venmo</div>
+        <div style="margin-top:0.8rem;padding-top:0.6rem;border-top:1px solid var(--border2)">
+            <div style="display:flex;justify-content:space-between;align-items:baseline">
+                <span style="font-size:0.6rem;color:var(--dim);text-transform:uppercase;letter-spacing:1px">Net Worth</span>
+                <span id="vault-networth" style="font-family:var(--font-heading);font-size:1.8rem;font-weight:700;color:var(--green)">$0.00</span>
+            </div>
         </div>
     </div>
     <div class="vault-panel">
@@ -668,22 +659,46 @@ body.mm-mode .mm-exit{display:block}
             </div>
             <div class="vs-status">Active<div class="vs-dot"></div></div>
         </div>
-        <h3 style="margin-top:1rem">Recent Trades</h3>
+    </div>
+    <div class="vault-panel">
+        <h3>Recent Trades</h3>
         <ul class="vault-feed" id="vault-trades">
-            <li><span>No trades logged yet</span><span class="vf-time">—</span></li>
+            <li><span>No trades logged yet</span><span class="vf-time">Use terminal: hub chat → Money Maker</span></li>
         </ul>
     </div>
     <div class="vault-panel">
-        <h3>Market Intelligence</h3>
-        <div id="vault-intel" style="font-size:0.65rem;color:var(--dim)">
-            Market daemon is gathering intel... Data will appear here when available.
-        </div>
-    </div>
-    <div class="vault-panel">
-        <h3>Live Feed</h3>
+        <h3>Market Intel</h3>
         <ul class="vault-feed" id="vault-feed">
             <li><span>Vault initialized</span><span class="vf-time">now</span></li>
         </ul>
+    </div>
+</div>
+
+<!-- Add Account Modal -->
+<div id="vault-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:200;display:none;align-items:center;justify-content:center">
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:1.2rem;width:360px;max-width:90vw">
+        <h3 style="font-family:var(--font-heading);color:var(--green);font-size:0.8rem;margin-bottom:0.8rem">Add Account</h3>
+        <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">NAME</label>
+        <input id="va-name" placeholder="e.g. Schwab Brokerage, Coinbase, Chase..." style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.4rem;font-family:var(--font-code);font-size:0.75rem;margin-bottom:0.5rem"/>
+        <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">TYPE</label>
+        <select id="va-type" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.4rem;font-family:var(--font-code);font-size:0.75rem;margin-bottom:0.5rem">
+            <option value="brokerage">Brokerage</option>
+            <option value="retirement">Retirement (IRA/401k)</option>
+            <option value="crypto">Crypto</option>
+            <option value="checking">Checking</option>
+            <option value="savings">Savings</option>
+            <option value="cash">Cash App / Wallet</option>
+            <option value="gambling">Gambling / DFS</option>
+            <option value="other">Other</option>
+        </select>
+        <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">BALANCE ($)</label>
+        <input id="va-balance" type="number" step="0.01" placeholder="0.00" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.4rem;font-family:var(--font-code);font-size:0.75rem;margin-bottom:0.5rem"/>
+        <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">NOTES <span style="color:var(--dim2)">(optional)</span></label>
+        <input id="va-notes" placeholder="e.g. active trading, long-term hold..." style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.4rem;font-family:var(--font-code);font-size:0.75rem;margin-bottom:0.8rem"/>
+        <div style="display:flex;gap:0.5rem;justify-content:flex-end">
+            <button onclick="vaultCloseModal()" style="background:none;border:1px solid var(--border2);color:var(--dim);padding:0.4rem 0.8rem;border-radius:4px;font-size:0.65rem;cursor:pointer">Cancel</button>
+            <button onclick="vaultSaveAccount()" style="background:var(--green);border:none;color:#000;padding:0.4rem 0.8rem;border-radius:4px;font-size:0.65rem;cursor:pointer;font-weight:600">Add Account</button>
+        </div>
     </div>
 </div>
 
@@ -1186,9 +1201,10 @@ function openM(n){document.getElementById('asgn-m').value=n;document.getElementB
 function closeM(){document.getElementById('asgn-modal').classList.remove('show')}
 async function doAsgn(){const m=document.getElementById('asgn-m').value,a=document.getElementById('asgn-a').value;await fetch(`${A}/api/models/assign`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:m,agent:a})});closeM();loadModels();loadAgents()}
 
-// Chat — SSE streaming
+// Chat — SSE streaming (only active when chat elements exist — terminal mode has no chat)
 async function send(){
     const inp=document.getElementById('chat-in'),btn=document.getElementById('send-btn');
+    if(!inp||!btn)return;
     const msg=inp.value.trim();if(!msg)return;
     inp.value='';btn.disabled=true;
     addM('user',msg);
@@ -1332,8 +1348,8 @@ async function send(){
     }
     btn.disabled=false;inp.focus();scr();
 }
-function addM(r,h){const b=document.getElementById('chat-msgs');const e=document.createElement('div');e.className='msg '+r;e.innerHTML=r==='assistant'?`<div class="tag"></div><div class="msg-body">${h}</div>`:`<div class="msg-body">${h}</div>`;b.appendChild(e);scr();return e}
-function scr(){const b=document.getElementById('chat-msgs');requestAnimationFrame(()=>b.scrollTop=b.scrollHeight)}
+function addM(r,h){const b=document.getElementById('chat-msgs');if(!b)return document.createElement('div');const e=document.createElement('div');e.className='msg '+r;e.innerHTML=r==='assistant'?`<div class="tag"></div><div class="msg-body">${h}</div>`:`<div class="msg-body">${h}</div>`;b.appendChild(e);scr();return e}
+function scr(){const b=document.getElementById('chat-msgs');if(b)requestAnimationFrame(()=>b.scrollTop=b.scrollHeight)}
 function fmt(t){
     return t
         .replace(/!\[([^\]]*)\]\(([^)]+)\)/g,(m,alt,url)=>{
@@ -1392,7 +1408,8 @@ function loadChat(){
     activeConvo=localStorage.getItem('sw-active-convo')||null;
     if(activeConvo){
         const html=localStorage.getItem('sw-convo-'+activeConvo);
-        if(html) document.getElementById('chat-msgs').innerHTML=html;
+        const el=document.getElementById('chat-msgs');
+        if(html&&el) el.innerHTML=html;
         const c=convos.find(x=>x.id===activeConvo);
         if(c&&c.sid) sid=c.sid;
     }
@@ -1400,14 +1417,14 @@ function loadChat(){
 }
 
 function switchConvo(id){
-    // Save current first
-    if(activeConvo){
-        localStorage.setItem('sw-convo-'+activeConvo, document.getElementById('chat-msgs').innerHTML);
+    const el=document.getElementById('chat-msgs');
+    if(activeConvo&&el){
+        localStorage.setItem('sw-convo-'+activeConvo, el.innerHTML);
     }
     activeConvo=id;
     localStorage.setItem('sw-active-convo', id);
     const html=localStorage.getItem('sw-convo-'+id);
-    if(html) document.getElementById('chat-msgs').innerHTML=html;
+    if(html&&el) el.innerHTML=html;
     const c=convos.find(x=>x.id===id);
     sid=c?.sid||null;
     renderConvoList();
@@ -1415,13 +1432,13 @@ function switchConvo(id){
 }
 
 function newConvo(){
-    // Save current
-    if(activeConvo){
-        localStorage.setItem('sw-convo-'+activeConvo, document.getElementById('chat-msgs').innerHTML);
+    const el=document.getElementById('chat-msgs');
+    if(activeConvo&&el){
+        localStorage.setItem('sw-convo-'+activeConvo, el.innerHTML);
     }
     if(sid)fetch(`${A}/api/chat/${sid}`,{method:'DELETE'}).catch(()=>{});
     activeConvo=null; sid=null;
-    document.getElementById('chat-msgs').innerHTML='<div class="msg assistant"><div class="tag system">いらっしゃいませ</div><div class="msg-body">New conversation. What do you need?</div></div>';
+    if(el)el.innerHTML='<div class="msg assistant"><div class="tag system">いらっしゃいませ</div><div class="msg-body">New conversation. What do you need?</div></div>';
     renderConvoList();
 }
 // Keep old newChat for the + New button in chat header
@@ -1455,7 +1472,7 @@ function timeAgo(ts){
     if(d<86400000)return Math.floor(d/3600000)+'h';
     return Math.floor(d/86400000)+'d';
 }
-document.getElementById('chat-in').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+const _ci=document.getElementById('chat-in');if(_ci)_ci.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
 
 // Sound effects disabled — user preference
 function sfxXP(){}
@@ -1584,28 +1601,22 @@ function enterMoneyMakerMode(){
     moneyMakerMode=true;
     document.body.classList.add('mm-mode');
     const room=document.getElementById('room-money_maker');
-    room.classList.add('active');
-    document.getElementById('chat-in').placeholder='💰 Ask Money Maker...';
-    document.getElementById('chat-in').focus();
-    const header=document.querySelector('.chat-header span');
-    if(header)header.innerHTML='💰 <span style="color:var(--green)">Money Maker</span>';
+    if(room)room.classList.add('active');
+    const ci=document.getElementById('chat-in');
+    if(ci){ci.placeholder='💰 Ask Money Maker...';ci.focus()}
     addTeamMsg('money_maker','User entered the Vault. Only Money Maker\'s team responds.');
-    // Add welcome message if chat is fresh
-    const msgs=document.getElementById('chat-msgs');
-    const existing=msgs.querySelectorAll('.msg');
-    if(existing.length<=1){
-        addM('assistant','<div class="tag" style="color:var(--green)">money maker</div><div class="msg-body">💰 <strong>Vault mode active.</strong> I\'m Money Maker — your financial intelligence operator. My research spiders are already scanning the markets. What do you need?</div>');
-    }
+    // Navigate to The Vault tab in dashboard mode
+    go('vault');
 }
 function exitMoneyMakerMode(){
     moneyMakerMode=false;
     document.body.classList.remove('mm-mode');
     const room=document.getElementById('room-money_maker');
-    room.classList.remove('active');
-    document.getElementById('chat-in').placeholder='何でも聞いて...';
-    const header=document.querySelector('.chat-header span');
-    if(header)header.innerHTML='Chat';
+    if(room)room.classList.remove('active');
+    const ci=document.getElementById('chat-in');
+    if(ci)ci.placeholder='何でも聞いて...';
     addTeamMsg('money_maker','User exited the Vault. Normal routing resumed.');
+    go('bridge');
 }
 
 // ===== APPEARANCE SYSTEM =====
@@ -1767,26 +1778,105 @@ function activateWarRoom(active){
     if(wr)wr.classList.toggle('active',active);
 }
 
-// ===== THE VAULT =====
-async function loadVault(){
-    // Load market intel from state store
-    try{
-        const r=await fetch(`${A}/api/config`);
-        const d=await r.json();
-        // Update uptime
-        document.getElementById('vault-uptime').textContent='⏱️ Running';
-    }catch(e){}
-    // Load market data if available
-    try{
-        const r=await fetch(`${A}/health`);
-        if(r.ok){
-            const feed=document.getElementById('vault-feed');
-            const now=new Date().toLocaleTimeString();
-            feed.innerHTML=`<li><span>🕸 spider.Web connected</span><span class="vf-time">${now}</span></li>
-            <li><span>📡 Market daemon active</span><span class="vf-time">${now}</span></li>
-            <li><span>🔍 Scanning for opportunities...</span><span class="vf-time">${now}</span></li>`;
-        }
-    }catch(e){}
+// ===== THE VAULT — Account Manager =====
+const ACCT_ICONS={brokerage:'📊',retirement:'🏦',crypto:'₿',checking:'💳',savings:'🏧',cash:'💵',gambling:'🎰',other:'📁'};
+let vaultAccounts=JSON.parse(localStorage.getItem('sw-vault-accounts')||'[]');
+
+function loadVault(){
+    renderVaultAccounts();
+    // Update feed
+    const feed=document.getElementById('vault-feed');
+    if(feed){
+        const now=new Date().toLocaleTimeString();
+        feed.innerHTML=`<li><span>🕸 spider.Web connected</span><span class="vf-time">${now}</span></li>
+        <li><span>📡 Market daemon scanning</span><span class="vf-time">${now}</span></li>
+        <li><span>💰 ${vaultAccounts.length} account${vaultAccounts.length!==1?'s':''} tracked</span><span class="vf-time">${now}</span></li>`;
+    }
+}
+
+function renderVaultAccounts(){
+    const container=document.getElementById('vault-accounts');
+    if(!container)return;
+    container.innerHTML='';
+    let total=0;
+    vaultAccounts.forEach((acct,i)=>{
+        const bal=parseFloat(acct.balance)||0;
+        total+=bal;
+        const icon=ACCT_ICONS[acct.type]||'📁';
+        const color=bal>=0?'var(--green)':'#ef4444';
+        const el=document.createElement('div');
+        el.className='vault-card';
+        el.innerHTML=`
+            <div class="vc-title">
+                <span>${icon} ${acct.name}</span>
+                <span style="font-size:0.5rem;color:var(--dim)">${acct.type}
+                    <span onclick="vaultEditAccount(${i})" style="cursor:pointer;margin-left:0.3rem">✏️</span>
+                    <span onclick="vaultDeleteAccount(${i})" style="cursor:pointer;margin-left:0.2rem">✕</span>
+                </span>
+            </div>
+            <div class="vc-val" style="color:${color}">$${bal.toLocaleString('en-US',{minimumFractionDigits:2})}</div>
+            ${acct.notes?`<div class="vc-sub">${acct.notes}</div>`:''}
+            <div class="vc-sub" style="margin-top:0.2rem;font-size:0.5rem">Updated: ${acct.updated||'never'}</div>
+        `;
+        container.appendChild(el);
+    });
+    // Net worth
+    const nw=document.getElementById('vault-networth');
+    if(nw){
+        nw.textContent='$'+total.toLocaleString('en-US',{minimumFractionDigits:2});
+        nw.style.color=total>=0?'var(--green)':'#ef4444';
+    }
+}
+
+function vaultAddAccount(){
+    document.getElementById('va-name').value='';
+    document.getElementById('va-type').value='brokerage';
+    document.getElementById('va-balance').value='';
+    document.getElementById('va-notes').value='';
+    document.getElementById('vault-modal').style.display='flex';
+    document.getElementById('vault-modal').dataset.editIndex='';
+    document.getElementById('va-name').focus();
+}
+
+function vaultEditAccount(i){
+    const acct=vaultAccounts[i];if(!acct)return;
+    document.getElementById('va-name').value=acct.name;
+    document.getElementById('va-type').value=acct.type;
+    document.getElementById('va-balance').value=acct.balance;
+    document.getElementById('va-notes').value=acct.notes||'';
+    document.getElementById('vault-modal').style.display='flex';
+    document.getElementById('vault-modal').dataset.editIndex=i;
+}
+
+function vaultDeleteAccount(i){
+    vaultAccounts.splice(i,1);
+    localStorage.setItem('sw-vault-accounts',JSON.stringify(vaultAccounts));
+    renderVaultAccounts();
+}
+
+function vaultSaveAccount(){
+    const name=document.getElementById('va-name').value.trim();
+    if(!name)return;
+    const acct={
+        name,
+        type:document.getElementById('va-type').value,
+        balance:document.getElementById('va-balance').value||'0',
+        notes:document.getElementById('va-notes').value.trim(),
+        updated:new Date().toLocaleDateString()+' '+new Date().toLocaleTimeString(),
+    };
+    const editIdx=document.getElementById('vault-modal').dataset.editIndex;
+    if(editIdx!==''){
+        vaultAccounts[parseInt(editIdx)]=acct;
+    }else{
+        vaultAccounts.push(acct);
+    }
+    localStorage.setItem('sw-vault-accounts',JSON.stringify(vaultAccounts));
+    vaultCloseModal();
+    renderVaultAccounts();
+}
+
+function vaultCloseModal(){
+    document.getElementById('vault-modal').style.display='none';
 }
 
 // ===== WORKFLOW BUILDER =====
