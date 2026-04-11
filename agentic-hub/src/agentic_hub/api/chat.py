@@ -133,6 +133,17 @@ async def chat(req: ChatRequest):
 @router.get("/chat/stream")
 async def chat_stream(request: Request, message: str, session_id: str | None = None, force_agent: str | None = None):
     """SSE streaming chat endpoint with gamification."""
+    import re as _re
+    # Input validation
+    message = message.replace("\x00", "")[:10000]  # strip null bytes, cap at 10K chars
+    if not message.strip():
+        return EventSourceResponse(iter([]))
+    if session_id and not _re.match(r"^[a-f0-9-]{36}$", session_id):
+        session_id = None
+    VALID_AGENTS = {"money_maker", "scholar", "oracle", "automator", "code_team", "warroom", None}
+    if force_agent not in VALID_AGENTS:
+        force_agent = None
+
     # Mark user as active — pauses idle research, frees GPU
     from agentic_hub.core.idle_daemon import mark_active
     mark_active()

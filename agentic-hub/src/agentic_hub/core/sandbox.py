@@ -209,13 +209,16 @@ class PersistentShell:
             if timed_out:
                 stderr_str = f"Timed out after {timeout}s (shell still alive)\n" + stderr_str
 
-            return ExecResult(
+            result = ExecResult(
                 command=command,
                 stdout=stdout_str,
                 stderr=stderr_str,
                 returncode=returncode,
                 timed_out=timed_out,
             )
+            # Audit log — every command recorded
+            self._audit_log(command, result)
+            return result
 
     async def _read_until_sentinel(
         self, stream, sentinel: str, max_output: int
@@ -255,6 +258,28 @@ class PersistentShell:
                 lines.append(f"... (truncated at {max_output} bytes)\n")
 
         return ("".join(lines), 0) if isinstance(lines, list) else "".join(lines)
+
+    def _audit_log(self, command: str, result: ExecResult):
+        """Append command to audit log."""
+        from datetime import datetime
+        from pathlib import Path
+        audit_dir = Path(__file__).parent.parent.parent.parent / "data"
+        audit_dir.mkdir(parents=True, exist_ok=True)
+        audit_file = audit_dir / "audit.log"
+        try:
+            ts = datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+            status = "TIMEOUT" if result.timed_out else f"rc:{result.returncode}"
+            line = f"{ts} | {status} | {command}\n"
+            with open(audit_file, "a") as f:
+                f.write(line)
+            # Rotate at 10MB
+            if audit_file.stat().st_size > 10_000_000:
+                rotated = audit_dir / "audit.log.1"
+                if rotated.exists():
+                    rotated.unlink()
+                audit_file.rename(rotated)
+        except Exception:
+            pass
 
     async def get_cwd(self) -> str:
         """Get the current working directory of the shell."""
@@ -308,8 +333,37 @@ async def execute(
     return await shell.execute(command, timeout=timeout, max_output=max_output)
 
 
+def _validate_path(path: str) -> str | None:
+    """Validate a file path is within allowed directories. Returns error or None."""
+    from pathlib import Path
+    ALLOWED_ROOTS = [Path.home() / d for d in [
+        "agentic-hub", "project", "uwm-integration", "salesforce-backup",
+        "archive_sentinel_anime", "ai-dotfiles", "test", "Solution1",
+    ]]
+    BLOCKED_PREFIXES = ["/etc/", "/proc/", "/dev/", "/sys/", "/boot/", "/root/"]
+    resolved = Path(path).resolve()
+    # Block sensitive system paths
+    for prefix in BLOCKED_PREFIXES:
+        if str(resolved).startswith(prefix):
+            return f"Access denied: {prefix} is blocked"
+    # Must be within allowed roots or /tmp
+    if str(resolved).startswith("/tmp"):
+        return None
+    if not any(resolved.is_relative_to(r) for r in ALLOWED_ROOTS if r.exists()):
+        return f"Access denied: {path} is outside allowed directories"
+    # Block symlinks that escape
+    if Path(path).is_symlink():
+        target = Path(path).resolve()
+        if not any(target.is_relative_to(r) for r in ALLOWED_ROOTS if r.exists()):
+            return f"Access denied: symlink escapes allowed directory"
+    return None
+
+
 async def read_file(path: str) -> str:
-    """Read a file and return its contents."""
+    """Read a file — path-restricted to project directories."""
+    err = _validate_path(path)
+    if err:
+        return err
     try:
         with open(path, "r", errors="replace") as f:
             return f.read(MAX_OUTPUT)
@@ -318,7 +372,10 @@ async def read_file(path: str) -> str:
 
 
 async def write_file(path: str, content: str) -> str:
-    """Write content to a file."""
+    """Write content to a file — path-restricted."""
+    err = _validate_path(path)
+    if err:
+        return err
     try:
         with open(path, "w") as f:
             f.write(content)

@@ -55,8 +55,23 @@ def _save_intel(category: str, data: dict):
         pass
 
 
+_http_client: "httpx.AsyncClient | None" = None
+
+async def _fetch_url(url: str, timeout: int = 15) -> str:
+    """Fetch URL with httpx — no shell, no subprocess, no SSRF vector."""
+    global _http_client
+    import httpx
+    if _http_client is None:
+        _http_client = httpx.AsyncClient(timeout=timeout, follow_redirects=True)
+    try:
+        resp = await _http_client.get(url)
+        return resp.text
+    except Exception as e:
+        return f"Error: {e}"
+
+
 def _fetch_cmd(cmd: str, timeout: int = 30) -> str:
-    """Run a shell command and return output."""
+    """Run a shell command and return output. DEPRECATED — use _fetch_url for HTTP."""
     try:
         result = subprocess.run(
             cmd, shell=True, capture_output=True, text=True, timeout=timeout
@@ -93,12 +108,10 @@ async def _fetch_stock_prices() -> dict:
             pass
 
     prices = {}
-    # Batch fetch via Yahoo Finance
+    # Batch fetch via Yahoo Finance (httpx, no shell)
     sym_str = ",".join(symbols[:30])  # limit batch size
-    raw = await asyncio.to_thread(
-        _fetch_cmd,
-        f'curl -s "https://query1.finance.yahoo.com/v7/finance/quote?symbols={sym_str}&fields=regularMarketPrice,regularMarketChange,regularMarketChangePercent,regularMarketDayHigh,regularMarketDayLow,regularMarketVolume,fiftyTwoWeekHigh,fiftyTwoWeekLow,trailingAnnualDividendYield"',
-        timeout=15,
+    raw = await _fetch_url(
+        f"https://query1.finance.yahoo.com/v7/finance/quote?symbols={sym_str}&fields=regularMarketPrice,regularMarketChange,regularMarketChangePercent,regularMarketDayHigh,regularMarketDayLow,regularMarketVolume,fiftyTwoWeekHigh,fiftyTwoWeekLow,trailingAnnualDividendYield"
     )
 
     try:
@@ -122,11 +135,9 @@ async def _fetch_stock_prices() -> dict:
 
 
 async def _fetch_crypto_prices() -> dict:
-    """Fetch crypto prices from CoinGecko."""
-    raw = await asyncio.to_thread(
-        _fetch_cmd,
-        'curl -s "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,cardano,dogecoin,chainlink,avalanche-2,polkadot,polygon-ecosystem-token,uniswap&vs_currencies=usd&include_24hr_change=true&include_24hr_vol=true&include_market_cap=true"',
-        timeout=15,
+    """Fetch crypto prices from CoinGecko (httpx, no shell)."""
+    raw = await _fetch_url(
+        "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,cardano,dogecoin,chainlink,avalanche-2,polkadot,polygon-ecosystem-token,uniswap&vs_currencies=usd&include_24hr_change=true&include_24hr_vol=true&include_market_cap=true"
     )
     try:
         return json.loads(raw)
@@ -135,12 +146,8 @@ async def _fetch_crypto_prices() -> dict:
 
 
 async def _fetch_fear_greed() -> dict:
-    """Fetch crypto fear & greed index."""
-    raw = await asyncio.to_thread(
-        _fetch_cmd,
-        'curl -s "https://api.alternative.me/fng/?limit=1"',
-        timeout=10,
-    )
+    """Fetch crypto fear & greed index (httpx, no shell)."""
+    raw = await _fetch_url("https://api.alternative.me/fng/?limit=1")
     try:
         data = json.loads(raw)
         entry = data.get("data", [{}])[0]

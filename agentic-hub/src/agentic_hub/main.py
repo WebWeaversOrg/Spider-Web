@@ -46,8 +46,21 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning(f"Ollama not reachable: {e}. Local agents will fail until Ollama is running.")
 
-    # Auto-index common project dirs for RAG (background, non-blocking)
+    # Pre-warm default model (non-blocking) — eliminates cold-start on first chat
     import asyncio
+    async def _preload():
+        try:
+            from agentic_hub.core.gpu_scheduler import get_gpu_scheduler
+            config = load_models_config()
+            default_model = config.get("agents", {}).get("oracle", {}).get("local_model", "dolphin3:latest")
+            scheduler = get_gpu_scheduler()
+            await scheduler.ensure_model(default_model)
+            logger.info(f"Pre-loaded {default_model}")
+        except Exception as e:
+            logger.debug(f"Pre-load failed (non-fatal): {e}")
+    asyncio.create_task(_preload())
+
+    # Auto-index common project dirs for RAG (background, non-blocking)
     async def _auto_index():
         try:
             from agentic_hub.core.rag import RAGPipeline
@@ -105,6 +118,43 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Rate limiting middleware
+import time
+from collections import deque
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import JSONResponse
+
+class RateLimitMiddleware(BaseHTTPMiddleware):
+    """In-memory rate limiter per IP."""
+    LIMITS = {
+        "/api/chat": (30, 60),       # 30 req/min
+        "/api/config": (5, 60),      # 5 req/min
+        "/api/preferences": (10, 60), # 10 req/min
+    }
+    _buckets: dict[str, deque] = {}
+
+    async def dispatch(self, request, call_next):
+        ip = request.client.host if request.client else "unknown"
+        path = request.url.path
+        for prefix, (limit, window) in self.LIMITS.items():
+            if path.startswith(prefix):
+                key = f"{ip}:{prefix}"
+                now = time.time()
+                q = self._buckets.setdefault(key, deque())
+                while q and now - q[0] > window:
+                    q.popleft()
+                if len(q) >= limit:
+                    return JSONResponse(
+                        {"error": "Rate limit exceeded", "retry_after": int(window - (now - q[0]))},
+                        status_code=429,
+                        headers={"Retry-After": str(int(window - (now - q[0])))},
+                    )
+                q.append(now)
+                break
+        return await call_next(request)
+
+app.add_middleware(RateLimitMiddleware)
 
 app.include_router(chat_router)
 app.include_router(agents_router)
