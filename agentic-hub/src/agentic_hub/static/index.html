@@ -1384,12 +1384,12 @@ function enterMoneyMakerMode(){
     document.getElementById('chat-in').focus();
     const header=document.querySelector('.chat-header span');
     if(header)header.innerHTML='💰 <span style="color:var(--green)">Money Maker</span>';
-    addTeamMsg('money_maker','User entered the Vault. Only Money Maker\\'s team responds.');
+    addTeamMsg('money_maker','User entered the Vault. Only Money Maker\'s team responds.');
     // Add welcome message if chat is fresh
     const msgs=document.getElementById('chat-msgs');
     const existing=msgs.querySelectorAll('.msg');
     if(existing.length<=1){
-        addM('assistant','<div class="tag" style="color:var(--green)">money maker</div><div class="msg-body">💰 <strong>Vault mode active.</strong> I\\'m Money Maker — your financial intelligence operator. My research spiders are already scanning the markets. What do you need?</div>');
+        addM('assistant','<div class="tag" style="color:var(--green)">money maker</div><div class="msg-body">💰 <strong>Vault mode active.</strong> I\'m Money Maker — your financial intelligence operator. My research spiders are already scanning the markets. What do you need?</div>');
     }
 }
 function exitMoneyMakerMode(){
