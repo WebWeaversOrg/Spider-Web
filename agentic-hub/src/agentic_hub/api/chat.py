@@ -186,6 +186,35 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
             yield {"event": "done", "data": json.dumps({"session_id": sid, "full_response": response_text, "agent": agent_name, "xp": xp_info, "achievements": [{"key": a["key"], "name": a["name"], "icon": a["icon"]} for a in new_achievements]})}
             return
 
+        # /improve command — spiders work on Spider Web itself
+        if message.startswith("/improve"):
+            task = message[8:].strip() or "Review Spider Web's code and suggest one improvement"
+            agent_name = "code_team"
+            improve_msg = (
+                f"You are working on the Spider Web codebase at /home/bobbyblowssmoke/agentic-hub/. "
+                f"Task: {task}\n\n"
+                "Read the relevant files first, then make the change. "
+                "Write files using bash blocks with cat > file << 'EOF' syntax. "
+                "Test your changes if possible. Be specific and complete."
+            )
+            async for chunk in orchestrator.process(improve_msg, conversation_history=memory.get_history(last_n=10)):
+                if chunk.startswith("§SPIDER:"):
+                    parts = chunk[8:].split(":", 1)
+                    if len(parts) == 2:
+                        yield {"event": "spider", "data": json.dumps({"spider": parts[0], "text": parts[1], "session_id": sid})}
+                    continue
+                full_response.append(chunk)
+                if chunk.startswith("*[") and "·" in chunk:
+                    agent_name = chunk.split("[")[1].split("·")[0].strip()
+                yield {"event": "token", "data": json.dumps({"text": chunk, "session_id": sid})}
+
+            response_text = "".join(full_response)
+            await memory.add(Message(role="assistant", content=response_text))
+            base_xp, source = _resolve_agent_xp(agent_name)
+            xp_info, new_achievements = await _award_gamification(agent_name, source, base_xp)
+            yield {"event": "done", "data": json.dumps({"session_id": sid, "full_response": response_text, "agent": agent_name, "xp": xp_info, "achievements": [{"key": a["key"], "name": a["name"], "icon": a["icon"]} for a in new_achievements]})}
+            return
+
         async for chunk in orchestrator.process(
             message,
             conversation_history=memory.get_history(last_n=10),

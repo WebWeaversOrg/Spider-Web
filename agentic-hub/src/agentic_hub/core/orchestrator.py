@@ -268,7 +268,60 @@ class Orchestrator:
 
         yield full_response
 
-        # Auto-execute bash blocks — Opus validates before running
+        # === TEAM COMMUNICATION: only on local fallback — cloud doesn't need second-guessing ===
+        if not used_cloud and len(full_response) > 200:
+            # Get a second opinion from the same model (no GPU swap) with a different persona
+            OTHER_PERSPECTIVES = {
+                "scholar": ("oracle", "As Oracle (chat/brainstorming partner), add ONE thing Scholar missed or got wrong. 2 sentences max. If nothing to add, say NOTHING."),
+                "oracle": ("scholar", "As Scholar (research analyst), fact-check Oracle's response. Point out ONE inaccuracy or missing detail. 2 sentences max. If accurate, say NOTHING."),
+                "automator": ("scholar", "As Scholar, verify Automator's command is correct for Arch Linux. Point out ONE issue. 2 sentences max. If correct, say NOTHING."),
+            }
+            perspective = OTHER_PERSPECTIVES.get(agent_name)
+            if perspective:
+                other_name, other_prompt = perspective
+                try:
+                    # Same model, different prompt — no GPU swap
+                    second_opinion = await ollama.chat(
+                        model=model_name,
+                        messages=[
+                            {"role": "system", "content": other_prompt},
+                            {"role": "user", "content": f"User asked: {user_message}\n\nResponse to review:\n{full_response[:1500]}"},
+                        ],
+                        stream=False,
+                        keep_alive=self._settings.model_keep_alive,
+                    )
+                    if second_opinion and "NOTHING" not in second_opinion.upper()[:20] and len(second_opinion.strip()) > 10:
+                        yield f"\n\n§SPIDER:{other_name}:💬 {second_opinion[:80]}..."
+                        yield f"\n\n**{other_name.title()}:** {second_opinion}\n"
+                except Exception as e:
+                    logger.debug(f"Second opinion failed: {e}")
+
+            # === R1 VALIDATION MASTER ===
+            try:
+                r1_model = "deepseek-r1:7b"
+                yield f"§SPIDER:lab:🧠 Validating..."
+                scheduler = get_gpu_scheduler()
+                await scheduler.ensure_model(r1_model)
+                validation = await ollama.chat(
+                    model=r1_model,
+                    messages=[
+                        {"role": "system", "content": "You are the validation master. Review this response for accuracy. If CORRECT, say '✓ Validated'. If WRONG, explain the error in ONE sentence. Be brief."},
+                        {"role": "user", "content": f"Question: {user_message}\n\nAnswer: {full_response[:1500]}"},
+                    ],
+                    stream=False,
+                    keep_alive=self._settings.model_keep_alive,
+                )
+                if validation:
+                    is_valid = "✓" in validation[:10] or "validated" in validation[:30].lower() or "correct" in validation[:30].lower()
+                    if is_valid:
+                        yield f"\n\n§SPIDER:lab:✅ Validated"
+                    else:
+                        yield f"\n\n§SPIDER:lab:⚠️ {validation[:80]}"
+                        yield f"\n\n**R1 (validation):** {validation}\n"
+            except Exception as e:
+                logger.debug(f"R1 validation failed: {e}")
+
+        # Auto-execute bash blocks — validated before running
         import re
         code_blocks = re.findall(r"```(?:bash|sh|shell)\n(.*?)```", full_response, re.DOTALL)
         if code_blocks:
