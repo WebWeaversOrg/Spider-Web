@@ -187,6 +187,82 @@ from agentic_hub.api.ws import ws_chat
 app.websocket("/ws/chat")(ws_chat)
 
 
+# ── DAG API ────────────────────────────────────────────────────────
+
+@app.get("/api/dag")
+async def list_dags():
+    """List all available DAG workflows (built-in + saved)."""
+    from agentic_hub.core.dag import DAGS, load_saved_dags
+    all_dags = {**DAGS, **load_saved_dags()}
+    return {
+        "status": "ok",
+        "dags": {name: {"description": d.description, "nodes": len(d.nodes), "edges": len(d.edges)}
+                 for name, d in all_dags.items()},
+    }
+
+
+@app.get("/api/dag/{name}")
+async def get_dag_detail(name: str):
+    """Get full DAG definition."""
+    from agentic_hub.core.dag import DAGS, load_saved_dags, get_dag
+    dag = get_dag(name)
+    if not dag:
+        saved = load_saved_dags()
+        dag = saved.get(name)
+    if not dag:
+        return {"status": "error", "message": f"DAG '{name}' not found"}
+    return {"status": "ok", "dag": dag.to_dict()}
+
+
+@app.post("/api/dag")
+async def create_dag(request: Request):
+    """Create/save a DAG definition."""
+    from agentic_hub.core.dag import DAGDefinition, save_dag
+    body = await request.json()
+    try:
+        dag = DAGDefinition.from_dict(body)
+        errors = dag.validate()
+        if errors:
+            return {"status": "error", "errors": errors}
+        path = save_dag(dag)
+        return {"status": "ok", "message": f"DAG '{dag.name}' saved", "path": str(path)}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+@app.post("/api/dag/{name}/run")
+async def run_dag(name: str, request: Request):
+    """Execute a DAG workflow (non-streaming — returns full result)."""
+    from agentic_hub.core.dag import DAGS, load_saved_dags, get_dag, DAGExecutor
+    dag = get_dag(name)
+    if not dag:
+        saved = load_saved_dags()
+        dag = saved.get(name)
+    if not dag:
+        return {"status": "error", "message": f"DAG '{name}' not found"}
+
+    body = await request.json()
+    message = body.get("message", "")
+    if not message:
+        return {"status": "error", "message": "message required"}
+
+    executor = DAGExecutor(dag)
+    events = []
+    output = []
+    async for chunk in executor.execute(message):
+        events.append(chunk)
+        if not chunk.startswith("§"):
+            output.append(chunk)
+
+    return {
+        "status": "ok",
+        "dag": name,
+        "output": "".join(output),
+        "events": events[-50:],  # Last 50 events
+        "node_status": executor.get_status(),
+    }
+
+
 STATIC_DIR = Path(__file__).parent / "static"
 
 

@@ -51,6 +51,11 @@ class Pipeline:
         self.steps = steps
         self.description = description
 
+    def to_dag(self):
+        """Convert this linear pipeline to a DAGDefinition."""
+        from agentic_hub.core.dag import pipeline_to_dag
+        return pipeline_to_dag(self)
+
     async def execute(
         self,
         user_message: str,

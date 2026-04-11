@@ -147,8 +147,18 @@ class Orchestrator:
 
         logger.info(f"Route: {route} -> {agent_name} (complexity: {complexity})")
 
-        # Pipeline dispatch for complex multi-step tasks
+        # Manager dispatch for complex multi-step tasks
         if complexity == "high" and route in ("code", "research"):
+            # Try Manager Agent (Opus-powered DAG decomposition) first
+            if self._has_anthropic or self._has_openai:
+                from agentic_hub.core.manager import get_manager
+                manager = get_manager()
+                yield f"*[manager · cloud]*\n\n"
+                async for chunk in manager.process(user_message, conversation_history):
+                    yield chunk
+                return
+
+            # Fallback to linear pipeline when no cloud available
             from agentic_hub.core.pipeline import get_pipeline
             pipeline_name = "code" if route == "code" else "research"
             pipeline = get_pipeline(pipeline_name)
