@@ -1,6 +1,7 @@
 """Chat API endpoints with gamification integration."""
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import uuid
@@ -21,6 +22,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["chat"])
 
 _sessions: dict[str, ConversationMemory] = {}
+_cancel_tokens: dict[str, asyncio.Event] = {}  # session_id -> cancel event
 
 
 class ChatRequest(BaseModel):
@@ -458,3 +460,12 @@ async def clear_session(session_id: str):
         await _sessions[session_id].clear()
         del _sessions[session_id]
     return {"status": "cleared"}
+
+
+@router.delete("/chat/{session_id}/cancel")
+async def cancel_session(session_id: str):
+    """Cancel a running task for a session (kill switch)."""
+    if session_id in _cancel_tokens:
+        _cancel_tokens[session_id].set()
+        return {"status": "cancelled", "session_id": session_id}
+    return {"status": "no_active_task", "session_id": session_id}
