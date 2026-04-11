@@ -3,7 +3,7 @@
   "version": "2.5.0",
   "identifier": "com.spiderweb.app",
   "build": {
-    "frontendDist": "http://localhost:8420"
+    "frontendDist": "./dist"
   },
   "app": {
     "windows": [
