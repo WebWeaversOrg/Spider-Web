@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Spider Web // スパイダーウェブ</title>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;600;700&family=Space+Grotesk:wght@400;600;700&family=Noto+Sans+JP:wght@300;400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;600;700&family=Space+Grotesk:wght@400;600;700&family=Noto+Sans+JP:wght@300;400;700&family=Fira+Code:wght@400;600&family=Source+Code+Pro:wght@400;600&family=IBM+Plex+Mono:wght@400;600&family=Cascadia+Code&family=Inconsolata:wght@400;600&family=Ubuntu+Mono:wght@400;700&family=Roboto+Mono:wght@400;600&family=Anonymous+Pro:wght@400;700&family=Courier+Prime:wght@400;700&family=Share+Tech+Mono&family=VT323&family=Press+Start+2P&family=Silkscreen&family=DM+Mono:wght@400;500&family=Red+Hat+Mono:wght@400;600&family=Martian+Mono:wght@400;700&family=Geist+Mono:wght@400;600&family=Victor+Mono:wght@400;600&family=Overpass+Mono:wght@400;600&family=Space+Mono:wght@400;700&family=Azeret+Mono:wght@400;600&family=Syne+Mono&family=Major+Mono+Display&family=Nova+Mono&family=Cutive+Mono&family=Nanum+Gothic+Coding:wght@400;700&family=PT+Mono&family=Oxygen+Mono&family=Chivo+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{
@@ -713,23 +713,100 @@ body.mm-mode .mm-exit{display:block}
             <legend style="color:var(--red);font-family:var(--font-heading);font-size:0.7rem;letter-spacing:1px;padding:0 0.5rem">APPEARANCE <span style="color:var(--dim)">(overridable by browser CSS)</span></legend>
             <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">BODY FONT</label>
             <select id="pref-font-body" onchange="previewFont('body',this.value)" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.5rem;margin-bottom:0.6rem;font-family:var(--font-code);font-size:0.8rem">
+                <optgroup label="Sans-Serif">
                 <option value="'Inter',sans-serif">Inter (default)</option>
-                <option value="'JetBrains Mono',monospace">JetBrains Mono</option>
                 <option value="'Space Grotesk',sans-serif">Space Grotesk</option>
                 <option value="system-ui,sans-serif">System UI</option>
-                <option value="'Fira Code',monospace">Fira Code</option>
-                <option value="'IBM Plex Mono',monospace">IBM Plex Mono</option>
-                <option value="monospace">Browser Monospace</option>
                 <option value="sans-serif">Browser Sans-Serif</option>
+                </optgroup>
+                <optgroup label="Monospace — Modern">
+                <option value="'JetBrains Mono',monospace">JetBrains Mono</option>
+                <option value="'Fira Code',monospace">Fira Code</option>
+                <option value="'Cascadia Code',monospace">Cascadia Code</option>
+                <option value="'Source Code Pro',monospace">Source Code Pro</option>
+                <option value="'IBM Plex Mono',monospace">IBM Plex Mono</option>
+                <option value="'Roboto Mono',monospace">Roboto Mono</option>
+                <option value="'Victor Mono',monospace">Victor Mono</option>
+                <option value="'Geist Mono',monospace">Geist Mono</option>
+                <option value="'DM Mono',monospace">DM Mono</option>
+                <option value="'Red Hat Mono',monospace">Red Hat Mono</option>
+                <option value="'Martian Mono',monospace">Martian Mono</option>
+                </optgroup>
+                <optgroup label="Monospace — Classic">
+                <option value="'Inconsolata',monospace">Inconsolata</option>
+                <option value="'Ubuntu Mono',monospace">Ubuntu Mono</option>
+                <option value="'Anonymous Pro',monospace">Anonymous Pro</option>
+                <option value="'Courier Prime',monospace">Courier Prime</option>
+                <option value="'Overpass Mono',monospace">Overpass Mono</option>
+                <option value="'Space Mono',monospace">Space Mono</option>
+                <option value="'PT Mono',monospace">PT Mono</option>
+                <option value="'Oxygen Mono',monospace">Oxygen Mono</option>
+                <option value="'Chivo Mono',monospace">Chivo Mono</option>
+                <option value="'Azeret Mono',monospace">Azeret Mono</option>
+                <option value="'Cutive Mono',monospace">Cutive Mono</option>
+                <option value="'Nova Mono',monospace">Nova Mono</option>
+                <option value="'Nanum Gothic Coding',monospace">Nanum Gothic Coding</option>
+                <option value="monospace">Browser Monospace</option>
+                </optgroup>
+                <optgroup label="Monospace — Cyberpunk">
+                <option value="'Share Tech Mono',monospace">Share Tech Mono</option>
+                <option value="'Syne Mono',monospace">Syne Mono</option>
+                <option value="'Major Mono Display',monospace">Major Mono Display</option>
+                <option value="'VT323',monospace">VT323 (retro terminal)</option>
+                <option value="'Press Start 2P',monospace">Press Start 2P (pixel)</option>
+                <option value="'Silkscreen',monospace">Silkscreen (pixel)</option>
+                </optgroup>
             </select>
             <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">CODE FONT</label>
             <select id="pref-font-code" onchange="previewFont('code',this.value)" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.5rem;margin-bottom:0.6rem;font-family:var(--font-code);font-size:0.8rem">
+                <optgroup label="Ligature Fonts (→ => !== etc.)">
                 <option value="'JetBrains Mono',monospace">JetBrains Mono (default)</option>
                 <option value="'Fira Code',monospace">Fira Code</option>
-                <option value="'IBM Plex Mono',monospace">IBM Plex Mono</option>
+                <option value="'Cascadia Code',monospace">Cascadia Code</option>
+                <option value="'Victor Mono',monospace">Victor Mono</option>
+                </optgroup>
+                <optgroup label="Clean Monospace">
                 <option value="'Source Code Pro',monospace">Source Code Pro</option>
+                <option value="'IBM Plex Mono',monospace">IBM Plex Mono</option>
+                <option value="'Roboto Mono',monospace">Roboto Mono</option>
+                <option value="'Geist Mono',monospace">Geist Mono</option>
+                <option value="'DM Mono',monospace">DM Mono</option>
+                <option value="'Red Hat Mono',monospace">Red Hat Mono</option>
+                <option value="'Martian Mono',monospace">Martian Mono</option>
+                <option value="'Inconsolata',monospace">Inconsolata</option>
+                <option value="'Ubuntu Mono',monospace">Ubuntu Mono</option>
+                <option value="'Overpass Mono',monospace">Overpass Mono</option>
+                <option value="'Space Mono',monospace">Space Mono</option>
+                <option value="'Chivo Mono',monospace">Chivo Mono</option>
+                <option value="'Azeret Mono',monospace">Azeret Mono</option>
+                <option value="'PT Mono',monospace">PT Mono</option>
+                <option value="'Oxygen Mono',monospace">Oxygen Mono</option>
+                </optgroup>
+                <optgroup label="Character Fonts">
+                <option value="'Anonymous Pro',monospace">Anonymous Pro</option>
+                <option value="'Courier Prime',monospace">Courier Prime</option>
+                <option value="'Cutive Mono',monospace">Cutive Mono</option>
+                <option value="'Nova Mono',monospace">Nova Mono</option>
+                <option value="'Nanum Gothic Coding',monospace">Nanum Gothic Coding</option>
+                </optgroup>
+                <optgroup label="Cyberpunk / Retro">
+                <option value="'Share Tech Mono',monospace">Share Tech Mono</option>
+                <option value="'Syne Mono',monospace">Syne Mono</option>
+                <option value="'Major Mono Display',monospace">Major Mono Display</option>
+                <option value="'VT323',monospace">VT323 (retro terminal)</option>
+                <option value="'Press Start 2P',monospace">Press Start 2P (pixel)</option>
+                <option value="'Silkscreen',monospace">Silkscreen (pixel)</option>
+                </optgroup>
+                <optgroup label="System">
                 <option value="monospace">Browser Monospace</option>
+                </optgroup>
             </select>
+            <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px;margin-top:0.4rem">CUSTOM FONT — <span style="color:var(--bone)">type any Google Font or system font name</span></label>
+            <div style="display:flex;gap:0.5rem;margin-bottom:0.6rem">
+                <input id="pref-custom-font" placeholder="e.g. Monaspace Neon, Hack, Iosevka..." style="flex:1;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.4rem;font-family:var(--font-code);font-size:0.75rem"/>
+                <button class="btn-g" onclick="applyCustomFont('body')" style="font-size:0.6rem;padding:0.3rem 0.5rem">Body</button>
+                <button class="btn-g" onclick="applyCustomFont('code')" style="font-size:0.6rem;padding:0.3rem 0.5rem">Code</button>
+            </div>
             <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">FONT SIZE <span id="font-size-val" style="color:var(--bone)">0.85rem</span></label>
             <input type="range" id="pref-font-size" min="0.65" max="1.2" step="0.05" value="0.85" oninput="previewFontSize(this.value)" style="width:100%;margin-bottom:0.6rem;accent-color:var(--red)"/>
             <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">COLOR SCHEME — PRESETS</label>
@@ -1532,6 +1609,25 @@ function resetCustomColors(){
     for(const[k,v]of Object.entries(defaults)){
         const p=document.getElementById('cc-'+k);if(p)p.value=v;
         const t=document.getElementById('ch-'+k);if(t)t.value=v;
+    }
+}
+function applyCustomFont(type){
+    const input=document.getElementById('pref-custom-font');
+    const name=input.value.trim();if(!name)return;
+    // Try to load from Google Fonts dynamically
+    const link=document.createElement('link');
+    link.href=`https://fonts.googleapis.com/css2?family=${encodeURIComponent(name).replace(/%20/g,'+')}&display=swap`;
+    link.rel='stylesheet';
+    document.head.appendChild(link);
+    const val=`'${name}',monospace`;
+    previewFont(type,val);
+    // Update the dropdown to show custom
+    const sel=document.getElementById(type==='body'?'pref-font-body':'pref-font-code');
+    if(sel){
+        // Add custom option if not exists
+        let opt=[...sel.options].find(o=>o.value===val);
+        if(!opt){opt=document.createElement('option');opt.value=val;opt.textContent=name+' (custom)';sel.prepend(opt)}
+        sel.value=val;
     }
 }
 function previewFont(type,val){
