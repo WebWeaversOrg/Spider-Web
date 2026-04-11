@@ -52,7 +52,7 @@ async def lifespan(app: FastAPI):
         try:
             from agentic_hub.core.gpu_scheduler import get_gpu_scheduler
             config = load_models_config()
-            default_model = config.get("agents", {}).get("oracle", {}).get("local_model", "dolphin3:latest")
+            default_model = config.get("agents", {}).get("oracle", {}).get("local_model", "huihui_ai/qwen3.5-abliterated:9b")
             scheduler = get_gpu_scheduler()
             await scheduler.ensure_model(default_model)
             logger.info(f"Pre-loaded {default_model}")

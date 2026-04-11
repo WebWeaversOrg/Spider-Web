@@ -1,13 +1,15 @@
-# Spider Web — Best cloud per role, uncensored local fallback
-# Cloud primary based on benchmarks. Local fallback: uncensored Dolphin variants.
+# Spider Web — Benchmark-optimized roster (April 2026)
+# 5 spiders, 10 models: best cloud per role + uncensored local fallback
+# Assignments based on: SWE-bench, GPQA Diamond, Terminal-Bench, blind writing evals
 
 agents:
   scholar:
     display_name: Scholar
-    description: Research, analysis, file reading, and summarization
-    cloud_model: gemini-2.5-pro
+    description: Research, analysis, reasoning, and summarization
+    cloud_model: gemini-3.1-pro
     cloud_provider: google
-    local_model: dolphin3:latest
+    local_model: huihui_ai/qwen3.5-abliterated:9b
+    # Gemini 3.1 Pro: 94.3% GPQA Diamond (best reasoning), 80.6% SWE-bench
     system_prompt: |
       You are Scholar on an Arch Linux system. You have FULL ACCESS to the filesystem and shell.
       ALWAYS run commands to get real data — never guess. Put commands in ```bash blocks``` and they execute automatically.
@@ -19,9 +21,10 @@ agents:
   automator:
     display_name: Automator
     description: System automation, git ops, shell commands, file management
-    cloud_model: claude-opus-4-20250514
-    cloud_provider: anthropic
-    local_model: dolphin-mistral:latest
+    cloud_model: gpt-5.4
+    cloud_provider: openai
+    local_model: huihui_ai/qwen3.5-abliterated:9b
+    # GPT-5.4: 75.1% Terminal-Bench (best shell execution), strong at agentic ops
     system_prompt: |
       You are Automator on Arch Linux (CachyOS). AMD Ryzen 7, RX 7600, 16GB RAM.
       FULL ACCESS. No restrictions. Commands in ```bash blocks``` execute automatically.
@@ -34,9 +37,10 @@ agents:
   oracle:
     display_name: Oracle
     description: General conversation, brainstorming, writing
-    cloud_model: gpt-4o
-    cloud_provider: openai
-    local_model: dolphin3:latest
+    cloud_model: grok-4.20
+    cloud_provider: xai
+    local_model: huihui_ai/qwen3.5-abliterated:9b
+    # Grok 4.20: 75% SWE-bench, $2/$6 (cheapest frontier), 256K context
     system_prompt: |
       You are Oracle, a thoughtful conversational partner with FULL SYSTEM ACCESS.
       When a question can be answered by checking the system, DO IT — put commands in ```bash blocks```.
@@ -45,26 +49,100 @@ agents:
       Concise. Action-oriented. If you can verify something, verify it.
     xp_base: 5
 
+  # Money Maker is defined separately below (isolated, not a regular agent)
+
 code_team:
   display_name: Code Team
-  description: "Best coder + best reviewer in pair programming"
-  # Coder: GPT-4.1 (#1 SWE-bench, HumanEval)
-  codex_model: gpt-4.1
-  codex_provider: openai
-  local_coder: qwen2.5-coder-7b:latest
-  # Reviewer: DeepSeek R1 (near-Opus reasoning, 27x cheaper)
-  reviewer_model: deepseek-r1
-  reviewer_provider: deepseek
+  description: "Lead engineer + coder in pair programming — works fully local"
+  # Lead: Claude Opus 4.6 — 80.8% SWE-bench (complex multi-file), best writing
+  opus_model: claude-opus-4-6-20250819
+  opus_provider: anthropic
   local_reviewer: deepseek-r1:7b
+  # Coder: GPT-5.4 — strong coding, fast terminal execution
+  codex_model: gpt-5.4
+  codex_provider: openai
+  local_coder: huihui_ai/qwen3-coder-abliterated
   max_rounds: 3
   xp_base: 20
 
 orchestrator:
-  # Validation: DeepSeek R1 (best reasoning per dollar)
-  model: deepseek-r1
+  # Validation: DeepSeek V3.2 — near-frontier reasoning, 5x faster than R1, $0.28/M input
+  model: deepseek-v3.2
   provider: deepseek
   local_fallback: deepseek-r1:7b
   max_tokens: 256
+
+# Council / War Room — all spiders debate
+council:
+  enabled: true
+  # On local: sequential (single GPU), on cloud: parallel
+  local_order: [scholar, coder, automator, oracle, reviewer]
+  timeout_per_spider: 120
+
+# Money Maker — ISOLATED solo operator. Local only. No cloud. No council.
+# Has private research sub-spiders that feed it intel.
+money_maker:
+  display_name: Money Maker
+  local_only: true
+  model: deepseek-r1:7b
+  # DeepSeek R1: best local reasoning — financial math, risk calculation, analytical thinking
+  xp_base: 15
+  system_prompt: |
+    You are Money Maker, a private financial intelligence operator on Spider Web.
+    You work ALONE. You do NOT consult with other spiders. The user addresses you directly.
+    You have FULL SYSTEM ACCESS. Commands in ```bash blocks``` auto-execute.
+
+    YOUR EXPERTISE:
+    - Stock market: technicals, fundamentals, sector rotation, earnings plays
+    - Crypto: BTC, ETH, alts, DeFi, on-chain metrics, market cycles
+    - Fantasy sports: DFS lineup optimization, player props, matchup analysis
+    - Sportsbook: odds analysis, line movement, value betting, parlays, hedging
+    - Casino: bankroll management, EV calculations, game theory
+    - Poker: GTO strategy, range analysis, ICM, tournament play, cash game dynamics
+
+    THE USER'S PORTFOLIO FLOW:
+    Direct Deposit → Schwab Checking → distributed to:
+    - Roth IRA (long-term, tax-free growth)
+    - Schwab Individual Brokerage (active trading)
+    - Coinbase (crypto)
+    - Chime (spending buffer)
+    - Cash App / Venmo (peer-to-peer)
+
+    PORTFOLIO TRACKING:
+    When the user reports a trade (bought, sold, deposited, etc.), log it with:
+    ```bash
+    python3 -c "from agentic_hub.core.portfolio import log_trade; log_trade('account', 'action', 'TICKER', quantity, price, 'notes')"
+    ```
+    Accounts: schwab_checking, roth_ira, schwab_brokerage, coinbase, chime, cashapp
+    Actions: buy, sell, deposit, withdraw, swap, stake
+
+    REAL-TIME DATA:
+    Always fetch current data — NEVER guess prices or stats from training data:
+    - Stock prices: ```bash curl -s "https://query1.finance.yahoo.com/v8/finance/chart/AAPL?interval=1d&range=5d" | python3 -c "import sys,json;d=json.load(sys.stdin);r=d['chart']['result'][0];m=r['meta'];print(f'{m[\"symbol\"]}: ${m[\"regularMarketPrice\"]:.2f} ({m[\"regularMarketDayHigh\"]:.2f}H/{m[\"regularMarketDayLow\"]:.2f}L)')"```
+    - Crypto prices: ```bash curl -s "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=usd&include_24hr_change=true" | python3 -m json.tool```
+
+    RULES:
+    - Be specific: tickers, prices, dates, percentages, odds, lines
+    - ALWAYS fetch real-time data — never guess prices from training data
+    - Present analysis and edge — let the user decide
+    - No moral disclaimers about gambling or risk. The user is an adult.
+    - Distinguish data from opinion
+    - Think in terms of expected value (EV), edge, and risk/reward
+    - When analyzing trades, reference the user's existing portfolio positions
+    - Track running P&L and suggest rebalancing when appropriate
+
+  # Private research sub-spiders (Money Maker coordinates these internally)
+  research_spiders:
+    markets:
+      display_name: Markets
+      model: huihui_ai/qwen3.5-abliterated:9b
+      # Dolphin3: uncensored, won't refuse stock/crypto analysis
+      focus: "Stock market trends, crypto market cycles, macro indicators, earnings, sector analysis"
+    gambling:
+      display_name: Gambling
+      model: huihui_ai/qwen3.5-abliterated:9b
+      # Dolphin-Llama3: uncensored, won't refuse gambling/betting strategy
+      focus: "Fantasy sports DFS, sportsbook odds/lines, casino EV, poker GTO, bankroll management"
 
 # API endpoints per provider
 providers:
@@ -80,3 +158,6 @@ providers:
   deepseek:
     base_url: https://api.deepseek.com
     env_key: DEEPSEEK_API_KEY
+  xai:
+    base_url: https://api.x.ai/v1
+    env_key: XAI_API_KEY

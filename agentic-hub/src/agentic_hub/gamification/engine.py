@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import math
 import logging
+import time
+from collections import deque
 from datetime import date, datetime, timezone
 
 from sqlalchemy import select, func
@@ -16,6 +18,7 @@ logger = logging.getLogger(__name__)
 LOCAL_MULTIPLIER = 1.5   # Bonus for using local models (incentivize privacy)
 CLOUD_MULTIPLIER = 1.0
 STREAK_DAILY_XP = 25     # Base XP per streak day
+COMBO_WINDOW = 60        # Seconds for combo window
 
 
 def calculate_level(total_xp: int) -> int:
@@ -39,7 +42,26 @@ def xp_to_next_level(total_xp: int) -> tuple[int, int]:
 
 
 class GamificationEngine:
-    """Manages XP awards, levels, and streaks."""
+    """Manages XP awards, levels, streaks, and combos."""
+
+    # Combo tracking — per user
+    _combo_timestamps: dict[int, deque] = {}
+
+    def _get_combo_multiplier(self, user_id: int) -> float:
+        """Calculate combo multiplier based on recent message frequency."""
+        now = time.time()
+        q = self._combo_timestamps.setdefault(user_id, deque())
+        while q and now - q[0] > COMBO_WINDOW:
+            q.popleft()
+        q.append(now)
+        count = len(q)
+        if count >= 5:
+            return 3.0
+        if count >= 3:
+            return 2.0
+        if count >= 2:
+            return 1.5
+        return 1.0
 
     async def award_xp(
         self,
@@ -52,7 +74,9 @@ class GamificationEngine:
         user_id: int = 1,
     ) -> dict:
         """Award XP for an interaction. Returns XP details."""
-        multiplier = LOCAL_MULTIPLIER if source == "local" else CLOUD_MULTIPLIER
+        source_mult = LOCAL_MULTIPLIER if source == "local" else CLOUD_MULTIPLIER
+        combo_mult = self._get_combo_multiplier(user_id)
+        multiplier = source_mult * combo_mult
         xp_amount = int(base_xp * multiplier)
 
         event = XPEvent(

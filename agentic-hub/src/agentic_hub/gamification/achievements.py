@@ -51,6 +51,31 @@ ACHIEVEMENTS: dict[str, AchievementDef] = {
     # Time
     "night_owl": AchievementDef("night_owl", "Night Owl", "Use the system after midnight", "🦉"),
     "early_bird": AchievementDef("early_bird", "Early Bird", "Use the system before 6 AM", "🐦"),
+
+    # === SET A: Operational / Productivity ===
+    # Throughput
+    "tasks_100": AchievementDef("tasks_100", "System Adopted", "Complete 100 tasks", "🏗️"),
+    "tasks_1000": AchievementDef("tasks_1000", "Power User", "Complete 1,000 tasks", "💪"),
+    "batch_commander": AchievementDef("batch_commander", "Batch Commander", "Complete a council session (all spiders debate)", "🎖️"),
+
+    # Reliability
+    "zero_failure_25": AchievementDef("zero_failure_25", "Zero Failure Run", "25 consecutive tasks with no errors", "✨"),
+    "self_healing": AchievementDef("self_healing", "Self-Healing", "Validation gate retry succeeds (R1 reject → revise → approve)", "🩹"),
+    "retry_architect": AchievementDef("retry_architect", "Retry Architect", "R1 rejects, agent revises, R1 approves", "🔄"),
+
+    # Automation
+    "hands_free": AchievementDef("hands_free", "Hands-Free Operator", "Idle daemon completes a research cycle without user", "🤖"),
+    "cron_overlord": AchievementDef("cron_overlord", "Cron Overlord", "Market daemon running for 24+ hours straight", "⏰"),
+    "full_autopilot": AchievementDef("full_autopilot", "Full Autopilot", "/improve generates + validates + executes code without input", "✈️"),
+
+    # Debugging
+    "first_fix": AchievementDef("first_fix", "First Fix", "Resolve an agent failure (command error → re-run succeeds)", "🩹"),
+
+    # Money Maker
+    "money_first": AchievementDef("money_first", "First Trade", "Log your first trade via Money Maker", "💰"),
+
+    # Speed
+    "sub_second": AchievementDef("sub_second", "Sub-Second Thinker", "Task completes in under 1 second", "⚡"),
 }
 
 
@@ -128,7 +153,7 @@ class AchievementChecker:
                 newly_unlocked.append(ACHIEVEMENTS["local_500"])
 
         # Check message volume
-        if "messages_100" not in unlocked or "messages_1000" not in unlocked:
+        if "messages_100" not in unlocked or "messages_1000" not in unlocked or "tasks_100" not in unlocked or "tasks_1000" not in unlocked:
             msg_count_result = await session.execute(
                 select(func.count(XPEvent.id)).where(XPEvent.user_id == user_id)
             )
@@ -139,6 +164,28 @@ class AchievementChecker:
             if "messages_1000" not in unlocked and msg_count >= 1000:
                 session.add(Achievement(user_id=user_id, achievement_key="messages_1000"))
                 newly_unlocked.append(ACHIEVEMENTS["messages_1000"])
+            if "tasks_100" not in unlocked and msg_count >= 100:
+                session.add(Achievement(user_id=user_id, achievement_key="tasks_100"))
+                newly_unlocked.append(ACHIEVEMENTS["tasks_100"])
+            if "tasks_1000" not in unlocked and msg_count >= 1000:
+                session.add(Achievement(user_id=user_id, achievement_key="tasks_1000"))
+                newly_unlocked.append(ACHIEVEMENTS["tasks_1000"])
+
+        # Batch commander — council usage
+        if "batch_commander" not in unlocked and source == "council":
+            session.add(Achievement(user_id=user_id, achievement_key="batch_commander"))
+            newly_unlocked.append(ACHIEVEMENTS["batch_commander"])
+
+        # Money Maker — first trade
+        if "money_first" not in unlocked and agent == "money_maker":
+            try:
+                from agentic_hub.core.portfolio import load_portfolio
+                p = load_portfolio()
+                if p.get("stats", {}).get("trades_count", 0) > 0:
+                    session.add(Achievement(user_id=user_id, achievement_key="money_first"))
+                    newly_unlocked.append(ACHIEVEMENTS["money_first"])
+            except Exception:
+                pass
 
         return newly_unlocked
 

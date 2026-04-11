@@ -209,7 +209,7 @@ async def deep_analysis_loop():
 
             config = load_models_config()
             mm_cfg = config.get("money_maker", {})
-            markets_model = mm_cfg.get("research_spiders", {}).get("markets", {}).get("model", "dolphin3:latest")
+            markets_model = mm_cfg.get("research_spiders", {}).get("markets", {}).get("model", "huihui_ai/qwen3.5-abliterated:9b")
             settings = get_settings()
 
             scheduler = get_gpu_scheduler()
