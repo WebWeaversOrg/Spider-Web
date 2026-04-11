@@ -345,3 +345,92 @@ class RiskStatusTool(BaseTool):
             f"  Leverage: {limits['leverage']}"
         )
         return ToolResult(output=output, success=True)
+
+
+class HustleTool(BaseTool):
+    """Track zero-capital earnings and opportunities toward the $600 goal."""
+
+    @property
+    def name(self) -> str:
+        return "hustle"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Track the bootstrap experiment: log earnings, find opportunities, "
+            "check progress toward the $600 Series 65 goal. Actions: progress, "
+            "log_earning, opportunities, seed."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("action", "string", "Action: progress, log_earning, opportunities, seed", required=True),
+            ToolParameter("source", "string", "Earning source: airdrop, dfs, sportsbook, referral, credit_card"),
+            ToolParameter("amount", "number", "Dollar amount earned"),
+            ToolParameter("description", "string", "Description of the earning or opportunity"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        from agentic_hub.core.trading.hustle import get_hustle_engine
+
+        action = kwargs.get("action", "progress")
+        engine = get_hustle_engine()
+
+        if action == "progress":
+            p = engine.get_progress()
+            bar_len = 20
+            filled = int(bar_len * p["progress_pct"] / 100)
+            bar = "█" * filled + "░" * (bar_len - filled)
+
+            lines = [
+                f"BOOTSTRAP EXPERIMENT — Series 65 Fund",
+                f"{'=' * 45}",
+                f"[{bar}] {p['progress_pct']}%",
+                f"Earned: ${p['earned']:.2f} / ${p['goal']:.2f}",
+                f"Remaining: ${p['remaining']:.2f}",
+                f"",
+                f"BREAKDOWN:",
+            ]
+            for src, amt in sorted(p["breakdown"].items(), key=lambda x: -x[1]):
+                lines.append(f"  {src}: ${amt:.2f}")
+            if not p["breakdown"]:
+                lines.append("  (no earnings yet)")
+            lines.append(f"\nOpportunities: {p['active_opportunities']} active / {p['opportunities']} total")
+            return ToolResult(output="\n".join(lines), success=True)
+
+        elif action == "log_earning":
+            source = kwargs.get("source", "other")
+            amount = float(kwargs.get("amount", 0))
+            desc = kwargs.get("description", "")
+            if amount <= 0:
+                return ToolResult(output="", success=False, error="Amount must be positive")
+            engine.log_earning(source, amount, desc)
+            total = engine.get_total_earnings()
+            remaining = max(0, 600 - total)
+            return ToolResult(
+                output=f"Logged: +${amount:.2f} from {source}\nTotal: ${total:.2f} / $600.00\nRemaining: ${remaining:.2f}",
+                success=True,
+            )
+
+        elif action == "opportunities":
+            source = kwargs.get("source", "")
+            opps = engine.get_opportunities(source=source, status="open")
+            if not opps:
+                return ToolResult(output="No open opportunities. Run action=seed to populate.", success=True)
+            lines = [f"{len(opps)} OPEN OPPORTUNITIES:"]
+            total_potential = 0
+            for o in opps:
+                val = o.get("potential_value", 0)
+                total_potential += val
+                lines.append(f"  [{o['source']}] {o['name']} — ${val:.0f}")
+                if o.get("notes"):
+                    lines.append(f"    {o['notes']}")
+            lines.append(f"\nTotal potential: ${total_potential:.0f}")
+            return ToolResult(output="\n".join(lines), success=True)
+
+        elif action == "seed":
+            added = engine.seed_opportunities()
+            return ToolResult(output=f"Seeded {added} new opportunities. Run action=opportunities to see them.", success=True)
+
+        return ToolResult(output="", success=False, error=f"Unknown action: {action}")
