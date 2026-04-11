@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 🕸 spider.Web — launch from anywhere
 # Default: Tauri desktop app (dashboard) + TUI (chat)
-cd /home/bobbyblowssmoke/agentic-hub
+cd /home/bobbyblowssmoke/spider.Web
 source .venv/bin/activate
 
 # Start docker if not running
