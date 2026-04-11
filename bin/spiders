@@ -8,7 +8,7 @@ docker compose up -d 2>/dev/null
 
 # Start server if not running
 if ! curl -s http://localhost:8420/health >/dev/null 2>&1; then
-    uvicorn agentic_hub.main:app --host 0.0.0.0 --port 8420 &>/tmp/spider-web-server.log &
+    uvicorn agentic_hub.main:app --host 127.0.0.1 --port 8420 &>/tmp/spider-web-server.log &
     echo "🕸 Starting Spider Web..."
     for i in $(seq 1 20); do
         sleep 0.5

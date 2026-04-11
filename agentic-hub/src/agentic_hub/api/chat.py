@@ -131,8 +131,12 @@ async def chat(req: ChatRequest):
 
 
 @router.get("/chat/stream")
-async def chat_stream(request: Request, message: str, session_id: str | None = None):
+async def chat_stream(request: Request, message: str, session_id: str | None = None, force_agent: str | None = None):
     """SSE streaming chat endpoint with gamification."""
+    # Mark user as active — pauses idle research, frees GPU
+    from agentic_hub.core.idle_daemon import mark_active
+    mark_active()
+
     sid, memory = _get_or_create_session(session_id)
     orchestrator = Orchestrator()
 
@@ -141,6 +145,27 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
     async def event_generator():
         full_response = []
         agent_name = "oracle"
+
+        # Forced agent routing (e.g., Money Maker mode — click the Vault)
+        if force_agent == "money_maker":
+            agent_name = "money_maker"
+            from agentic_hub.core.money_maker import MoneyMaker
+            mm = MoneyMaker()
+            yield {"event": "token", "data": json.dumps({"text": "*[money_maker · local]*\n\n", "session_id": sid})}
+            async for chunk in mm.process(message, conversation_history=memory.get_history(last_n=10)):
+                if chunk.startswith("§SPIDER:"):
+                    parts = chunk[8:].split(":", 1)
+                    if len(parts) == 2:
+                        yield {"event": "spider", "data": json.dumps({"spider": parts[0], "text": parts[1], "session_id": sid})}
+                    continue
+                full_response.append(chunk)
+                yield {"event": "token", "data": json.dumps({"text": chunk, "session_id": sid})}
+
+            response_text = "".join(full_response)
+            await memory.add(Message(role="assistant", content=response_text))
+            xp_info, new_achievements = await _award_gamification("money_maker", "money_maker", 15)
+            yield {"event": "done", "data": json.dumps({"session_id": sid, "full_response": response_text, "agent": "money_maker", "xp": xp_info, "achievements": [{"key": a["key"], "name": a["name"], "icon": a["icon"]} for a in new_achievements]})}
+            return
 
         # /run command — execute directly, bypass agents
         if message.startswith("/run "):
@@ -168,10 +193,23 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
             yield {"event": "done", "data": json.dumps({"session_id": sid, "full_response": response_text, "agent": agent_name, "xp": xp_info, "achievements": [{"key": a["key"], "name": a["name"], "icon": a["icon"]} for a in new_achievements]})}
             return
 
-        # /read command — read a file
+        # /read command — read a file (path-restricted)
         if message.startswith("/read "):
             path = message[6:].strip()
             agent_name = "scholar"
+            # SECURITY: restrict to project directories only
+            from pathlib import Path as P
+            allowed_roots = [P.home() / d for d in ["agentic-hub", "project", "uwm-integration",
+                             "salesforce-backup", "archive_sentinel_anime", "ai-dotfiles", "test"]]
+            resolved = P(path).resolve()
+            if not any(resolved.is_relative_to(r) for r in allowed_roots if r.exists()):
+                yield {"event": "token", "data": json.dumps({"text": f"*[scholar · local]*\n\n⛔ Access denied: `{path}` is outside allowed project directories.\n", "session_id": sid})}
+                response_text = f"Access denied: {path}"
+                await memory.add(Message(role="assistant", content=response_text))
+                base_xp, source = _resolve_agent_xp(agent_name)
+                xp_info, new_achievements = await _award_gamification(agent_name, source, base_xp)
+                yield {"event": "done", "data": json.dumps({"session_id": sid, "full_response": response_text, "agent": agent_name, "xp": xp_info, "achievements": []})}
+                return
             from agentic_hub.core.sandbox import read_file
             yield {"event": "token", "data": json.dumps({"text": f"*[scholar · local]*\n\n📄 `{path}`\n", "session_id": sid})}
             content = await read_file(path)
@@ -182,6 +220,27 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
             response_text = "".join(full_response)
             await memory.add(Message(role="assistant", content=response_text))
             base_xp, source = _resolve_agent_xp(agent_name)
+            xp_info, new_achievements = await _award_gamification(agent_name, source, base_xp)
+            yield {"event": "done", "data": json.dumps({"session_id": sid, "full_response": response_text, "agent": agent_name, "xp": xp_info, "achievements": [{"key": a["key"], "name": a["name"], "icon": a["icon"]} for a in new_achievements]})}
+            return
+
+        # /council command — War Room: all spiders debate
+        if message.startswith("/council"):
+            topic = message[8:].strip() or "What should we work on next?"
+            agent_name = "warroom"
+            yield {"event": "token", "data": json.dumps({"text": "*[war room · all spiders]*\n\n", "session_id": sid})}
+            async for chunk in orchestrator.council(topic, conversation_history=memory.get_history(last_n=10)):
+                if chunk.startswith("§SPIDER:"):
+                    parts = chunk[8:].split(":", 1)
+                    if len(parts) == 2:
+                        yield {"event": "spider", "data": json.dumps({"spider": parts[0], "text": parts[1], "session_id": sid})}
+                    continue
+                full_response.append(chunk)
+                yield {"event": "token", "data": json.dumps({"text": chunk, "session_id": sid})}
+
+            response_text = "".join(full_response)
+            await memory.add(Message(role="assistant", content=response_text))
+            base_xp, source = 25, "council"
             xp_info, new_achievements = await _award_gamification(agent_name, source, base_xp)
             yield {"event": "done", "data": json.dumps({"session_id": sid, "full_response": response_text, "agent": agent_name, "xp": xp_info, "achievements": [{"key": a["key"], "name": a["name"], "icon": a["icon"]} for a in new_achievements]})}
             return
@@ -226,6 +285,36 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
                     yield {
                         "event": "spider",
                         "data": json.dumps({"spider": parts[0], "text": parts[1], "session_id": sid}),
+                    }
+                continue
+
+            # Command approval events (prefixed with §APPROVE:)
+            if chunk.startswith("§APPROVE:"):
+                parts = chunk[9:].split(":", 2)
+                if len(parts) >= 3:
+                    yield {
+                        "event": "approve",
+                        "data": json.dumps({
+                            "level": parts[0],      # privileged or local
+                            "spider": parts[1],      # which spider wants to run it
+                            "command": parts[2],     # the command
+                            "session_id": sid,
+                        }),
+                    }
+                continue
+
+            # Command execution events (prefixed with §EXEC:)
+            if chunk.startswith("§EXEC:"):
+                parts = chunk[6:].split(":", 2)
+                if len(parts) >= 3:
+                    yield {
+                        "event": "exec",
+                        "data": json.dumps({
+                            "action": parts[0],     # start, stdout, error, timeout, done
+                            "spider": parts[1],      # which spider ran it
+                            "detail": parts[2],      # command text or output
+                            "session_id": sid,
+                        }),
                     }
                 continue
 

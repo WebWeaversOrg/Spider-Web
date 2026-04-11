@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Spider Web // スパイダーウェブ</title>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Space+Grotesk:wght@400;600;700&family=Noto+Sans+JP:wght@300;400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@300;400;600;700&family=Space+Grotesk:wght@400;600;700&family=Noto+Sans+JP:wght@300;400;700&display=swap" rel="stylesheet">
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
 :root{
@@ -14,8 +14,16 @@
     --bone:#e8e0d4;--white:#f0f0f0;--dim:#555;--dim2:#333;
     --green:#22c55e;--teal:#2dd4bf;--amber:#f59e0b;
     --border:rgba(196,30,58,0.1);--border2:rgba(255,255,255,0.04);
+    --font-body:'Inter','JetBrains Mono',sans-serif;
+    --font-code:'JetBrains Mono',monospace;
+    --font-heading:'Space Grotesk',sans-serif;
+    --font-jp:'Noto Sans JP',sans-serif;
+    --font-size-base:0.85rem;
+    --font-size-sm:0.65rem;
+    --font-size-xs:0.55rem;
+    --font-size-label:0.6rem;
 }
-body{background:var(--bg);color:var(--bone);font-family:'JetBrains Mono',monospace;min-height:100vh;overflow:hidden}
+body{background:var(--bg);color:var(--bone);font-family:var(--font-body);font-size:var(--font-size-base);min-height:100vh;overflow:hidden}
 ::selection{background:var(--red);color:#fff}
 ::-webkit-scrollbar{width:3px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--red-dim);border-radius:2px}
 
@@ -150,7 +158,62 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 /* XP flash animation on earn */
 .hud-level.flash .h-lv{animation:xpFlash 0.6s ease}
 @keyframes xpFlash{0%{transform:scale(1)}30%{transform:scale(1.2);text-shadow:0 0 40px rgba(196,30,58,0.6)}100%{transform:scale(1)}}
-.ship-name{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);font-size:0.5rem;color:var(--dim2);letter-spacing:3px;text-transform:uppercase;font-family:'Space Grotesk'}
+/* War Room — center of the web */
+.s-room.warroom{border-color:rgba(245,158,11,0.3);background:rgba(20,15,8,0.9)}
+.s-room.warroom:hover{border-color:rgba(245,158,11,0.5)}
+.s-room.warroom.active{border-color:rgba(245,158,11,0.6);box-shadow:0 0 25px rgba(245,158,11,0.1);animation:warPulse 2s ease infinite}
+@keyframes warPulse{0%,100%{box-shadow:0 0 15px rgba(245,158,11,0.05)}50%{box-shadow:0 0 30px rgba(245,158,11,0.15)}}
+.s-room.warroom .floor{background-color:rgba(245,158,11,0.1)}
+
+/* Money Maker — isolated vault, no web connections */
+.s-room.vault{border-color:rgba(34,197,94,0.3);background:rgba(8,15,8,0.92)}
+.s-room.vault:hover{border-color:rgba(34,197,94,0.5);cursor:pointer}
+.s-room.vault.active{border-color:rgba(34,197,94,0.6);box-shadow:0 0 20px rgba(34,197,94,0.1)}
+.s-room.vault::before{content:'';position:absolute;inset:-3px;border:1px dashed rgba(34,197,94,0.15);pointer-events:none;z-index:0}
+
+/* Money Maker MODE — whole UI shifts green */
+body.mm-mode .chat-bar input{border-color:rgba(34,197,94,0.3);background:rgba(8,15,8,0.5)}
+body.mm-mode .chat-bar input:focus{border-color:var(--green)}
+body.mm-mode .chat-bar button{background:var(--green)}
+body.mm-mode .chat-panel{border-left-color:rgba(34,197,94,0.2)}
+body.mm-mode .chat-header{border-bottom-color:rgba(34,197,94,0.15)}
+.mm-badge{display:none;position:fixed;top:48px;left:50%;transform:translateX(-50%);background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.3);color:var(--green);padding:0.2rem 1rem;font-size:var(--font-size-xs);font-family:var(--font-heading);letter-spacing:2px;text-transform:uppercase;z-index:50;border-radius:0 0 4px 4px}
+body.mm-mode .mm-badge{display:block}
+body.mm-mode::after{content:'$ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $ $';position:fixed;inset:0;font-size:1.5rem;color:rgba(218,165,32,0.04);z-index:0;pointer-events:none;overflow:hidden;word-wrap:break-word;line-height:2.5;letter-spacing:1rem;animation:moneyFall 20s linear infinite}
+@keyframes moneyFall{0%{transform:translateY(0)}100%{transform:translateY(-50px)}}
+.mm-exit{display:none;position:fixed;top:48px;right:270px;background:rgba(196,30,58,0.12);border:1px solid rgba(196,30,58,0.3);color:var(--red);padding:0.2rem 0.6rem;font-size:var(--font-size-xs);cursor:pointer;z-index:50;border-radius:0 0 4px 4px;font-family:var(--font-heading)}
+body.mm-mode .mm-exit{display:block}
+.mm-exit:hover{background:var(--red);color:#fff}
+
+/* Sleeping spiders — cloud not funded */
+.s-room.sleeping{opacity:0.4;filter:grayscale(0.6)}
+.s-room.sleeping::after{content:'💤';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:1.2rem;z-index:10;animation:sleepFloat 3s ease infinite}
+@keyframes sleepFloat{0%,100%{transform:translate(-50%,-50%) translateY(0)}50%{transform:translate(-50%,-50%) translateY(-6px)}}
+.s-room.sleeping .crew{opacity:0.3}
+
+/* Team Consultation Panel */
+.team-panel{position:fixed;top:44px;right:260px;width:280px;height:calc(100vh - 44px);background:rgba(6,6,8,0.95);border-left:1px solid var(--border);z-index:9;backdrop-filter:blur(10px);display:flex;flex-direction:column;transform:translateX(100%);transition:transform 0.3s ease;overflow:hidden}
+.team-panel.open{transform:translateX(0)}
+.team-panel .tp-header{padding:0.6rem 0.8rem;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.team-panel .tp-title{font-family:var(--font-heading);font-size:var(--font-size-sm);text-transform:uppercase;letter-spacing:2px;color:var(--amber)}
+.team-panel .tp-close{background:none;border:none;color:var(--dim);cursor:pointer;font-size:0.8rem;padding:0.2rem}
+.team-panel .tp-close:hover{color:var(--red)}
+.team-panel .tp-feed{flex:1;overflow-y:auto;padding:0.5rem}
+.tp-msg{padding:0.4rem 0.6rem;margin-bottom:0.3rem;border-radius:3px;font-size:var(--font-size-xs);border-left:2px solid var(--dim2);background:rgba(255,255,255,0.01)}
+.tp-msg.spider-scholar{border-left-color:var(--teal)}.tp-msg .tp-name{color:var(--teal)}
+.tp-msg.spider-oracle{border-left-color:var(--purple)}.tp-msg.spider-oracle .tp-name{color:var(--purple)}
+.tp-msg.spider-automator{border-left-color:var(--amber)}.tp-msg.spider-automator .tp-name{color:var(--amber)}
+.tp-msg.spider-coder{border-left-color:var(--green)}.tp-msg.spider-coder .tp-name{color:var(--green)}
+.tp-msg.spider-reviewer{border-left-color:var(--red)}.tp-msg.spider-reviewer .tp-name{color:var(--red)}
+.tp-msg.spider-money_maker{border-left-color:var(--green)}.tp-msg.spider-money_maker .tp-name{color:var(--green)}
+.tp-msg.spider-warroom{border-left-color:var(--amber)}.tp-msg.spider-warroom .tp-name{color:var(--amber)}
+.tp-msg .tp-name{font-family:var(--font-heading);font-size:0.5rem;text-transform:uppercase;letter-spacing:1px;margin-bottom:2px}
+.tp-msg .tp-text{color:var(--dim);line-height:1.4}
+/* Team panel toggle button in navbar */
+.n-team-btn{background:none;border:1px solid var(--border2);color:var(--dim);padding:0.15rem 0.5rem;border-radius:2px;font-size:var(--font-size-xs);cursor:pointer;font-family:var(--font-heading);letter-spacing:1px;transition:all 0.2s}
+.n-team-btn:hover,.n-team-btn.active{color:var(--amber);border-color:var(--amber)}
+
+.ship-name{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);font-size:0.5rem;color:var(--dim2);letter-spacing:3px;text-transform:uppercase;font-family:var(--font-heading)}
 .ship-name b{color:var(--red)}
 
 /* Crew characters */
@@ -271,7 +334,7 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 .retry-btn{background:var(--red-dim);border:1px solid var(--red);color:var(--red);padding:0.25rem 0.8rem;border-radius:3px;font-size:0.6rem;cursor:pointer;font-family:'Space Grotesk';margin-top:0.5rem;display:inline-block}
 .retry-btn:hover{background:var(--red);color:#fff}
 .chat-bar{display:flex;gap:0.4rem;padding:0.5rem 0;border-top:1px solid var(--border)}
-.chat-bar input{flex:1;background:var(--bg2);border:1px solid var(--border2);border-radius:2px;padding:0.6rem 0.8rem;color:var(--bone);font-family:'JetBrains Mono';font-size:0.78rem;outline:none;transition:border-color 0.2s}
+.chat-bar input{flex:1;background:var(--bg2);border:1px solid var(--border2);border-radius:2px;padding:0.6rem 0.8rem;color:var(--bone);font-family:var(--font-code);font-size:var(--font-size-base);outline:none;transition:border-color 0.2s}
 .chat-bar input:focus{border-color:var(--red)}
 .chat-bar input::placeholder{color:var(--dim2)}
 .chat-bar button{background:var(--red);border:none;color:#fff;padding:0.6rem 1.2rem;border-radius:2px;font-family:'Space Grotesk';font-weight:700;font-size:0.78rem;cursor:pointer;transition:all 0.2s;letter-spacing:1px}
@@ -329,6 +392,7 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
         <div class="n-tab active" data-t="bridge" onclick="go('bridge')">Bridge</div>
         <div class="n-tab" data-t="settings" onclick="go('settings')">Settings</div>
     </div>
+    <button class="n-team-btn" id="team-btn" onclick="toggleTeamPanel()" title="Toggle team communications panel">🕷 Team</button>
     <div class="n-stats">
         <span class="streak" id="n-streak">🔥 0</span>
         <span class="lv" id="n-lv">Lv 0</span>
@@ -375,6 +439,15 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
                 <div class="crew idle cr-opus" style="top:30px;left:25px"><div class="bubble">🗡️ debating...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Opus</div></div>
                 <div class="crew idle cr-codex" style="top:70px;left:65px"><div class="bubble">💻 coding...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Codex</div></div>
             </div>
+            <!-- MONEY MAKER — Isolated Vault (click to enter Money Maker mode) -->
+            <div class="s-room vault" id="room-money_maker" onclick="enterMoneyMakerMode()" style="cursor:pointer"><div class="floor" style="background-color:rgba(34,197,94,0.1)"></div><div class="r-name" style="color:var(--green)">Vault</div><div class="r-jp">金庫</div><div class="r-model" id="rm-money_maker">deepseek-r1:7b</div><div class="r-pips" id="rp-money_maker"></div>
+                <div class="furn big" style="top:18px;right:8px">💰</div><div class="furn" style="bottom:20px;left:10px">📈</div><div class="furn sm" style="top:40px;left:30px">💎</div><div class="furn sm" style="bottom:18px;right:12px">🎰</div>
+                <div class="crew idle cr-money" id="crew-money_maker" style="top:30px;left:40px"><div class="bubble">💰 analyzing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Money</div></div>
+            </div>
+            <!-- WAR ROOM — Council Chamber -->
+            <div class="s-room warroom" id="room-warroom"><div class="floor"></div><div class="r-name" style="color:var(--amber)">War Room</div><div class="r-jp">作戦会議室</div><div class="r-model" style="color:var(--dim)">all spiders</div><div class="r-pips" id="rp-warroom"></div>
+                <div class="furn big" style="top:50%;left:50%;transform:translate(-50%,-50%)">🕸️</div><div class="furn sm" style="top:16px;left:10px">🗡️</div><div class="furn sm" style="top:16px;right:10px">🛡️</div><div class="furn sm" style="bottom:16px;left:10px">📋</div><div class="furn sm" style="bottom:16px;right:10px">⚔️</div>
+            </div>
             <!-- LAB — DeepSeek R1 / Fallback Brain -->
             <div class="s-room fl-red" id="room-lab"><div class="floor"></div><div class="r-name" style="color:#ff6b6b">Lab</div><div class="r-jp">研究所</div><div class="r-model" id="rm-lab">deepseek-r1:7b</div><div class="r-pips" id="rp-lab"></div>
                 <div class="furn sm" style="top:18px;right:8px">🧪</div><div class="furn sm" style="bottom:18px;left:8px">🔬</div><div class="furn sm" style="top:40px;left:30px">📊</div>
@@ -411,6 +484,24 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
         <div class="ship-name">🕸 <b>Spider Web</b> // 蜘蛛の巣</div>
     </div>
 
+    <!-- Team Consultation Panel -->
+    <div class="team-panel" id="team-panel">
+        <div class="tp-header">
+            <span class="tp-title">🕷 Team Comms</span>
+            <div style="display:flex;gap:0.3rem">
+                <button class="tp-tab active" data-panel="comms" onclick="switchTeamTab('comms')" style="background:none;border:1px solid var(--border2);color:var(--dim);padding:0.1rem 0.4rem;font-size:0.5rem;cursor:pointer;border-radius:2px">Comms</button>
+                <button class="tp-tab" data-panel="terminal" onclick="switchTeamTab('terminal')" style="background:none;border:1px solid var(--border2);color:var(--dim);padding:0.1rem 0.4rem;font-size:0.5rem;cursor:pointer;border-radius:2px">Terminal</button>
+                <button class="tp-close" onclick="toggleTeamPanel()">✕</button>
+            </div>
+        </div>
+        <div class="tp-feed" id="tp-feed">
+            <div class="tp-msg spider-warroom"><div class="tp-name">System</div><div class="tp-text">Team panel active. Spider communications will appear here.</div></div>
+        </div>
+        <div class="tp-feed" id="tp-terminal" style="display:none;font-family:var(--font-code);font-size:0.7rem">
+            <div style="color:var(--dim);padding:0.4rem;font-size:0.55rem">Spider terminal output appears here...</div>
+        </div>
+    </div>
+
     <div class="chat-panel">
         <div class="chat-header">
             <span style="font-size:0.6rem;color:var(--dim);letter-spacing:1px;text-transform:uppercase;font-family:'Space Grotesk'">Chat</span>
@@ -427,21 +518,31 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 </div>
 
 <!-- Modal -->
+<!-- Money Maker mode indicators -->
+<div class="mm-badge">💰 VAULT MODE — Money Maker's Team Only</div>
+<div class="mm-exit" onclick="exitMoneyMakerMode()">✕ Exit Vault</div>
+
 <!-- Combo badge -->
 <div class="combo-badge" id="combo-badge">🔥 2x COMBO</div>
 
 <!-- Setup modal (first launch) -->
 <div class="modal-bg" id="setup-modal">
-    <div class="modal">
+    <div class="modal" style="max-width:500px">
         <h3>🕸 Spider Web — Setup</h3>
         <p style="font-size:0.65rem;color:var(--dim);margin-bottom:1rem;line-height:1.5">
-            API keys enable Opus code validation + Codex. Without them, everything runs locally.<br>
+            API keys unlock cloud spiders. Without them, everything runs locally on uncensored models.<br>
             <span style="color:var(--teal)">Keys are saved locally in .env — never sent anywhere.</span>
         </p>
-        <label style="font-size:0.5rem;color:var(--dim);letter-spacing:1px">ANTHROPIC API KEY <span style="color:var(--dim)">(for Opus)</span></label>
+        <label style="font-size:0.5rem;color:var(--dim);letter-spacing:1px">ANTHROPIC <span style="color:var(--teal)">(Coder — Claude Opus 4.6)</span></label>
         <input id="setup-anthropic" placeholder="sk-ant-..." />
-        <label style="font-size:0.5rem;color:var(--dim);letter-spacing:1px">OPENAI API KEY <span style="color:var(--dim)">(for Codex — optional)</span></label>
+        <label style="font-size:0.5rem;color:var(--dim);letter-spacing:1px">OPENAI <span style="color:var(--teal)">(Automator — GPT-5.4)</span></label>
         <input id="setup-openai" placeholder="sk-proj-..." />
+        <label style="font-size:0.5rem;color:var(--dim);letter-spacing:1px">GOOGLE <span style="color:var(--teal)">(Scholar — Gemini 3.1 Pro)</span></label>
+        <input id="setup-google" placeholder="AIza..." />
+        <label style="font-size:0.5rem;color:var(--dim);letter-spacing:1px">DEEPSEEK <span style="color:var(--teal)">(Reviewer — DeepSeek V3.2)</span></label>
+        <input id="setup-deepseek" placeholder="sk-..." />
+        <label style="font-size:0.5rem;color:var(--dim);letter-spacing:1px">XAI <span style="color:var(--teal)">(Oracle — Grok 4.20)</span></label>
+        <input id="setup-xai" placeholder="xai-..." />
         <div class="modal-btns">
             <button class="btn-g" onclick="closeSetup()">Skip (local only)</button>
             <button class="btn-p" onclick="saveSetup()">Save Keys</button>
@@ -517,9 +618,43 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
             </select>
         </fieldset>
 
+        <!-- Appearance -->
+        <fieldset style="border:1px solid var(--border);padding:1rem;border-radius:4px">
+            <legend style="color:var(--red);font-family:var(--font-heading);font-size:0.7rem;letter-spacing:1px;padding:0 0.5rem">APPEARANCE <span style="color:var(--dim)">(overridable by browser CSS)</span></legend>
+            <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">BODY FONT</label>
+            <select id="pref-font-body" onchange="previewFont('body',this.value)" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.5rem;margin-bottom:0.6rem;font-family:var(--font-code);font-size:0.8rem">
+                <option value="'Inter',sans-serif">Inter (default)</option>
+                <option value="'JetBrains Mono',monospace">JetBrains Mono</option>
+                <option value="'Space Grotesk',sans-serif">Space Grotesk</option>
+                <option value="system-ui,sans-serif">System UI</option>
+                <option value="'Fira Code',monospace">Fira Code</option>
+                <option value="'IBM Plex Mono',monospace">IBM Plex Mono</option>
+                <option value="monospace">Browser Monospace</option>
+                <option value="sans-serif">Browser Sans-Serif</option>
+            </select>
+            <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">CODE FONT</label>
+            <select id="pref-font-code" onchange="previewFont('code',this.value)" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.5rem;margin-bottom:0.6rem;font-family:var(--font-code);font-size:0.8rem">
+                <option value="'JetBrains Mono',monospace">JetBrains Mono (default)</option>
+                <option value="'Fira Code',monospace">Fira Code</option>
+                <option value="'IBM Plex Mono',monospace">IBM Plex Mono</option>
+                <option value="'Source Code Pro',monospace">Source Code Pro</option>
+                <option value="monospace">Browser Monospace</option>
+            </select>
+            <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">FONT SIZE <span id="font-size-val" style="color:var(--bone)">0.85rem</span></label>
+            <input type="range" id="pref-font-size" min="0.65" max="1.2" step="0.05" value="0.85" oninput="previewFontSize(this.value)" style="width:100%;margin-bottom:0.6rem;accent-color:var(--red)"/>
+            <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">COLOR SCHEME</label>
+            <div style="display:flex;gap:0.5rem;margin-bottom:0.6rem;flex-wrap:wrap">
+                <button class="color-swatch active" data-scheme="abyss" onclick="setColorScheme('abyss')" style="width:28px;height:28px;background:#080808;border:2px solid var(--red);border-radius:3px;cursor:pointer" title="Neon Abyss (default)"></button>
+                <button class="color-swatch" data-scheme="midnight" onclick="setColorScheme('midnight')" style="width:28px;height:28px;background:#0a0a1a;border:2px solid #4a6cf7;border-radius:3px;cursor:pointer" title="Midnight Blue"></button>
+                <button class="color-swatch" data-scheme="forest" onclick="setColorScheme('forest')" style="width:28px;height:28px;background:#080c08;border:2px solid #22c55e;border-radius:3px;cursor:pointer" title="Dark Forest"></button>
+                <button class="color-swatch" data-scheme="purple" onclick="setColorScheme('purple')" style="width:28px;height:28px;background:#0a080c;border:2px solid #a855f7;border-radius:3px;cursor:pointer" title="Purple Haze"></button>
+                <button class="color-swatch" data-scheme="ember" onclick="setColorScheme('ember')" style="width:28px;height:28px;background:#0c0808;border:2px solid #f59e0b;border-radius:3px;cursor:pointer" title="Ember"></button>
+            </div>
+        </fieldset>
+
         <!-- Models -->
         <fieldset style="border:1px solid var(--border);padding:1rem;border-radius:4px">
-            <legend style="color:var(--red);font-family:'Space Grotesk';font-size:0.7rem;letter-spacing:1px;padding:0 0.5rem">MODELS <span style="color:var(--dim)">(blank = use default)</span></legend>
+            <legend style="color:var(--red);font-family:var(--font-heading);font-size:0.7rem;letter-spacing:1px;padding:0 0.5rem">MODELS <span style="color:var(--dim)">(blank = use default)</span></legend>
             <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">SCHOLAR MODEL</label>
             <input id="pref-m-scholar" placeholder="qwen2.5:7b" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.5rem;margin-bottom:0.6rem;font-family:'JetBrains Mono';font-size:0.8rem"/>
             <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">AUTOMATOR MODEL</label>
@@ -555,8 +690,8 @@ function go(t){
 }
 
 // Ship layout
-const DL={cockpit:{x:10,y:110,w:100,h:100},scholar:{x:150,y:10,w:130,h:100},oracle:{x:150,y:210,w:130,h:100},ops:{x:310,y:100,w:110,h:110},automator:{x:460,y:10,w:120,h:100},code_team:{x:460,y:210,w:120,h:100},lab:{x:600,y:110,w:110,h:100}};
-const CONNS=[['cockpit','scholar'],['cockpit','oracle'],['scholar','ops'],['oracle','ops'],['ops','automator'],['ops','code_team'],['ops','lab'],['lab','automator'],['lab','code_team']];
+const DL={cockpit:{x:10,y:120,w:90,h:80},scholar:{x:140,y:10,w:120,h:85},oracle:{x:140,y:225,w:120,h:85},warroom:{x:300,y:95,w:120,h:120},automator:{x:460,y:10,w:110,h:85},code_team:{x:460,y:225,w:110,h:85},lab:{x:600,y:120,w:100,h:80},money_maker:{x:600,y:0,w:110,h:80}};
+const CONNS=[['cockpit','scholar'],['cockpit','oracle'],['scholar','warroom'],['oracle','warroom'],['warroom','automator'],['warroom','code_team'],['warroom','lab'],['lab','automator'],['lab','code_team']];
 let SL={};let editing=false;
 
 function loadSL(){const s=localStorage.getItem('sw-layout');if(s)try{SL=JSON.parse(s);return}catch(e){}SL=JSON.parse(JSON.stringify(DL))}
@@ -601,18 +736,74 @@ function initDrag(){const h=document.getElementById('hull');if(!h)return;h.addEv
 function initStars(){const el=document.getElementById('stars');if(!el)return;let h='';for(let i=0;i<60;i++){const x=Math.random()*100,y=Math.random()*100,s=Math.random()+0.5,d=Math.random()*5;h+=`<div class="star" style="left:${x}%;top:${y}%;width:${s}px;height:${s}px;animation-delay:${d}s"></div>`}el.innerHTML=h}
 
 // Agent walk system
-const HOME_ROOM={scholar:'scholar',oracle:'oracle',automator:'automator'};
+const HOME_ROOM={scholar:'scholar',oracle:'oracle',automator:'automator',money_maker:'money_maker'};
 function rc(id){const r=SL[id];return r?{x:r.x+r.w/2,y:r.y+r.h/2}:{x:360,y:160}}
 function bfs(from,to){if(from===to)return[to];const adj={};for(const[a,b]of CONNS){(adj[a]=adj[a]||[]).push(b);(adj[b]=adj[b]||[]).push(a)}const q=[[from,[from]]],vis=new Set([from]);while(q.length){const[n,p]=q.shift();for(const nb of(adj[n]||[])){if(vis.has(nb))continue;const np=[...p,nb];if(nb===to)return np;vis.add(nb);q.push([nb,np])}}return[from,to]}
 function walkTo(el,wps,cb){if(!el||!wps.length)return;el.classList.remove('idle','working');el.classList.add('walking');const hull=document.getElementById('hull');if(el.parentElement!==hull){const hr=hull.getBoundingClientRect(),cr=el.getBoundingClientRect();el.style.position='absolute';el.style.left=(cr.left-hr.left)+'px';el.style.top=(cr.top-hr.top)+'px';hull.appendChild(el)}let wi=0;const SPD=1.8;(function step(){if(wi>=wps.length){el.classList.remove('walking');el.classList.add('working');if(cb)cb();return}const t=wps[wi],cx=parseFloat(el.style.left)||0,cy=parseFloat(el.style.top)||0,dx=t.x-cx,dy=t.y-cy,d=Math.sqrt(dx*dx+dy*dy);if(d<SPD*2){el.style.left=t.x+'px';el.style.top=t.y+'px';wi++;if(Math.random()<0.3){const fp=document.createElement('div');fp.className='footprint';fp.style.left=(t.x+10)+'px';fp.style.top=(t.y+34)+'px';hull.appendChild(fp);setTimeout(()=>fp.remove(),1500)}}else{el.style.left=(cx+dx/d*SPD)+'px';el.style.top=(cy+dy/d*SPD)+'px'}requestAnimationFrame(step)})()}
 function dispatch(agent,task){const el=document.getElementById('crew-'+agent);if(!el)return;const b=el.querySelector('.bubble');if(b)b.textContent=task||'working...';const path=bfs(HOME_ROOM[agent]||agent,'ops');walkTo(el,path.map(r=>rc(r)),()=>{if(b)b.textContent=task;setTimeout(()=>{if(b)b.textContent='☕ done';const hp=bfs('ops',HOME_ROOM[agent]||agent);walkTo(el,hp.map(r=>rc(r)),()=>{el.classList.remove('working','walking');el.classList.add('idle');if(b)b.textContent=''})},10000)})}
 
+// Team panel toggle
+function toggleTeamPanel(){
+    const panel=document.getElementById('team-panel');
+    const btn=document.getElementById('team-btn');
+    panel.classList.toggle('open');
+    btn.classList.toggle('active');
+    localStorage.setItem('sw-team-panel',panel.classList.contains('open')?'1':'0');
+}
+function addTeamMsg(spider, text){
+    const feed=document.getElementById('tp-feed');
+    if(!feed)return;
+    const NAMES={scholar:'Scholar',oracle:'Oracle',automator:'Automator',coder:'Coder',
+        code_team:'Code Team',reviewer:'Reviewer',cockpit:'Opus',lab:'R1',warroom:'War Room',
+        money_maker:'Money Maker'};
+    const msg=document.createElement('div');
+    msg.className='tp-msg spider-'+spider;
+    msg.innerHTML=`<div class="tp-name">${NAMES[spider]||spider}</div><div class="tp-text">${text}</div>`;
+    feed.appendChild(msg);
+    feed.scrollTop=feed.scrollHeight;
+    // Keep last 50 messages
+    while(feed.children.length>50)feed.removeChild(feed.firstChild);
+}
+// Team panel tab switching
+function switchTeamTab(tab){
+    document.getElementById('tp-feed').style.display=tab==='comms'?'':'none';
+    document.getElementById('tp-terminal').style.display=tab==='terminal'?'':'none';
+    document.querySelectorAll('.tp-tab').forEach(b=>b.classList.toggle('active',b.dataset.panel===tab));
+}
+function addTerminalLine(spider, cmd, output, isError){
+    const term=document.getElementById('tp-terminal');
+    if(!term)return;
+    const COLORS={scholar:'var(--teal)',oracle:'var(--purple)',automator:'var(--amber)',
+        coder:'var(--green)',money_maker:'var(--green)',reviewer:'var(--red)'};
+    const color=COLORS[spider]||'var(--dim)';
+    const line=document.createElement('div');
+    line.style.cssText=`padding:0.2rem 0.4rem;border-bottom:1px solid var(--border2);${isError?'color:var(--red)':''}`;
+    if(cmd){
+        line.innerHTML=`<span style="color:${color};font-weight:600">${spider}$</span> <span style="color:var(--bone)">${cmd}</span>`;
+    } else if(output){
+        line.innerHTML=`<span style="color:var(--dim)">${output.replace(/</g,'&lt;').slice(0,500)}</span>`;
+    }
+    term.appendChild(line);
+    term.scrollTop=term.scrollHeight;
+    while(term.children.length>100)term.removeChild(term.firstChild);
+}
+
+// Restore team panel state
+if(localStorage.getItem('sw-team-panel')==='1'){
+    document.getElementById('team-panel')?.classList.add('open');
+    document.getElementById('team-btn')?.classList.add('active');
+}
+
 // Spider bubble updates on ship
 function updateSpiderBubble(spider, text){
+    // Also send to team panel
+    addTeamMsg(spider, text);
     // Map spider names to crew element IDs
     const MAP={
         scholar:'crew-scholar',oracle:'crew-oracle',automator:'crew-automator',
+        money_maker:'crew-money_maker',
         code_team:'room-code_team',cockpit:'room-cockpit',
+        coder:'room-code_team',reviewer:'room-lab',warroom:'room-warroom',
     };
     // Try crew element first (has .bubble)
     const crewId=MAP[spider];
@@ -691,7 +882,7 @@ async function loadStats(flash){
 }
 
 // Agents
-async function loadAgents(){try{const r=await fetch(`${A}/api/agents`);const d=await r.json();let gm='';try{const s=await(await fetch(`${A}/api/agents/status`)).json();gm=s.gpu?.tracked_model||''}catch(e){}['scholar','automator','oracle'].forEach(n=>{const a=d.agents.find(x=>x.name===n);if(!a)return;const el=document.getElementById('rm-'+n);if(el)el.textContent=a.local_model;const pp=document.getElementById('rp-'+n);const act=gm&&a.local_model===gm;if(pp)pp.innerHTML=act?'<div class="pip on"></div><div class="pip on"></div><div class="pip on"></div>':'<div class="pip"></div><div class="pip"></div><div class="pip"></div>';const rm=document.getElementById('room-'+n);if(rm)rm.classList.toggle('active',act);const cr=document.getElementById('crew-'+n);if(cr){cr.classList.toggle('working',act);cr.classList.toggle('idle',!act)}})}catch(e){}}
+async function loadAgents(){try{const r=await fetch(`${A}/api/agents`);const d=await r.json();let gm='';try{const s=await(await fetch(`${A}/api/agents/status`)).json();gm=s.gpu?.tracked_model||''}catch(e){}['scholar','automator','oracle','money_maker'].forEach(n=>{const a=d.agents.find(x=>x.name===n);if(!a)return;const el=document.getElementById('rm-'+n);if(el)el.textContent=a.local_model;const pp=document.getElementById('rp-'+n);const act=gm&&a.local_model===gm;if(pp)pp.innerHTML=act?'<div class="pip on"></div><div class="pip on"></div><div class="pip on"></div>':'<div class="pip"></div><div class="pip"></div><div class="pip"></div>';const rm=document.getElementById('room-'+n);if(rm)rm.classList.toggle('active',act);const cr=document.getElementById('crew-'+n);if(cr){cr.classList.toggle('working',act);cr.classList.toggle('idle',!act)}})}catch(e){}}
 
 // Models
 async function loadModels(){try{const r=await fetch(`${A}/api/models`);const d=await r.json();document.getElementById('m-tbody').innerHTML=d.models.map(m=>{const gb=(m.size/1073741824).toFixed(1);const dt=m.details||{};return`<tr><td class="m-name">${m.name}</td><td>${gb} GB</td><td style="color:var(--dim)">${dt.family||'—'}</td><td style="color:var(--dim)">${dt.parameter_size||'—'}</td><td class="m-asgn">${m.assigned_to||'—'}</td><td><button class="m-btn" onclick="openM('${m.name}')">Assign</button></td></tr>`}).join('')}catch(e){}}
@@ -713,6 +904,7 @@ async function send(){
     try{
         const params=new URLSearchParams({message:msg});
         if(sid)params.set('session_id',sid);
+        if(moneyMakerMode)params.set('force_agent','money_maker');
         const resp=await fetch(`${A}/api/chat/stream?${params}`);
         const reader=resp.body.getReader();
         const decoder=new TextDecoder();
@@ -730,10 +922,51 @@ async function send(){
                 if(!line.startsWith('data:'))continue;
                 let data;try{data=JSON.parse(line.slice(5).trim())}catch(e){continue}
 
+                if(curEvent==='approve'){
+                    // Command approval request — show in team panel + chat
+                    const level=data.level, spider=data.spider, command=data.command;
+                    const icon=level==='privileged'?'🔐':'🔒';
+                    const label=level==='privileged'?'PRIVILEGED':'LOCAL';
+                    addTeamMsg(spider, `${icon} ${label}: ${command}`);
+                    addTerminalLine(spider, `[APPROVAL NEEDED] ${command}`);
+                    continue;
+                }
+                if(curEvent==='exec'){
+                    // Command execution — show in team panel + terminal tab
+                    const action=data.action, spider=data.spider, detail=data.detail;
+                    const EXEC_ICONS={start:'▶️',stdout:'📄',error:'❌',timeout:'⏱️',done:'✅'};
+                    const icon=EXEC_ICONS[action]||'🔧';
+                    // Comms tab
+                    if(action==='start'){
+                        addTeamMsg(spider, `${icon} EXECUTING: ${detail}`);
+                        addTerminalLine(spider, detail);
+                    } else if(action==='stdout'){
+                        addTeamMsg(spider, `${icon} Output: ${detail.slice(0,200)}`);
+                        addTerminalLine(spider, null, detail);
+                    } else if(action==='error'){
+                        addTeamMsg(spider, `${icon} ERROR: ${detail}`);
+                        addTerminalLine(spider, null, `ERROR: ${detail}`, true);
+                    } else if(action==='done'){
+                        addTeamMsg(spider, `${icon} ${detail}`);
+                        addTerminalLine(spider, null, detail);
+                    } else if(action==='timeout'){
+                        addTeamMsg(spider, `${icon} TIMEOUT: ${detail}`);
+                        addTerminalLine(spider, null, `TIMEOUT: ${detail}`, true);
+                    }
+                    // Pulse the spider's room
+                    const roomEl=document.getElementById('room-'+spider);
+                    if(roomEl){roomEl.classList.add('active');setTimeout(()=>roomEl.classList.remove('active'),3000)}
+                    continue;
+                }
                 if(curEvent==='spider'){
                     const spider=data.spider;
                     const text=data.text;
                     updateSpiderBubble(spider,text);
+                    // Activate War Room during council
+                    if(spider==='warroom'){
+                        activateWarRoom(text.includes('Convening')||text.includes('debate'));
+                        if(text.includes('complete'))setTimeout(()=>activateWarRoom(false),3000);
+                    }
                     // Pulse room while loading
                     const roomEl=document.getElementById('room-'+spider);
                     if(roomEl){
@@ -807,7 +1040,11 @@ function addM(r,h){const b=document.getElementById('chat-msgs');const e=document
 function scr(){const b=document.getElementById('chat-msgs');requestAnimationFrame(()=>b.scrollTop=b.scrollHeight)}
 function fmt(t){
     return t
-        .replace(/!\[([^\]]*)\]\(([^)]+)\)/g,'<img src="$2" alt="$1" style="max-width:100%;border-radius:4px;margin:0.5rem 0;border:1px solid var(--border)" />')
+        .replace(/!\[([^\]]*)\]\(([^)]+)\)/g,(m,alt,url)=>{
+            if(!/^https?:\/\//i.test(url)&&!url.startsWith('/api/'))return`[image: ${alt}]`;
+            const safeAlt=alt.replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+            return`<img src="${url}" alt="${safeAlt}" style="max-width:100%;border-radius:4px;margin:0.5rem 0;border:1px solid var(--border)" />`;
+        })
         .replace(/```(\w*)\n([\s\S]*?)```/g,(m,lang,code)=>{
             const escaped=code.replace(/</g,'&lt;').replace(/>/g,'&gt;');
             const id='cp'+Math.random().toString(36).slice(2,8);
@@ -977,15 +1214,21 @@ function closeSetup(){
     localStorage.setItem('sw-setup-skipped','1');
 }
 async function saveSetup(){
-    const ak=document.getElementById('setup-anthropic').value.trim();
-    const ok=document.getElementById('setup-openai').value.trim();
-    if(!ak&&!ok){closeSetup();return}
+    const keys={
+        anthropic_key:document.getElementById('setup-anthropic').value.trim(),
+        openai_key:document.getElementById('setup-openai').value.trim(),
+        google_key:document.getElementById('setup-google').value.trim(),
+        deepseek_key:document.getElementById('setup-deepseek').value.trim(),
+        xai_key:document.getElementById('setup-xai').value.trim(),
+    };
+    if(!Object.values(keys).some(v=>v)){closeSetup();return}
     try{
-        await fetch(`${A}/api/config/keys`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({anthropic_key:ak,openai_key:ok})});
+        await fetch(`${A}/api/config/keys`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(keys)});
         document.getElementById('setup-modal').classList.remove('show');
-        // Show restart notice
+        checkSleepingSpiders();
         const msgs=document.getElementById('chat-msgs');
-        msgs.innerHTML+='<div class="msg assistant"><div class="tag system">setup</div><div class="msg-body">Keys saved. <strong>Restart the server</strong> to enable Opus validation: <code>hub serve</code></div></div>';
+        const count=Object.values(keys).filter(v=>v).length;
+        msgs.innerHTML+='<div class="msg assistant"><div class="tag system">setup</div><div class="msg-body">'+count+' key(s) saved. <strong>Restart the server</strong> to activate cloud spiders: <code>hub serve</code></div></div>';
     }catch(e){alert('Failed to save: '+e.message)}
 }
 
@@ -1039,8 +1282,99 @@ async function savePrefs(){
     }catch(e){alert('Failed: '+e.message)}
 }
 
+// ===== MONEY MAKER MODE =====
+let moneyMakerMode=false;
+function enterMoneyMakerMode(){
+    moneyMakerMode=true;
+    document.body.classList.add('mm-mode');
+    const room=document.getElementById('room-money_maker');
+    room.classList.add('active');
+    document.getElementById('chat-in').placeholder='💰 Ask Money Maker...';
+    document.getElementById('chat-in').focus();
+    const header=document.querySelector('.chat-header span');
+    if(header)header.innerHTML='💰 <span style="color:var(--green)">Money Maker</span>';
+    addTeamMsg('money_maker','User entered the Vault. Only Money Maker\\'s team responds.');
+    // Add welcome message if chat is fresh
+    const msgs=document.getElementById('chat-msgs');
+    const existing=msgs.querySelectorAll('.msg');
+    if(existing.length<=1){
+        addM('assistant','<div class="tag" style="color:var(--green)">money maker</div><div class="msg-body">💰 <strong>Vault mode active.</strong> I\\'m Money Maker — your financial intelligence operator. My research spiders are already scanning the markets. What do you need?</div>');
+    }
+}
+function exitMoneyMakerMode(){
+    moneyMakerMode=false;
+    document.body.classList.remove('mm-mode');
+    const room=document.getElementById('room-money_maker');
+    room.classList.remove('active');
+    document.getElementById('chat-in').placeholder='何でも聞いて...';
+    const header=document.querySelector('.chat-header span');
+    if(header)header.innerHTML='Chat';
+    addTeamMsg('money_maker','User exited the Vault. Normal routing resumed.');
+}
+
+// ===== APPEARANCE SYSTEM =====
+const COLOR_SCHEMES={
+    abyss:{bg:'#080808',bg2:'#0e0e0e',red:'#c41e3a',purple:'#7b2d8b',teal:'#2dd4bf',amber:'#f59e0b',green:'#22c55e'},
+    midnight:{bg:'#06060f',bg2:'#0a0a1a',red:'#4a6cf7',purple:'#818cf8',teal:'#38bdf8',amber:'#60a5fa',green:'#34d399'},
+    forest:{bg:'#060906',bg2:'#0a0f0a',red:'#22c55e',purple:'#4ade80',teal:'#2dd4bf',amber:'#86efac',green:'#16a34a'},
+    purple:{bg:'#08060a',bg2:'#0e0a12',red:'#a855f7',purple:'#c084fc',teal:'#e879f9',amber:'#d946ef',green:'#8b5cf6'},
+    ember:{bg:'#0a0706',bg2:'#100c08',red:'#f59e0b',purple:'#f97316',teal:'#fbbf24',amber:'#ef4444',green:'#fb923c'},
+};
+function setColorScheme(name){
+    const s=COLOR_SCHEMES[name];if(!s)return;
+    const r=document.documentElement;
+    r.style.setProperty('--bg',s.bg);r.style.setProperty('--bg2',s.bg2);
+    r.style.setProperty('--red',s.red);r.style.setProperty('--purple',s.purple);
+    r.style.setProperty('--teal',s.teal);r.style.setProperty('--amber',s.amber);r.style.setProperty('--green',s.green);
+    r.style.setProperty('--red-dim',s.red.replace(')',',0.12)').replace('#',`rgba(${parseInt(s.red.slice(1,3),16)},${parseInt(s.red.slice(3,5),16)},${parseInt(s.red.slice(5,7),16)},0.12)`));
+    r.style.setProperty('--red-glow',s.red.replace(')',',0.25)').replace('#',`rgba(${parseInt(s.red.slice(1,3),16)},${parseInt(s.red.slice(3,5),16)},${parseInt(s.red.slice(5,7),16)},0.25)`));
+    document.querySelectorAll('.color-swatch').forEach(b=>b.classList.toggle('active',b.dataset.scheme===name));
+    localStorage.setItem('sw-color-scheme',name);
+}
+function previewFont(type,val){
+    document.documentElement.style.setProperty(type==='body'?'--font-body':'--font-code',val);
+    localStorage.setItem('sw-font-'+type,val);
+}
+function previewFontSize(val){
+    document.documentElement.style.setProperty('--font-size-base',val+'rem');
+    document.getElementById('font-size-val').textContent=val+'rem';
+    localStorage.setItem('sw-font-size',val);
+}
+// Restore saved appearance
+(function(){
+    const scheme=localStorage.getItem('sw-color-scheme');if(scheme)setColorScheme(scheme);
+    const fb=localStorage.getItem('sw-font-body');if(fb){document.documentElement.style.setProperty('--font-body',fb);const sel=document.getElementById('pref-font-body');if(sel)sel.value=fb}
+    const fc=localStorage.getItem('sw-font-code');if(fc){document.documentElement.style.setProperty('--font-code',fc);const sel=document.getElementById('pref-font-code');if(sel)sel.value=fc}
+    const fs=localStorage.getItem('sw-font-size');if(fs){document.documentElement.style.setProperty('--font-size-base',fs+'rem');const sl=document.getElementById('pref-font-size');if(sl)sl.value=fs;const lbl=document.getElementById('font-size-val');if(lbl)lbl.textContent=fs+'rem'}
+})();
+
+// Sleeping spiders — check cloud API key status
+async function checkSleepingSpiders(){
+    try{
+        const r=await fetch(`${A}/api/config`);
+        const d=await r.json();
+        const CLOUD_ROOMS={
+            'room-cockpit':'anthropic','room-code_team':'anthropic',
+            'room-scholar':'google','room-automator':'openai',
+            'room-oracle':'xai',
+        };
+        for(const[roomId,provider]of Object.entries(CLOUD_ROOMS)){
+            const el=document.getElementById(roomId);
+            if(!el)continue;
+            const hasKey=d['has_'+provider];
+            el.classList.toggle('sleeping',!hasKey);
+        }
+    }catch(e){}
+}
+
+// Activate War Room during council sessions
+function activateWarRoom(active){
+    const wr=document.getElementById('room-warroom');
+    if(wr)wr.classList.toggle('active',active);
+}
+
 // Init
-loadSL();applySL();initDrag();initStars();loadStats();loadAgents();loadChat();checkSetup();
+loadSL();applySL();initDrag();initStars();loadStats();loadAgents();loadChat();checkSetup();checkSleepingSpiders();
 </script>
 </body>
 </html>

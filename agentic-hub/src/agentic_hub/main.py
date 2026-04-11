@@ -30,6 +30,14 @@ async def lifespan(app: FastAPI):
     """Startup/shutdown lifecycle."""
     logger.info("Spider Web starting up...")
 
+    # System crawl — first launch or stale profile
+    try:
+        from agentic_hub.core.system_profile import ensure_profile, get_system_context
+        profile = ensure_profile()
+        logger.info("System: %s", get_system_context())
+    except Exception as e:
+        logger.warning(f"System profile failed (non-fatal): {e}")
+
     # Verify Ollama is reachable
     ollama = get_ollama()
     try:
@@ -58,9 +66,27 @@ async def lifespan(app: FastAPI):
             logger.warning(f"Auto-index failed (non-fatal): {e}")
     asyncio.create_task(_auto_index())
 
+    # Start Money Maker's 24/7 research daemon
+    try:
+        from agentic_hub.core.market_daemon import start_daemon
+        await start_daemon()
+        logger.info("Money Maker research daemon started — 24/7 market intelligence active")
+    except Exception as e:
+        logger.warning(f"Market daemon failed to start (non-fatal): {e}")
+
+    # Start idle research daemon — spiders work while you rest
+    try:
+        from agentic_hub.core.idle_daemon import start_idle_daemon
+        await start_idle_daemon()
+        logger.info("Idle research daemon started — spiders research your projects when idle")
+    except Exception as e:
+        logger.warning(f"Idle daemon failed to start (non-fatal): {e}")
+
     yield
 
     # Cleanup
+    from agentic_hub.core.sandbox import get_shell
+    await get_shell().close()
     await ollama.close()
     logger.info("Spider Web shut down.")
 
@@ -74,7 +100,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=["http://localhost:8420", "http://127.0.0.1:8420"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -102,6 +128,9 @@ async def get_config():
     return {
         "has_anthropic": bool(s.anthropic_api_key),
         "has_openai": bool(s.openai_api_key),
+        "has_google": bool(s.google_api_key),
+        "has_deepseek": bool(s.deepseek_api_key),
+        "has_xai": bool(s.xai_api_key),
         "mode": "full" if s.anthropic_api_key else "local-only",
     }
 
@@ -109,27 +138,43 @@ async def get_config():
 class KeysRequest(BaseModel):
     anthropic_key: str = ""
     openai_key: str = ""
+    google_key: str = ""
+    deepseek_key: str = ""
+    xai_key: str = ""
 
 
 @app.post("/api/config/keys")
 async def save_keys(req: KeysRequest):
-    """Save API keys to .env (first-launch setup from web UI)."""
+    """Save API keys to .env — validates format before saving."""
+    import re as _re
+    # SECURITY: validate key format to prevent injection
+    KEY_FORMATS = {
+        "ANTHROPIC_API_KEY": (req.anthropic_key, r"^sk-ant-"),
+        "OPENAI_API_KEY": (req.openai_key, r"^sk-"),
+        "GOOGLE_API_KEY": (req.google_key, r"^AIza"),
+        "DEEPSEEK_API_KEY": (req.deepseek_key, r"^sk-"),
+        "XAI_API_KEY": (req.xai_key, r"^xai-"),
+    }
     env_path = Path(__file__).parent.parent.parent / ".env"
     try:
         content = env_path.read_text() if env_path.exists() else ""
-        import re
-        if req.anthropic_key:
-            if "ANTHROPIC_API_KEY=" in content:
-                content = re.sub(r"ANTHROPIC_API_KEY=.*", f"ANTHROPIC_API_KEY={req.anthropic_key}", content)
-            else:
-                content += f"\nANTHROPIC_API_KEY={req.anthropic_key}\n"
-        if req.openai_key:
-            if "OPENAI_API_KEY=" in content:
-                content = re.sub(r"OPENAI_API_KEY=.*", f"OPENAI_API_KEY={req.openai_key}", content)
-            else:
-                content += f"\nOPENAI_API_KEY={req.openai_key}\n"
+        KEY_MAP = {}
+        for env_name, (key_val, pattern) in KEY_FORMATS.items():
+            if key_val:
+                if not _re.match(pattern, key_val):
+                    return {"status": "error", "message": f"Invalid format for {env_name}"}
+                if not _re.match(r"^[A-Za-z0-9_\-]+$", key_val):
+                    return {"status": "error", "message": f"Invalid characters in {env_name}"}
+                KEY_MAP[env_name] = key_val
+        for env_name, key_val in KEY_MAP.items():
+            if key_val:
+                if f"{env_name}=" in content:
+                    content = re.sub(rf"{env_name}=.*", f"{env_name}={key_val}", content)
+                else:
+                    content += f"\n{env_name}={key_val}\n"
         env_path.write_text(content)
-        return {"status": "ok", "message": "Keys saved. Restart server to apply."}
+        saved = sum(1 for v in KEY_MAP.values() if v)
+        return {"status": "ok", "message": f"{saved} key(s) saved. Restart server to apply."}
     except Exception as e:
         return {"status": "error", "message": str(e)}
 
@@ -152,11 +197,16 @@ async def save_preferences(request: Request):
 
 @app.get("/api/images/{filename}")
 async def serve_image(filename: str):
-    """Serve generated images."""
-    img_path = Path(__file__).parent.parent.parent / "data" / "images" / filename
-    if img_path.exists():
-        return FileResponse(img_path, media_type="image/png")
-    return {"error": "not found"}
+    """Serve generated images — path traversal protected."""
+    from fastapi import HTTPException
+    base = (Path(__file__).parent.parent.parent / "data" / "images").resolve()
+    img_path = (base / filename).resolve()
+    if not img_path.is_relative_to(base) or not img_path.exists():
+        raise HTTPException(status_code=403, detail="Forbidden")
+    suffix = img_path.suffix.lower().lstrip(".")
+    media = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
+             "gif": "image/gif", "webp": "image/webp"}.get(suffix, "application/octet-stream")
+    return FileResponse(img_path, media_type=media)
 
 
 @app.get("/")

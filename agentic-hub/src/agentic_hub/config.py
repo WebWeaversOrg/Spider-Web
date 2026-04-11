@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     google_api_key: str = ""
     deepseek_api_key: str = ""
+    xai_api_key: str = ""
 
     # Ollama
     ollama_base_url: str = "http://localhost:11434"
@@ -29,7 +30,7 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6380/0"
 
     # Server
-    hub_host: str = "0.0.0.0"
+    hub_host: str = "127.0.0.1"  # SECURITY: localhost only. Use --host 0.0.0.0 to expose.
     hub_port: int = 8420
 
     # Model overrides (take precedence over models.yaml)
