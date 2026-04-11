@@ -732,13 +732,49 @@ body.mm-mode .mm-exit{display:block}
             </select>
             <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">FONT SIZE <span id="font-size-val" style="color:var(--bone)">0.85rem</span></label>
             <input type="range" id="pref-font-size" min="0.65" max="1.2" step="0.05" value="0.85" oninput="previewFontSize(this.value)" style="width:100%;margin-bottom:0.6rem;accent-color:var(--red)"/>
-            <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">COLOR SCHEME</label>
+            <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">COLOR SCHEME — PRESETS</label>
             <div style="display:flex;gap:0.5rem;margin-bottom:0.6rem;flex-wrap:wrap">
                 <button class="color-swatch active" data-scheme="abyss" onclick="setColorScheme('abyss')" style="width:28px;height:28px;background:#080808;border:2px solid var(--red);border-radius:3px;cursor:pointer" title="Neon Abyss (default)"></button>
                 <button class="color-swatch" data-scheme="midnight" onclick="setColorScheme('midnight')" style="width:28px;height:28px;background:#0a0a1a;border:2px solid #4a6cf7;border-radius:3px;cursor:pointer" title="Midnight Blue"></button>
                 <button class="color-swatch" data-scheme="forest" onclick="setColorScheme('forest')" style="width:28px;height:28px;background:#080c08;border:2px solid #22c55e;border-radius:3px;cursor:pointer" title="Dark Forest"></button>
                 <button class="color-swatch" data-scheme="purple" onclick="setColorScheme('purple')" style="width:28px;height:28px;background:#0a080c;border:2px solid #a855f7;border-radius:3px;cursor:pointer" title="Purple Haze"></button>
                 <button class="color-swatch" data-scheme="ember" onclick="setColorScheme('ember')" style="width:28px;height:28px;background:#0c0808;border:2px solid #f59e0b;border-radius:3px;cursor:pointer" title="Ember"></button>
+            </div>
+            <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px;margin-top:0.4rem">CUSTOM COLORS — <span style="color:var(--bone)">hex input or color picker</span></label>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;margin-top:0.4rem">
+                <div style="display:flex;align-items:center;gap:0.4rem">
+                    <input type="color" id="cc-primary" value="#c41e3a" onchange="applyCustomColor('red',this.value)" style="width:28px;height:28px;border:none;background:none;cursor:pointer;padding:0">
+                    <input id="ch-primary" value="#c41e3a" oninput="syncColorInput('red','primary',this.value)" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.3rem;font-family:var(--font-code);font-size:0.7rem" placeholder="#c41e3a">
+                    <span style="font-size:0.5rem;color:var(--dim);white-space:nowrap">Primary</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:0.4rem">
+                    <input type="color" id="cc-accent" value="#7b2d8b" onchange="applyCustomColor('purple',this.value)" style="width:28px;height:28px;border:none;background:none;cursor:pointer;padding:0">
+                    <input id="ch-accent" value="#7b2d8b" oninput="syncColorInput('purple','accent',this.value)" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.3rem;font-family:var(--font-code);font-size:0.7rem" placeholder="#7b2d8b">
+                    <span style="font-size:0.5rem;color:var(--dim);white-space:nowrap">Accent</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:0.4rem">
+                    <input type="color" id="cc-bg" value="#080808" onchange="applyCustomColor('bg',this.value)" style="width:28px;height:28px;border:none;background:none;cursor:pointer;padding:0">
+                    <input id="ch-bg" value="#080808" oninput="syncColorInput('bg','bg',this.value)" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.3rem;font-family:var(--font-code);font-size:0.7rem" placeholder="#080808">
+                    <span style="font-size:0.5rem;color:var(--dim);white-space:nowrap">Background</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:0.4rem">
+                    <input type="color" id="cc-text" value="#e8e0d4" onchange="applyCustomColor('bone',this.value)" style="width:28px;height:28px;border:none;background:none;cursor:pointer;padding:0">
+                    <input id="ch-text" value="#e8e0d4" oninput="syncColorInput('bone','text',this.value)" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.3rem;font-family:var(--font-code);font-size:0.7rem" placeholder="#e8e0d4">
+                    <span style="font-size:0.5rem;color:var(--dim);white-space:nowrap">Text</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:0.4rem">
+                    <input type="color" id="cc-success" value="#22c55e" onchange="applyCustomColor('green',this.value)" style="width:28px;height:28px;border:none;background:none;cursor:pointer;padding:0">
+                    <input id="ch-success" value="#22c55e" oninput="syncColorInput('green','success',this.value)" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.3rem;font-family:var(--font-code);font-size:0.7rem" placeholder="#22c55e">
+                    <span style="font-size:0.5rem;color:var(--dim);white-space:nowrap">Success</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:0.4rem">
+                    <input type="color" id="cc-warning" value="#f59e0b" onchange="applyCustomColor('amber',this.value)" style="width:28px;height:28px;border:none;background:none;cursor:pointer;padding:0">
+                    <input id="ch-warning" value="#f59e0b" oninput="syncColorInput('amber','warning',this.value)" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.3rem;font-family:var(--font-code);font-size:0.7rem" placeholder="#f59e0b">
+                    <span style="font-size:0.5rem;color:var(--dim);white-space:nowrap">Warning</span>
+                </div>
+            </div>
+            <div style="display:flex;gap:0.5rem;margin-top:0.5rem;justify-content:flex-end">
+                <button class="btn-g" onclick="resetCustomColors()" style="font-size:0.6rem;padding:0.3rem 0.6rem">Reset to preset</button>
             </div>
         </fieldset>
 
@@ -1422,6 +1458,82 @@ function setColorScheme(name){
     document.querySelectorAll('.color-swatch').forEach(b=>b.classList.toggle('active',b.dataset.scheme===name));
     localStorage.setItem('sw-color-scheme',name);
 }
+// Custom color system — hex input + color picker, applies across entire theme
+function applyCustomColor(cssVar, hex){
+    if(!/^#[0-9a-fA-F]{6}$/.test(hex))return;
+    const r=document.documentElement;
+    r.style.setProperty('--'+cssVar, hex);
+    // Derive dim/glow variants for primary color
+    if(cssVar==='red'){
+        const [rv,gv,bv]=[parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)];
+        r.style.setProperty('--red-dim',`rgba(${rv},${gv},${bv},0.12)`);
+        r.style.setProperty('--red-glow',`rgba(${rv},${gv},${bv},0.25)`);
+        r.style.setProperty('--border',`rgba(${rv},${gv},${bv},0.1)`);
+    }
+    if(cssVar==='bg'){
+        // Derive bg2 (slightly lighter)
+        const [rv,gv,bv]=[parseInt(hex.slice(1,3),16),parseInt(hex.slice(3,5),16),parseInt(hex.slice(5,7),16)];
+        const bg2='#'+[rv+6,gv+6,bv+6].map(v=>Math.min(255,v).toString(16).padStart(2,'0')).join('');
+        r.style.setProperty('--bg2',bg2);
+        const card='#'+[rv+9,gv+9,bv+9].map(v=>Math.min(255,v).toString(16).padStart(2,'0')).join('');
+        r.style.setProperty('--card',card);
+    }
+    // Deselect preset swatches
+    document.querySelectorAll('.color-swatch').forEach(b=>b.classList.remove('active'));
+    // Save custom colors
+    saveCustomColors();
+}
+function syncColorInput(cssVar, inputName, hex){
+    if(hex.length===7 && /^#[0-9a-fA-F]{6}$/.test(hex)){
+        document.getElementById('cc-'+inputName).value=hex;
+        applyCustomColor(cssVar, hex);
+    }
+}
+function saveCustomColors(){
+    const custom={
+        red:getComputedStyle(document.documentElement).getPropertyValue('--red').trim(),
+        purple:getComputedStyle(document.documentElement).getPropertyValue('--purple').trim(),
+        bg:getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
+        bone:getComputedStyle(document.documentElement).getPropertyValue('--bone').trim(),
+        green:getComputedStyle(document.documentElement).getPropertyValue('--green').trim(),
+        amber:getComputedStyle(document.documentElement).getPropertyValue('--amber').trim(),
+    };
+    localStorage.setItem('sw-custom-colors',JSON.stringify(custom));
+    localStorage.removeItem('sw-color-scheme');
+}
+function loadCustomColors(){
+    const saved=localStorage.getItem('sw-custom-colors');
+    if(!saved)return false;
+    try{
+        const c=JSON.parse(saved);
+        const r=document.documentElement;
+        if(c.red){r.style.setProperty('--red',c.red);applyCustomColor('red',c.red)}
+        if(c.purple)r.style.setProperty('--purple',c.purple);
+        if(c.bg)applyCustomColor('bg',c.bg);
+        if(c.bone)r.style.setProperty('--bone',c.bone);
+        if(c.green)r.style.setProperty('--green',c.green);
+        if(c.amber)r.style.setProperty('--amber',c.amber);
+        // Sync inputs
+        const map={primary:'red',accent:'purple',bg:'bg',text:'bone',success:'green',warning:'amber'};
+        for(const[input,cv] of Object.entries(map)){
+            const hex=c[cv];if(!hex)continue;
+            const picker=document.getElementById('cc-'+input);if(picker)picker.value=hex;
+            const txt=document.getElementById('ch-'+input);if(txt)txt.value=hex;
+        }
+        document.querySelectorAll('.color-swatch').forEach(b=>b.classList.remove('active'));
+        return true;
+    }catch(e){return false}
+}
+function resetCustomColors(){
+    localStorage.removeItem('sw-custom-colors');
+    setColorScheme('abyss');
+    // Reset inputs to abyss defaults
+    const defaults={primary:'#c41e3a',accent:'#7b2d8b',bg:'#080808',text:'#e8e0d4',success:'#22c55e',warning:'#f59e0b'};
+    for(const[k,v]of Object.entries(defaults)){
+        const p=document.getElementById('cc-'+k);if(p)p.value=v;
+        const t=document.getElementById('ch-'+k);if(t)t.value=v;
+    }
+}
 function previewFont(type,val){
     document.documentElement.style.setProperty(type==='body'?'--font-body':'--font-code',val);
     localStorage.setItem('sw-font-'+type,val);
@@ -1433,7 +1545,10 @@ function previewFontSize(val){
 }
 // Restore saved appearance
 (function(){
-    const scheme=localStorage.getItem('sw-color-scheme');if(scheme)setColorScheme(scheme);
+    // Custom colors take priority over presets
+    if(!loadCustomColors()){
+        const scheme=localStorage.getItem('sw-color-scheme');if(scheme)setColorScheme(scheme);
+    }
     const fb=localStorage.getItem('sw-font-body');if(fb){document.documentElement.style.setProperty('--font-body',fb);const sel=document.getElementById('pref-font-body');if(sel)sel.value=fb}
     const fc=localStorage.getItem('sw-font-code');if(fc){document.documentElement.style.setProperty('--font-code',fc);const sel=document.getElementById('pref-font-code');if(sel)sel.value=fc}
     const fs=localStorage.getItem('sw-font-size');if(fs){document.documentElement.style.setProperty('--font-size-base',fs+'rem');const sl=document.getElementById('pref-font-size');if(sl)sl.value=fs;const lbl=document.getElementById('font-size-val');if(lbl)lbl.textContent=fs+'rem'}
