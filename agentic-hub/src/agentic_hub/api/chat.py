@@ -81,6 +81,10 @@ async def _award_gamification(
                 source=source,
             )
 
+            # Inject combo multiplier from XP award into context for achievements
+            if context is not None and "combo_multiplier" not in context:
+                context["combo_multiplier"] = xp_info.get("combo_multiplier", 1.0)
+
             new_achievements = await checker.check_and_unlock(
                 session=session,
                 agent=agent_name,

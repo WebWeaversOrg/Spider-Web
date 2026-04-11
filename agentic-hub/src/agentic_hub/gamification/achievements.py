@@ -125,6 +125,12 @@ ACHIEVEMENTS: dict[str, AchievementDef] = {
     "prompt_defender": AchievementDef("prompt_defender", "Prompt Defender", "Sandbox blocklist caught a dangerous command", "⚔️"),
     "secret_keeper": AchievementDef("secret_keeper", "Secret Keeper", "100+ local-only interactions — data kept local", "🔐"),
     "boundary_enforcer": AchievementDef("boundary_enforcer", "Boundary Enforcer", "3+ commands blocked by sandbox security", "🚧"),
+
+    # Gemini 3.1 Pro Suggestions (Spider Consultation — April 2026)
+    "regex_wrangler": AchievementDef("regex_wrangler", "Regex Wrangler", "Extract and execute 50 bash blocks in the sandbox", "🧶"),
+    "ghost_in_shell": AchievementDef("ghost_in_shell", "Ghost in the Shell", "Reach a 5x combo multiplier with rapid-fire requests", "👻"),
+    "wolf_of_wall_street": AchievementDef("wolf_of_wall_street", "Wolf of Wall Street", "Money Maker daemon runs uninterrupted for 24 hours", "🐺"),
+    "librarian": AchievementDef("librarian", "Librarian", "Max out the 50-message memory cap in a single session", "📖"),
 }
 
 
@@ -210,6 +216,9 @@ class AchievementChecker:
             ("intervention_expert", ctx.get("approval_required", False)),
             # Security / Safety
             ("prompt_defender", ctx.get("sandbox_blocked", False)),
+            # Gemini 3.1 Pro suggestions
+            ("ghost_in_shell", ctx.get("combo_multiplier", 0) >= 5.0),
+            ("librarian", ctx.get("memory_messages", 0) >= 50),
         ]
 
         for key, condition in checks:
@@ -347,7 +356,8 @@ class AchievementChecker:
 
             # --- Query 6: Reason-based counts (single grouped query) ---
             reason_dependent = {"long_term_recall", "context_architect", "self_improver",
-                "guardrail_builder", "boundary_enforcer", "sandbox_operator", "retry_architect"}
+                "guardrail_builder", "boundary_enforcer", "sandbox_operator", "retry_architect",
+                "regex_wrangler"}
             if reason_dependent & pending_db:
                 tracked_reasons = ("rag_query", "improve_task", "r1_validated", "sandbox_blocked", "sandbox_exec")
                 reason_rows = await session.execute(
@@ -373,6 +383,8 @@ class AchievementChecker:
                     self._unlock(session, user_id, "boundary_enforcer", unlocked, newly_unlocked)
                 if reason_counts.get("sandbox_exec", 0) >= 10:
                     self._unlock(session, user_id, "sandbox_operator", unlocked, newly_unlocked)
+                if reason_counts.get("sandbox_exec", 0) >= 50:
+                    self._unlock(session, user_id, "regex_wrangler", unlocked, newly_unlocked)
 
             # --- Zero failure run: last 25 events have no error reasons ---
             if "zero_failure_25" not in unlocked:
@@ -420,11 +432,13 @@ class AchievementChecker:
                     pass
 
         # Cron overlord: market daemon uptime >= 24h
-        if "cron_overlord" not in unlocked:
+        if "cron_overlord" not in unlocked or "wolf_of_wall_street" not in unlocked:
             try:
                 from agentic_hub.core.market_daemon import get_daemon_uptime_hours
-                if get_daemon_uptime_hours() >= 24:
+                uptime = get_daemon_uptime_hours()
+                if uptime >= 24:
                     self._unlock(session, user_id, "cron_overlord", unlocked, newly_unlocked)
+                    self._unlock(session, user_id, "wolf_of_wall_street", unlocked, newly_unlocked)
             except Exception:
                 pass
 

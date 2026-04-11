@@ -123,6 +123,7 @@ class GamificationEngine:
             "current_streak": streak_info["current_streak"],
             "source": source,
             "multiplier": multiplier,
+            "combo_multiplier": combo_mult,
         }
 
     async def _update_streak(self, session: AsyncSession, user_id: int) -> dict:
