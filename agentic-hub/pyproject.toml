@@ -23,6 +23,8 @@ dependencies = [
     "cryptography>=43.0",
     "mcp>=1.0",
     "plaid-python>=25.0",
+    "coinbase-advanced-py>=1.0",
+    "schwab-py>=2.0",
 ]
 
 [project.scripts]
