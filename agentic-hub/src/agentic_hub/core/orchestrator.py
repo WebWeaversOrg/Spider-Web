@@ -166,9 +166,9 @@ class Orchestrator:
         await scheduler.ensure_model(model_name)
         yield f"§SPIDER:{agent_name}:💭 Thinking..."
 
-        # RAG context injection for Scholar
+        # RAG context injection for ALL agents (Scholar gets most, others get relevant chunks)
         rag_context = ""
-        if agent_name == "scholar":
+        if True:  # All agents get RAG context now
             try:
                 from agentic_hub.core.rag import RAGPipeline
                 rag = RAGPipeline()
