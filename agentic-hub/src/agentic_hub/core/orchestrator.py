@@ -147,6 +147,17 @@ class Orchestrator:
 
         logger.info(f"Route: {route} -> {agent_name} (complexity: {complexity})")
 
+        # Pipeline dispatch for complex multi-step tasks
+        if complexity == "high" and route in ("code", "research"):
+            from agentic_hub.core.pipeline import get_pipeline
+            pipeline_name = "code" if route == "code" else "research"
+            pipeline = get_pipeline(pipeline_name)
+            if pipeline:
+                yield f"*[pipeline · {pipeline_name}]*\n\n"
+                async for chunk in pipeline.execute(user_message, conversation_history):
+                    yield chunk
+                return
+
         # Code Team can run locally now — check if cloud is actually available
         if agent_name == "code_team":
             mode = "cloud" if (self._has_anthropic or self._has_openai) else "local"
