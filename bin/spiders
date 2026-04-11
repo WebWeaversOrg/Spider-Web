@@ -30,12 +30,14 @@ if [ "$TERMINAL_ONLY" = "true" ] || [ "$1" = "--tui" ] || [ "$1" = "-t" ]; then
     # Terminal mode — ASCII art Spider Web
     hub tui
 else
-    # Browser mode
-    xdg-open http://localhost:8420 2>/dev/null || open http://localhost:8420 2>/dev/null &
-    echo "🕸 Spider Web running at http://localhost:8420"
+    # Desktop app (Tauri native window)
+    if [ -x "$HOME/bin/spider-web-desktop" ]; then
+        nohup "$HOME/bin/spider-web-desktop" &>/dev/null &
+        echo "🕸 spider.Web launched"
+    else
+        xdg-open http://localhost:8420 2>/dev/null &
+        echo "🕸 spider.Web running at http://localhost:8420"
+    fi
     echo "   spiders --tui  — Terminal mode"
-    echo "   hub tui        — Terminal UI directly"
-    echo "   hub chat       — Simple CLI chat"
-    echo "   systemctl --user status spider-web  — Server status"
-    echo "   systemctl --user stop spider-web     — Stop server"
+    echo "   hub chat       — CLI chat"
 fi
