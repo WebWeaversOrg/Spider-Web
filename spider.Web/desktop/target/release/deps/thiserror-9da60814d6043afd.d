@@ -1,0 +1,14 @@
+/home/bobbyblowssmoke/agentic-hub/desktop/target/release/deps/thiserror-9da60814d6043afd.d: /home/bobbyblowssmoke/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/lib.rs /home/bobbyblowssmoke/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/aserror.rs /home/bobbyblowssmoke/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/display.rs /home/bobbyblowssmoke/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/var.rs /home/bobbyblowssmoke/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/private.rs /home/bobbyblowssmoke/agentic-hub/desktop/target/release/build/thiserror-654495d9e2d99d87/out/private.rs
+
+/home/bobbyblowssmoke/agentic-hub/desktop/target/release/deps/libthiserror-9da60814d6043afd.rlib: /home/bobbyblowssmoke/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/lib.rs /home/bobbyblowssmoke/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/aserror.rs /home/bobbyblowssmoke/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/display.rs /home/bobbyblowssmoke/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/var.rs /home/bobbyblowssmoke/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/private.rs /home/bobbyblowssmoke/agentic-hub/desktop/target/release/build/thiserror-654495d9e2d99d87/out/private.rs
+
+/home/bobbyblowssmoke/agentic-hub/desktop/target/release/deps/libthiserror-9da60814d6043afd.rmeta: /home/bobbyblowssmoke/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/lib.rs /home/bobbyblowssmoke/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/aserror.rs /home/bobbyblowssmoke/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/display.rs /home/bobbyblowssmoke/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/var.rs /home/bobbyblowssmoke/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/private.rs /home/bobbyblowssmoke/agentic-hub/desktop/target/release/build/thiserror-654495d9e2d99d87/out/private.rs
+
+/home/bobbyblowssmoke/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/lib.rs:
+/home/bobbyblowssmoke/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/aserror.rs:
+/home/bobbyblowssmoke/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/display.rs:
+/home/bobbyblowssmoke/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/var.rs:
+/home/bobbyblowssmoke/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/thiserror-2.0.18/src/private.rs:
+/home/bobbyblowssmoke/agentic-hub/desktop/target/release/build/thiserror-654495d9e2d99d87/out/private.rs:
+
+# env-dep:OUT_DIR=/home/bobbyblowssmoke/agentic-hub/desktop/target/release/build/thiserror-654495d9e2d99d87/out

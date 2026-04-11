@@ -1,0 +1,71 @@
+{
+  "stocks": {},
+  "crypto": {
+    "avalanche-2": {
+      "usd": 9.45,
+      "usd_market_cap": 4079377179.9802485,
+      "usd_24h_vol": 180967278.1433651,
+      "usd_24h_change": 0.17679214046374528
+    },
+    "bitcoin": {
+      "usd": 73342,
+      "usd_market_cap": 1468040948978.8652,
+      "usd_24h_vol": 24626149252.65573,
+      "usd_24h_change": 0.37238064015506334
+    },
+    "cardano": {
+      "usd": 0.251601,
+      "usd_market_cap": 9294840841.620337,
+      "usd_24h_vol": 412928066.9234282,
+      "usd_24h_change": -1.6426487355825372
+    },
+    "chainlink": {
+      "usd": 9.16,
+      "usd_market_cap": 6662851963.031968,
+      "usd_24h_vol": 207511477.95442426,
+      "usd_24h_change": 0.33365276845008357
+    },
+    "dogecoin": {
+      "usd": 0.093807,
+      "usd_market_cap": 14427918984.888853,
+      "usd_24h_vol": 949588764.3652618,
+      "usd_24h_change": -0.38745658657313803
+    },
+    "ethereum": {
+      "usd": 2297.58,
+      "usd_market_cap": 277367765456.8859,
+      "usd_24h_vol": 12210775316.227156,
+      "usd_24h_change": 2.2472051813719123
+    },
+    "polkadot": {
+      "usd": 1.29,
+      "usd_market_cap": 2170498432.229468,
+      "usd_24h_vol": 106093792.10670802,
+      "usd_24h_change": -1.2848639151574082
+    },
+    "polygon-ecosystem-token": {
+      "usd": 0.08579,
+      "usd_market_cap": 911275217.0674946,
+      "usd_24h_vol": 59513795.20220817,
+      "usd_24h_change": 0.4802321816323873
+    },
+    "solana": {
+      "usd": 85.25,
+      "usd_market_cap": 48997018647.0854,
+      "usd_24h_vol": 2178162683.1102014,
+      "usd_24h_change": 0.1579719650306792
+    },
+    "uniswap": {
+      "usd": 3.18,
+      "usd_market_cap": 2014957060.4621277,
+      "usd_24h_vol": 132579690.13629879,
+      "usd_24h_change": -0.03000222093539447
+    }
+  },
+  "fear_greed": {
+    "value": "15",
+    "label": "Extreme Fear"
+  },
+  "market_open": false,
+  "timestamp": "2026-04-11T17:33:07.331164"
+}

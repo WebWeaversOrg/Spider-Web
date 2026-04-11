@@ -11,8 +11,8 @@
 !hello_cross/
 !project/
 !test/
-!agentic-hub/
-!agentic-hub/**
+!spider.Web/
+!spider.Web/**
 
 # Whitelist specific files if needed
 !app32.exe

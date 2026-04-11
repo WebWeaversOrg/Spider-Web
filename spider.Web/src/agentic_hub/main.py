@@ -1,0 +1,623 @@
+"""FastAPI application entrypoint."""
+from __future__ import annotations
+
+import logging
+from contextlib import asynccontextmanager
+
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from agentic_hub.config import load_models_config
+from agentic_hub.api.agents import router as agents_router
+from agentic_hub.api.chat import router as chat_router
+from agentic_hub.api.gamification import router as game_router
+from agentic_hub.api.models import router as models_router
+from agentic_hub.api.traces import router as traces_router
+from agentic_hub.core.ollama_client import get_ollama
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Startup/shutdown lifecycle."""
+    logger.info("spider.Web starting up...")
+
+    # System crawl — first launch or stale profile
+    try:
+        from agentic_hub.core.system_profile import ensure_profile, get_system_context
+        profile = ensure_profile()
+        logger.info("System: %s", get_system_context())
+    except Exception as e:
+        logger.warning(f"System profile failed (non-fatal): {e}")
+
+    # Verify Ollama is reachable
+    ollama = get_ollama()
+    try:
+        models = await ollama.list_models()
+        logger.info(f"Ollama connected — {len(models)} models available")
+    except Exception as e:
+        logger.warning(f"Ollama not reachable: {e}. Local agents will fail until Ollama is running.")
+
+    # Pre-warm default model (non-blocking) — eliminates cold-start on first chat
+    import asyncio
+    async def _preload():
+        try:
+            from agentic_hub.core.gpu_scheduler import get_gpu_scheduler
+            config = load_models_config()
+            default_model = config.get("agents", {}).get("oracle", {}).get("local_model", "qwen-fast")
+            scheduler = get_gpu_scheduler()
+            await scheduler.ensure_model(default_model)
+            logger.info(f"Pre-loaded {default_model}")
+        except Exception as e:
+            logger.debug(f"Pre-load failed (non-fatal): {e}")
+    asyncio.create_task(_preload())
+
+    # Auto-index common project dirs for RAG (background, non-blocking)
+    async def _auto_index():
+        try:
+            from agentic_hub.core.rag import RAGPipeline
+            from pathlib import Path
+            rag = RAGPipeline()
+            home = Path.home()
+            for d in ["spider.Web/src", "project", "uwm-integration/src", "salesforce-backup"]:
+                p = home / d
+                if p.exists():
+                    result = await rag.index_directory(p)
+                    if result.get("files_indexed", 0) > 0:
+                        logger.info(f"RAG indexed {d}: {result['files_indexed']} files, {result['chunks_created']} chunks")
+            stats = rag.get_stats()
+            logger.info(f"RAG ready: {stats['total_files']} files, {stats['total_chunks']} chunks")
+        except Exception as e:
+            logger.warning(f"Auto-index failed (non-fatal): {e}")
+    asyncio.create_task(_auto_index())
+
+    # Start Money Maker's 24/7 research daemon
+    try:
+        from agentic_hub.core.market_daemon import start_daemon
+        await start_daemon()
+        logger.info("Money Maker research daemon started — 24/7 market intelligence active")
+    except Exception as e:
+        logger.warning(f"Market daemon failed to start (non-fatal): {e}")
+
+    # Auto-unlock vault if VAULT_PASSWORD is set
+    try:
+        from agentic_hub.core.secrets import try_load_vault_from_env
+        vault = try_load_vault_from_env()
+        if vault:
+            logger.info(f"Vault unlocked — {len(vault.list_keys())} secrets loaded")
+    except Exception as e:
+        logger.debug(f"Vault not available (non-fatal): {e}")
+
+    # Initialize RBAC built-in roles
+    try:
+        from agentic_hub.core.rbac import get_rbac
+        rbac = get_rbac()
+        await rbac.ensure_built_in_roles()
+        logger.info("RBAC roles initialized")
+    except Exception as e:
+        logger.debug(f"RBAC init skipped (non-fatal): {e}")
+
+    # Start idle research daemon — spiders work while you rest
+    try:
+        from agentic_hub.core.idle_daemon import start_idle_daemon
+        await start_idle_daemon()
+        logger.info("Idle research daemon started — spiders research your projects when idle")
+    except Exception as e:
+        logger.warning(f"Idle daemon failed to start (non-fatal): {e}")
+
+    # Discover and connect to external MCP servers
+    try:
+        from agentic_hub.core.mcp.client import get_mcp_client
+        mcp_client = get_mcp_client()
+        mcp_tools = await mcp_client.discover_and_connect()
+        if mcp_tools:
+            logger.info(f"MCP: {mcp_tools} external tools registered from {len(mcp_client.connected_servers)} servers")
+    except Exception as e:
+        logger.debug(f"MCP discovery skipped (non-fatal): {e}")
+
+    yield
+
+    # Cleanup
+    # Disconnect MCP servers
+    try:
+        from agentic_hub.core.mcp.client import get_mcp_client
+        await get_mcp_client().disconnect_all()
+    except Exception:
+        pass
+
+    from agentic_hub.core.sandbox import get_shell
+    await get_shell().close()
+    await ollama.close()
+    logger.info("spider.Web shut down.")
+
+
+app = FastAPI(
+    title="spider.Web",
+    description="Local multi-agent AI platform with Opus orchestration — spider.BOB's web of agents",
+    version="0.1.0",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:8420", "http://127.0.0.1:8420"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Rate limiting middleware
+import time
+from collections import deque
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import JSONResponse
+
+class RateLimitMiddleware(BaseHTTPMiddleware):
+    """In-memory rate limiter per IP."""
+    LIMITS = {
+        "/api/chat": (30, 60),       # 30 req/min
+        "/api/config": (5, 60),      # 5 req/min
+        "/api/preferences": (10, 60), # 10 req/min
+    }
+    _buckets: dict[str, deque] = {}
+
+    async def dispatch(self, request, call_next):
+        ip = request.client.host if request.client else "unknown"
+        path = request.url.path
+        for prefix, (limit, window) in self.LIMITS.items():
+            if path.startswith(prefix):
+                key = f"{ip}:{prefix}"
+                now = time.time()
+                q = self._buckets.setdefault(key, deque())
+                while q and now - q[0] > window:
+                    q.popleft()
+                if len(q) >= limit:
+                    return JSONResponse(
+                        {"error": "Rate limit exceeded", "retry_after": int(window - (now - q[0]))},
+                        status_code=429,
+                        headers={"Retry-After": str(int(window - (now - q[0])))},
+                    )
+                q.append(now)
+                break
+        return await call_next(request)
+
+app.add_middleware(RateLimitMiddleware)
+
+app.include_router(chat_router)
+app.include_router(agents_router)
+app.include_router(models_router)
+app.include_router(game_router)
+app.include_router(traces_router)
+
+# WebSocket endpoint (bidirectional chat — alongside SSE for backward compat)
+from agentic_hub.api.ws import ws_chat
+app.websocket("/ws/chat")(ws_chat)
+
+
+# ── Plaid API (The Vault — bank account integration) ───────────────
+
+
+@app.post("/api/plaid/link-token")
+async def plaid_link_token():
+    """Create a Plaid Link token for the frontend widget."""
+    try:
+        from agentic_hub.core.plaid_client import get_plaid_manager
+        mgr = get_plaid_manager()
+        token = mgr.create_link_token()
+        return {"status": "ok", "link_token": token}
+    except ValueError as e:
+        return {"status": "error", "message": str(e)}
+    except Exception as e:
+        return {"status": "error", "message": f"Plaid error: {e}"}
+
+
+@app.post("/api/plaid/exchange")
+async def plaid_exchange(request: Request):
+    """Exchange public_token from Plaid Link for access_token."""
+    body = await request.json()
+    public_token = body.get("public_token", "")
+    if not public_token:
+        return {"status": "error", "message": "public_token required"}
+    try:
+        from agentic_hub.core.plaid_client import get_plaid_manager
+        mgr = get_plaid_manager()
+        result = mgr.exchange_public_token(public_token)
+        return {"status": "ok", **result}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+@app.get("/api/plaid/accounts")
+async def plaid_accounts():
+    """Fetch all linked Plaid accounts with balances."""
+    try:
+        from agentic_hub.core.plaid_client import get_plaid_manager
+        from agentic_hub.core.secrets import get_vault
+        mgr = get_plaid_manager()
+        vault = get_vault()
+        if not vault:
+            return {"status": "error", "message": "Vault not unlocked"}
+
+        all_accounts = []
+        for key in vault.list_keys():
+            if key.startswith("PLAID_ACCESS_"):
+                token = vault.retrieve(key)
+                if token:
+                    try:
+                        accounts = mgr.get_balances(token)
+                        all_accounts.extend(accounts)
+                    except Exception as e:
+                        logger.warning(f"Plaid balance fetch failed for {key}: {e}")
+        return {"status": "ok", "accounts": all_accounts}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+@app.get("/api/plaid/transactions")
+async def plaid_transactions(days: int = 30):
+    """Fetch recent transactions from all linked accounts."""
+    from datetime import date, timedelta
+    try:
+        from agentic_hub.core.plaid_client import get_plaid_manager
+        from agentic_hub.core.secrets import get_vault
+        mgr = get_plaid_manager()
+        vault = get_vault()
+        if not vault:
+            return {"status": "error", "message": "Vault not unlocked"}
+
+        end = date.today()
+        start = end - timedelta(days=days)
+        all_txns = []
+        for key in vault.list_keys():
+            if key.startswith("PLAID_ACCESS_"):
+                token = vault.retrieve(key)
+                if token:
+                    try:
+                        txns = mgr.get_transactions(token, str(start), str(end))
+                        all_txns.extend(txns)
+                    except Exception as e:
+                        logger.warning(f"Plaid txn fetch failed for {key}: {e}")
+
+        all_txns.sort(key=lambda t: t["date"], reverse=True)
+        return {"status": "ok", "transactions": all_txns[:100]}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+# ── DAG API ────────────────────────────────────────────────────────
+
+@app.get("/api/hitl/pending")
+async def hitl_pending():
+    """Get pending HITL requests waiting for user input."""
+    from agentic_hub.core.hitl import get_hitl_manager
+    mgr = get_hitl_manager()
+    return {"status": "ok", "pending": mgr.get_pending_requests()}
+
+
+@app.get("/api/dag")
+async def list_dags():
+    """List all available DAG workflows (built-in + saved)."""
+    from agentic_hub.core.dag import DAGS, load_saved_dags
+    all_dags = {**DAGS, **load_saved_dags()}
+    return {
+        "status": "ok",
+        "dags": {name: {"description": d.description, "nodes": len(d.nodes), "edges": len(d.edges)}
+                 for name, d in all_dags.items()},
+    }
+
+
+@app.get("/api/dag/{name}")
+async def get_dag_detail(name: str):
+    """Get full DAG definition."""
+    from agentic_hub.core.dag import DAGS, load_saved_dags, get_dag
+    dag = get_dag(name)
+    if not dag:
+        saved = load_saved_dags()
+        dag = saved.get(name)
+    if not dag:
+        return {"status": "error", "message": f"DAG '{name}' not found"}
+    return {"status": "ok", "dag": dag.to_dict()}
+
+
+@app.post("/api/dag")
+async def create_dag(request: Request):
+    """Create/save a DAG definition."""
+    from agentic_hub.core.dag import DAGDefinition, save_dag
+    body = await request.json()
+    try:
+        dag = DAGDefinition.from_dict(body)
+        errors = dag.validate()
+        if errors:
+            return {"status": "error", "errors": errors}
+        path = save_dag(dag)
+        return {"status": "ok", "message": f"DAG '{dag.name}' saved", "path": str(path)}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+@app.post("/api/dag/{name}/run")
+async def run_dag(name: str, request: Request):
+    """Execute a DAG workflow (non-streaming — returns full result)."""
+    from agentic_hub.core.dag import DAGS, load_saved_dags, get_dag, DAGExecutor
+    dag = get_dag(name)
+    if not dag:
+        saved = load_saved_dags()
+        dag = saved.get(name)
+    if not dag:
+        return {"status": "error", "message": f"DAG '{name}' not found"}
+
+    body = await request.json()
+    message = body.get("message", "")
+    if not message:
+        return {"status": "error", "message": "message required"}
+
+    executor = DAGExecutor(dag)
+    events = []
+    output = []
+    async for chunk in executor.execute(message):
+        events.append(chunk)
+        if not chunk.startswith("§"):
+            output.append(chunk)
+
+    return {
+        "status": "ok",
+        "dag": name,
+        "output": "".join(output),
+        "events": events[-50:],  # Last 50 events
+        "node_status": executor.get_status(),
+    }
+
+
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+@app.get("/health")
+async def health():
+    return {"status": "ok", "service": "spider-web"}
+
+
+@app.get("/api/config")
+async def get_config():
+    """Check which features are available."""
+    from agentic_hub.config import get_settings, load_models_config
+    s = get_settings()
+    return {
+        "has_anthropic": bool(s.anthropic_api_key),
+        "has_openai": bool(s.openai_api_key),
+        "has_google": bool(s.google_api_key),
+        "has_deepseek": bool(s.deepseek_api_key),
+        "has_xai": bool(s.xai_api_key),
+        "mode": "full" if s.anthropic_api_key else "local-only",
+    }
+
+
+class KeysRequest(BaseModel):
+    anthropic_key: str = ""
+    openai_key: str = ""
+    google_key: str = ""
+    deepseek_key: str = ""
+    xai_key: str = ""
+
+
+@app.post("/api/config/keys")
+async def save_keys(req: KeysRequest):
+    """Save API keys to .env — validates format before saving."""
+    import re as _re
+    # SECURITY: validate key format to prevent injection
+    KEY_FORMATS = {
+        "ANTHROPIC_API_KEY": (req.anthropic_key, r"^sk-ant-"),
+        "OPENAI_API_KEY": (req.openai_key, r"^sk-"),
+        "GOOGLE_API_KEY": (req.google_key, r"^AIza"),
+        "DEEPSEEK_API_KEY": (req.deepseek_key, r"^sk-"),
+        "XAI_API_KEY": (req.xai_key, r"^xai-"),
+    }
+    env_path = Path(__file__).parent.parent.parent / ".env"
+    try:
+        content = env_path.read_text() if env_path.exists() else ""
+        KEY_MAP = {}
+        for env_name, (key_val, pattern) in KEY_FORMATS.items():
+            if key_val:
+                if not _re.match(pattern, key_val):
+                    return {"status": "error", "message": f"Invalid format for {env_name}"}
+                if not _re.match(r"^[A-Za-z0-9_\-]+$", key_val):
+                    return {"status": "error", "message": f"Invalid characters in {env_name}"}
+                KEY_MAP[env_name] = key_val
+        for env_name, key_val in KEY_MAP.items():
+            if key_val:
+                if f"{env_name}=" in content:
+                    content = re.sub(rf"{env_name}=.*", f"{env_name}={key_val}", content)
+                else:
+                    content += f"\n{env_name}={key_val}\n"
+        env_path.write_text(content)
+        saved = sum(1 for v in KEY_MAP.values() if v)
+        return {"status": "ok", "message": f"{saved} key(s) saved. Restart server to apply."}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+# ── Vault / Encrypted Secrets ──────────────────────────────────────
+
+
+class VaultInitRequest(BaseModel):
+    master_password: str
+
+
+class VaultSecretRequest(BaseModel):
+    name: str
+    value: str = ""
+
+
+@app.post("/api/secrets/init")
+async def vault_init(req: VaultInitRequest):
+    """Initialize or unlock the encrypted vault with a master password."""
+    from agentic_hub.core.secrets import init_vault, SecretVault
+    try:
+        vault = init_vault(req.master_password)
+        return {
+            "status": "ok",
+            "message": "Vault unlocked" if SecretVault.vault_exists() else "Vault created",
+            "keys": vault.list_keys(),
+        }
+    except ValueError as e:
+        return {"status": "error", "message": str(e)}
+
+
+@app.get("/api/secrets")
+async def vault_list():
+    """List all secret names in the vault (not values)."""
+    from agentic_hub.core.secrets import get_vault
+    vault = get_vault()
+    if vault is None:
+        return {"status": "locked", "keys": [], "message": "Vault not unlocked. POST /api/secrets/init first."}
+    return {"status": "ok", "keys": vault.list_keys()}
+
+
+@app.post("/api/secrets/store")
+async def vault_store(req: VaultSecretRequest):
+    """Store a secret in the encrypted vault."""
+    from agentic_hub.core.secrets import get_vault
+    vault = get_vault()
+    if vault is None:
+        return {"status": "error", "message": "Vault not unlocked"}
+    if not req.name or not req.value:
+        return {"status": "error", "message": "Both name and value required"}
+    vault.store(req.name, req.value)
+    return {"status": "ok", "message": f"Secret '{req.name}' stored"}
+
+
+@app.delete("/api/secrets/{name}")
+async def vault_delete(name: str):
+    """Delete a secret from the vault."""
+    from agentic_hub.core.secrets import get_vault
+    vault = get_vault()
+    if vault is None:
+        return {"status": "error", "message": "Vault not unlocked"}
+    deleted = vault.delete(name)
+    if deleted:
+        return {"status": "ok", "message": f"Secret '{name}' deleted"}
+    return {"status": "error", "message": f"Secret '{name}' not found"}
+
+
+@app.get("/api/secrets/status")
+async def vault_status():
+    """Check vault status — initialized, locked, or unlocked."""
+    from agentic_hub.core.secrets import get_vault, SecretVault
+    vault = get_vault()
+    return {
+        "initialized": SecretVault.initialized(),
+        "vault_exists": SecretVault.vault_exists(),
+        "unlocked": vault is not None,
+        "key_count": len(vault.list_keys()) if vault else 0,
+    }
+
+
+# ── RBAC ───────────────────────────────────────────────────────────
+
+
+class RoleAssignRequest(BaseModel):
+    user_id: int = 1
+    role: str
+
+
+class RoleCreateRequest(BaseModel):
+    name: str
+    description: str = ""
+    permissions: list[dict] = []  # [{"resource": "agent:*", "action": "invoke"}, ...]
+
+
+@app.get("/api/rbac/roles")
+async def rbac_list_roles():
+    """List all roles with their permissions."""
+    from agentic_hub.core.rbac import BUILT_IN_ROLES
+    roles = {
+        name: [p.to_dict() for p in perms]
+        for name, perms in BUILT_IN_ROLES.items()
+    }
+    return {"status": "ok", "roles": roles}
+
+
+@app.get("/api/rbac/user/{user_id}")
+async def rbac_get_user_role(user_id: int):
+    """Get the role assigned to a user."""
+    from agentic_hub.core.rbac import get_rbac
+    rbac = get_rbac()
+    role = await rbac.get_user_role(user_id)
+    allowed_tools = await rbac.get_allowed_tools(user_id)
+    allowed_agents = await rbac.get_allowed_agents(user_id)
+    return {
+        "status": "ok",
+        "user_id": user_id,
+        "role": role,
+        "allowed_tools": list(allowed_tools) if allowed_tools is not None else "all",
+        "allowed_agents": list(allowed_agents) if allowed_agents is not None else "all",
+    }
+
+
+@app.post("/api/rbac/assign")
+async def rbac_assign_role(req: RoleAssignRequest):
+    """Assign a role to a user."""
+    from agentic_hub.core.rbac import get_rbac
+    rbac = get_rbac()
+    ok = await rbac.assign_role(req.user_id, req.role)
+    if ok:
+        return {"status": "ok", "message": f"User {req.user_id} assigned role '{req.role}'"}
+    return {"status": "error", "message": f"Role '{req.role}' not found"}
+
+
+@app.post("/api/rbac/check")
+async def rbac_check_permission(request: Request):
+    """Check if a user has a specific permission."""
+    from agentic_hub.core.rbac import get_rbac
+    body = await request.json()
+    rbac = get_rbac()
+    allowed = await rbac.check_permission(
+        body.get("user_id", 1),
+        body.get("resource", ""),
+        body.get("action", ""),
+    )
+    return {"status": "ok", "allowed": allowed}
+
+
+@app.get("/api/preferences")
+async def get_preferences():
+    from agentic_hub.core.preferences import load_prefs
+    return load_prefs()
+
+
+@app.post("/api/preferences")
+async def save_preferences(request: Request):
+    from agentic_hub.core.preferences import load_prefs, save_prefs
+    body = await request.json()
+    prefs = load_prefs()
+    prefs.update(body)
+    save_prefs(prefs)
+    return {"status": "ok"}
+
+
+@app.get("/api/images/{filename}")
+async def serve_image(filename: str):
+    """Serve generated images — path traversal protected."""
+    from fastapi import HTTPException
+    base = (Path(__file__).parent.parent.parent / "data" / "images").resolve()
+    img_path = (base / filename).resolve()
+    if not img_path.is_relative_to(base) or not img_path.exists():
+        raise HTTPException(status_code=403, detail="Forbidden")
+    suffix = img_path.suffix.lower().lstrip(".")
+    media = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
+             "gif": "image/gif", "webp": "image/webp"}.get(suffix, "application/octet-stream")
+    return FileResponse(img_path, media_type=media)
+
+
+@app.get("/")
+async def serve_ui():
+    return FileResponse(STATIC_DIR / "index.html")
