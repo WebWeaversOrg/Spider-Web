@@ -31,7 +31,17 @@ async def list_traces(limit: int = 50):
 @router.get("/traces/stats")
 async def trace_stats():
     """Aggregated stats across all stored traces."""
-    return get_trace_stats()
+    stats = get_trace_stats()
+
+    # Include semantic cache stats
+    try:
+        from agentic_hub.core.semantic_cache import get_semantic_cache
+        cache = await get_semantic_cache()
+        stats["semantic_cache"] = cache.get_stats()
+    except Exception:
+        stats["semantic_cache"] = {"status": "unavailable"}
+
+    return stats
 
 
 @router.get("/traces/{trace_id}")

@@ -115,9 +115,26 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning(f"Idle daemon failed to start (non-fatal): {e}")
 
+    # Discover and connect to external MCP servers
+    try:
+        from agentic_hub.core.mcp.client import get_mcp_client
+        mcp_client = get_mcp_client()
+        mcp_tools = await mcp_client.discover_and_connect()
+        if mcp_tools:
+            logger.info(f"MCP: {mcp_tools} external tools registered from {len(mcp_client.connected_servers)} servers")
+    except Exception as e:
+        logger.debug(f"MCP discovery skipped (non-fatal): {e}")
+
     yield
 
     # Cleanup
+    # Disconnect MCP servers
+    try:
+        from agentic_hub.core.mcp.client import get_mcp_client
+        await get_mcp_client().disconnect_all()
+    except Exception:
+        pass
+
     from agentic_hub.core.sandbox import get_shell
     await get_shell().close()
     await ollama.close()

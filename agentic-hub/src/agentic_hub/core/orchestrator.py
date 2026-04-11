@@ -299,6 +299,18 @@ class Orchestrator:
         tool_schemas = registry.get_schemas_for_agent(agent_name)
         anthropic_schemas = registry.get_schemas_for_agent(agent_name, provider="anthropic") if cloud_provider == "anthropic" else None
 
+        # === SEMANTIC CACHE CHECK ===
+        try:
+            from agentic_hub.core.semantic_cache import get_semantic_cache
+            cache = await get_semantic_cache()
+            cached = await cache.get(user_message, agent_name)
+            if cached:
+                yield "§META:cache_hit:true"
+                yield cached
+                return
+        except Exception:
+            pass
+
         # === TOOL-CALLING LOOP ===
         # Try structured tool calling first. Max 5 rounds to prevent infinite loops.
         # If the model doesn't support tools or returns no tool_calls, falls through
@@ -413,6 +425,13 @@ class Orchestrator:
         # Skip legacy bash-block execution if we used structured tool calling
         if used_tool_calling:
             yield full_response or ""
+            # Cache the response for semantic similarity matching
+            try:
+                from agentic_hub.core.semantic_cache import get_semantic_cache
+                cache = await get_semantic_cache()
+                await cache.put(user_message, full_response or "", agent_name)
+            except Exception:
+                pass
             return
 
         # If model refuses, show the refusal as-is. Don't force override.

@@ -41,6 +41,11 @@ class Settings(BaseSettings):
     # GPU scheduler — keep models loaded longer to avoid reload latency
     model_keep_alive: str = "30m"  # was 10m — 30m reduces GPU swap frequency
 
+    # Semantic cache
+    semantic_cache_enabled: bool = True
+    semantic_cache_threshold: float = 0.92
+    semantic_cache_ttl: int = 86400  # 24 hours
+
 
 # Hot-reload cache for models.yaml
 _models_config_cache: dict | None = None
