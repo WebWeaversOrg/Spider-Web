@@ -1,7 +1,7 @@
 [package]
 name = "spider-web"
 version = "2.5.0"
-description = "Spider Web — Local multi-agent AI platform"
+description = "spider.Web — Local multi-agent AI platform"
 edition = "2021"
 
 [dependencies]

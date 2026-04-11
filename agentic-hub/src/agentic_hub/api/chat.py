@@ -298,12 +298,12 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
             yield {"event": "done", "data": json.dumps({"session_id": sid, "full_response": response_text, "agent": agent_name, "xp": xp_info, "achievements": [{"key": a["key"], "name": a["name"], "icon": a["icon"]} for a in new_achievements]})}
             return
 
-        # /improve command — spiders work on Spider Web itself
+        # /improve command — spiders work on spider.Web itself
         if message.startswith("/improve"):
-            task = message[8:].strip() or "Review Spider Web's code and suggest one improvement"
+            task = message[8:].strip() or "Review spider.Web's code and suggest one improvement"
             agent_name = "code_team"
             improve_msg = (
-                f"You are working on the Spider Web codebase at /home/bobbyblowssmoke/agentic-hub/. "
+                f"You are working on the spider.Web codebase at /home/bobbyblowssmoke/agentic-hub/. "
                 f"Task: {task}\n\n"
                 "Read the relevant files first, then make the change. "
                 "Write files using bash blocks with cat > file << 'EOF' syntax. "

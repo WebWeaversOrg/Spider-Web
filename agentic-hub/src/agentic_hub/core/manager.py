@@ -27,7 +27,7 @@ SPIDER_CAPABILITIES = """Available agents:
 - code_team: Software engineering — Lead (Opus) + Coder (GPT). Best for writing/reviewing code.
 """
 
-DECOMPOSE_PROMPT = """You are the Manager Agent for Spider Web, a multi-agent AI platform.
+DECOMPOSE_PROMPT = """You are the Manager Agent for spider.Web, a multi-agent AI platform.
 
 Your job: break down the user's request into a DAG (directed acyclic graph) of subtasks.
 Each subtask is assigned to the best agent for that job.

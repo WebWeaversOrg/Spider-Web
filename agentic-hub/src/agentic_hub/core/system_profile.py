@@ -265,6 +265,19 @@ def _detect_tools() -> dict:
         "pip": "pip --version",
         "godot": "godot --version 2>/dev/null || echo ''",
         "dotnet": "dotnet --version 2>/dev/null || echo ''",
+        # CLI tools for data wrangling & inspection
+        "jq": "jq --version",
+        "yq": "yq --version",
+        "httpie": "http --version",
+        "ripgrep": "rg --version | head -1",
+        "fd": "fd --version",
+        "bat": "bat --version | head -1",
+        "tokei": "tokei --version",
+        "pgcli": "pgcli --version",
+        "redis-cli": "redis-cli --version",
+        "fzf": "fzf --version | head -1",
+        "lazygit": "lazygit --version | head -1",
+        "delta": "delta --version",
     }
 
     for name, cmd in checks.items():

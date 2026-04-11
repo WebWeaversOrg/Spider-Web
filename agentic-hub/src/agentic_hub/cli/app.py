@@ -17,14 +17,14 @@ from agentic_hub.cli.setup import needs_setup, run_setup
 
 app = typer.Typer(
     name="hub",
-    help="Spider Web — Local multi-agent AI platform with Opus orchestration",
+    help="spider.Web — Local multi-agent AI platform with Opus orchestration",
     invoke_without_command=True,
 )
 
 
 @app.callback(invoke_without_command=True)
 def main_callback(ctx: typer.Context):
-    """Spider Web — auto-launches the server and web UI when run with no args."""
+    """spider.Web — auto-launches the server and web UI when run with no args."""
     if needs_setup():
         run_setup()
 
@@ -32,7 +32,7 @@ def main_callback(ctx: typer.Context):
     if ctx.invoked_subcommand is not None:
         return
 
-    # No subcommand — launch the full Spider Web experience
+    # No subcommand — launch the full spider.Web experience
     _launch_spider_web()
 
 
@@ -52,7 +52,7 @@ def _launch_spider_web():
 
     console.print(
         Panel(
-            "[bold cyan]🕸  Spider Web[/bold cyan]\n"
+            "[bold cyan]🕸  spider.Web[/bold cyan]\n"
             "[dim]Starting your multi-agent AI platform...[/dim]",
             border_style="cyan",
         )
@@ -104,7 +104,7 @@ app.add_typer(models_app, name="models")
 
 @app.command("tui")
 def tui_command():
-    """Launch the terminal UI — ASCII art Spider Web with persistent header."""
+    """Launch the terminal UI — ASCII art spider.Web with persistent header."""
     import asyncio
     from agentic_hub.cli.tui import tui_chat
     asyncio.run(tui_chat())
@@ -149,7 +149,7 @@ def serve(
     port: int = typer.Option(8420, help="Port to listen on"),
     reload: bool = typer.Option(False, help="Enable auto-reload for development"),
 ):
-    """Start the Spider Web API server."""
+    """Start the spider.Web API server."""
     import uvicorn
     uvicorn.run(
         "agentic_hub.main:app",

@@ -1,7 +1,7 @@
 """MCP Client — discover and connect to external MCP tool servers.
 
 Connects to MCP servers defined in models.yaml, discovers their tools,
-and registers them as BaseTool instances in the Spider Web ToolRegistry.
+and registers them as BaseTool instances in the spider.Web ToolRegistry.
 
 Config format in models.yaml:
     mcp_servers:
@@ -97,7 +97,7 @@ class MCPClientManager:
         tools_response = await session.list_tools()
         tools = tools_response.tools if hasattr(tools_response, 'tools') else []
 
-        # Register each tool in Spider Web's registry
+        # Register each tool in spider.Web's registry
         from agentic_hub.core.tools.registry import get_registry
         from agentic_hub.core.mcp.adapter import MCPToolAdapter
 

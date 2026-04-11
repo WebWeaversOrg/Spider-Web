@@ -1,4 +1,4 @@
-"""Terminal UI — ASCII art Spider Web with persistent header.
+"""Terminal UI — ASCII art spider.Web with persistent header.
 
 The web and spiders stay at the top of the terminal.
 Chat scrolls below. Spiders update in real-time as agents work.
@@ -23,18 +23,18 @@ HUB_BASE = "http://localhost:8420"
 
 # Spider ASCII art per agent
 SPIDER_ART = {
-    "idle": r"""
+    "idle": r'''
   /\  .-"""-.  /\
  //\\/  ,,,  \//\\
  |/\| ,;;;;;, |/\|
  //\\\;-"""-;///\\
-//  \/   .   \/  \\""",
-    "working": r"""
+//  \/   .   \/  \\''',
+    "working": r'''
   /\  .-"""-.  /\
  //\\/  >>>  \//\\
  |/\| ,;***;, |/\|
  //\\\;-!!!-;///\\
-//  \/   *   \/  \\""",
+//  \/   *   \/  \\''',
 }
 
 WEB_HEADER = r"""[red]
@@ -141,7 +141,42 @@ async def tui_chat():
                             except Exception:
                                 continue
 
-                            if current_event == "spider":
+                            if current_event == "approve":
+                                level = data.get("level", "")
+                                spider = data.get("spider", "")
+                                command = data.get("command", "")
+                                label = MINI_SPIDER.get(spider, spider)
+                                icon = "🔐" if level == "privileged" else "🔒"
+                                console.print(Panel(
+                                    f"[bold yellow]{command}[/bold yellow]",
+                                    title=f"{icon} {label} — {'PRIVILEGED' if level=='privileged' else 'APPROVAL NEEDED'}",
+                                    border_style="yellow" if level == "privileged" else "red",
+                                    padding=(0, 1),
+                                ))
+
+                            elif current_event == "exec":
+                                # Command execution — show prominently
+                                action = data.get("action", "")
+                                spider = data.get("spider", "")
+                                detail = data.get("detail", "")
+                                label = MINI_SPIDER.get(spider, spider)
+                                if action == "start":
+                                    console.print(Panel(
+                                        f"[bold]{detail}[/bold]",
+                                        title=f"▶ {label} executing",
+                                        border_style="yellow",
+                                        padding=(0, 1),
+                                    ))
+                                elif action == "stdout" and detail.strip():
+                                    console.print(f"  [dim]{detail[:300]}[/dim]")
+                                elif action == "error":
+                                    console.print(f"  [red]ERROR: {detail}[/red]")
+                                elif action == "timeout":
+                                    console.print(f"  [yellow]TIMEOUT: {detail}[/yellow]")
+                                elif action == "done":
+                                    console.print(f"  [green]{detail}[/green]")
+
+                            elif current_event == "spider":
                                 spider = data.get("spider", "")
                                 text = data.get("text", "")
                                 label = MINI_SPIDER.get(spider, spider)

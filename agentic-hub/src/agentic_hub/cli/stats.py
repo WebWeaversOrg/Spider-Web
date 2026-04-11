@@ -36,7 +36,7 @@ async def _show_stats():
             ach_resp.raise_for_status()
             achievements = ach_resp.json()["achievements"]
     except Exception as e:
-        console.print(f"[red]Error connecting to Spider Web server: {e}[/red]")
+        console.print(f"[red]Error connecting to spider.Web server: {e}[/red]")
         console.print("[dim]Make sure the server is running: hub serve[/dim]")
         raise typer.Exit(1)
 

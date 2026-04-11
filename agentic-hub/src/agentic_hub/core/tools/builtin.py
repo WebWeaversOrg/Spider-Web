@@ -1,4 +1,4 @@
-"""Built-in tools — wrap existing Spider Web capabilities as schema-defined tools."""
+"""Built-in tools — wrap existing spider.Web capabilities as schema-defined tools."""
 from __future__ import annotations
 
 import logging

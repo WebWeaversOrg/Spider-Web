@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Startup/shutdown lifecycle."""
-    logger.info("Spider Web starting up...")
+    logger.info("spider.Web starting up...")
 
     # System crawl — first launch or stale profile
     try:
@@ -138,11 +138,11 @@ async def lifespan(app: FastAPI):
     from agentic_hub.core.sandbox import get_shell
     await get_shell().close()
     await ollama.close()
-    logger.info("Spider Web shut down.")
+    logger.info("spider.Web shut down.")
 
 
 app = FastAPI(
-    title="Spider Web",
+    title="spider.Web",
     description="Local multi-agent AI platform with Opus orchestration — spider.BOB's web of agents",
     version="0.1.0",
     lifespan=lifespan,

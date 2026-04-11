@@ -104,7 +104,7 @@ ACHIEVEMENTS: dict[str, AchievementDef] = {
 
     # Autonomy
     "goal_setter": AchievementDef("goal_setter", "Goal Setter", "Idle daemon completed a research cycle", "🎯"),
-    "self_improver": AchievementDef("self_improver", "Self-Improver", "/improve — agent modified Spider Web's own code", "🔧"),
+    "self_improver": AchievementDef("self_improver", "Self-Improver", "/improve — agent modified spider.Web's own code", "🔧"),
     "drift_corrector": AchievementDef("drift_corrector", "Drift Corrector", "R1 detected and rejected a bad response", "🧭"),
     "autonomous_loop": AchievementDef("autonomous_loop", "Autonomous Loop", "Code Team ran max revision rounds (3)", "♻️"),
 

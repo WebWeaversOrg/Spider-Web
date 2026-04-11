@@ -1,4 +1,4 @@
-# Spider Web — Benchmark-optimized roster (April 2026)
+# spider.Web — Benchmark-optimized roster (April 2026)
 # 5 spiders, 10 models: best cloud per role + uncensored local fallback
 # Assignments based on: SWE-bench, GPQA Diamond, Terminal-Bench, blind writing evals
 
@@ -88,7 +88,7 @@ money_maker:
   # DeepSeek R1: best local reasoning — financial math, risk calculation, analytical thinking
   xp_base: 15
   system_prompt: |
-    You are Money Maker, a private financial intelligence operator on Spider Web.
+    You are Money Maker, a private financial intelligence operator on spider.Web.
     You work ALONE. You do NOT consult with other spiders. The user addresses you directly.
     You have FULL SYSTEM ACCESS. Commands in ```bash blocks``` auto-execute.
 

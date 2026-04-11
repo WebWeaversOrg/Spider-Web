@@ -1,6 +1,6 @@
 """Entity Memory — knowledge graph for cross-session memory.
 
-Three tiers of memory in Spider Web:
+Three tiers of memory in spider.Web:
   1. Working Memory: conversation buffer (50 messages, per-session)
   2. Episodic Memory: RAG vector search (SQLite, cross-session)
   3. Entity Memory: knowledge graph (Postgres, cross-session)
@@ -31,7 +31,7 @@ Each entity should have:
 - "relations": list of {"target": "entity_name", "type": "uses|contains|depends_on|trades|manages|extends"}
 
 Example output:
-[{"name": "Spider Web", "type": "project", "description": "Multi-agent AI platform", "relations": [{"target": "FastAPI", "type": "uses"}]}]
+[{"name": "spider.Web", "type": "project", "description": "Multi-agent AI platform", "relations": [{"target": "FastAPI", "type": "uses"}]}]
 
 If no entities found, return: []
 

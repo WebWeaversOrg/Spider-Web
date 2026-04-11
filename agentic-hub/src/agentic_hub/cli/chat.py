@@ -113,7 +113,7 @@ async def _run_chat(message: str | None):
     # Interactive REPL
     console.print(
         Panel(
-            "[bold cyan]🕸  Spider Web[/bold cyan] — Opus orchestrated multi-agent AI\n"
+            "[bold cyan]🕸  spider.Web[/bold cyan] — Opus orchestrated multi-agent AI\n"
             "[dim]Type your message. Opus decides which agent handles it.[/dim]\n"
             "[dim]Commands: /quit, /clear, /status[/dim]",
             border_style="cyan",

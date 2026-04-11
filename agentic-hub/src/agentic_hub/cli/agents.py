@@ -20,7 +20,7 @@ async def _list_agents():
         resp.raise_for_status()
         data = resp.json()
 
-    table = Table(title="Spider Web — Agents", border_style="cyan")
+    table = Table(title="spider.Web — Agents", border_style="cyan")
     table.add_column("Agent", style="bold cyan")
     table.add_column("Type", style="dim")
     table.add_column("Model", style="green")

@@ -1,7 +1,7 @@
-"""MCP Server — expose Spider Web tools as an MCP server.
+"""MCP Server — expose spider.Web tools as an MCP server.
 
 External clients (Claude Desktop, other MCP clients) can discover
-and call Spider Web's tools through the standard MCP protocol.
+and call spider.Web's tools through the standard MCP protocol.
 
 Usage:
     # As stdio server (for Claude Desktop config)
@@ -20,18 +20,18 @@ logger = logging.getLogger(__name__)
 
 
 def create_mcp_server():
-    """Create an MCP server exposing Spider Web's tools.
+    """Create an MCP server exposing spider.Web's tools.
 
     Returns a configured MCP Server ready to run.
     """
     from mcp.server import Server
     from mcp.types import TextContent, Tool
 
-    server = Server("spider-web")
+    server = Server("spider.web")
 
     @server.list_tools()
     async def list_tools() -> list[Tool]:
-        """List all Spider Web tools as MCP tools."""
+        """List all spider.Web tools as MCP tools."""
         from agentic_hub.core.tools.registry import get_registry
         registry = get_registry()
         tools = []
@@ -47,7 +47,7 @@ def create_mcp_server():
 
     @server.call_tool()
     async def call_tool(name: str, arguments: dict) -> list[TextContent]:
-        """Execute a Spider Web tool via MCP."""
+        """Execute a spider.Web tool via MCP."""
         from agentic_hub.core.tools.registry import get_registry
         registry = get_registry()
         tool = registry.get_tool(name)

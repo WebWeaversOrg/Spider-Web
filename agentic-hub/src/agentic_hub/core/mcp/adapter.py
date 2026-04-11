@@ -1,6 +1,6 @@
-"""MCP Tool Adapter — wraps external MCP tools as Spider Web BaseTool instances.
+"""MCP Tool Adapter — wraps external MCP tools as spider.Web BaseTool instances.
 
-This allows MCP-discovered tools to be used by Spider Web agents through
+This allows MCP-discovered tools to be used by spider.Web agents through
 the existing ToolRegistry with zero changes to the tool-calling loop.
 """
 from __future__ import annotations
@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 
 class MCPToolAdapter(BaseTool):
-    """Wraps an external MCP tool as a Spider Web BaseTool.
+    """Wraps an external MCP tool as a spider.Web BaseTool.
 
     Converts MCP tool definitions (JSON schema) into ToolParameter lists,
     and routes execute() calls through the MCP client.
