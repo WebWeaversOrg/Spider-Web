@@ -41,13 +41,27 @@ class ToolRegistry:
         """Get all registered tools."""
         return list(self._tools.values())
 
-    def get_tools_for_agent(self, agent_name: str) -> list[BaseTool]:
-        """Get tools available to a specific agent, respecting permissions."""
+    def get_tools_for_agent(
+        self, agent_name: str, rbac_allowed: set[str] | None = None
+    ) -> list[BaseTool]:
+        """Get tools available to a specific agent, respecting permissions.
+
+        Args:
+            agent_name: The agent requesting tools.
+            rbac_allowed: Optional set of tool names allowed by RBAC.
+                          None means no RBAC restriction (admin role).
+        """
         if agent_name in self._agent_permissions:
             allowed = self._agent_permissions[agent_name]
-            return [t for name, t in self._tools.items() if name in allowed]
-        # Agent not in permissions dict = gets all tools
-        return list(self._tools.values())
+            tools = [t for name, t in self._tools.items() if name in allowed]
+        else:
+            # Agent not in permissions dict = gets all tools
+            tools = list(self._tools.values())
+
+        # Apply RBAC filter if present
+        if rbac_allowed is not None:
+            tools = [t for t in tools if t.name in rbac_allowed]
+        return tools
 
     def get_schemas_for_agent(self, agent_name: str, provider: str = "openai") -> list[dict]:
         """Get JSON schemas for all tools available to an agent.

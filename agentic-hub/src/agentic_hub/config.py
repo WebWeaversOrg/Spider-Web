@@ -78,4 +78,10 @@ def get_settings() -> Settings:
     global _settings
     if _settings is None:
         _settings = Settings()
+        # Overlay encrypted vault secrets (fills empty fields only)
+        try:
+            from agentic_hub.core.secrets import overlay_vault_secrets
+            overlay_vault_secrets(_settings)
+        except Exception:
+            pass  # Vault not available — .env values stand
     return _settings

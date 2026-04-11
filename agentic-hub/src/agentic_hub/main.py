@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from agentic_hub.config import load_models_config
 from agentic_hub.api.agents import router as agents_router
 from agentic_hub.api.chat import router as chat_router
 from agentic_hub.api.gamification import router as game_router
@@ -88,6 +89,24 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning(f"Market daemon failed to start (non-fatal): {e}")
 
+    # Auto-unlock vault if VAULT_PASSWORD is set
+    try:
+        from agentic_hub.core.secrets import try_load_vault_from_env
+        vault = try_load_vault_from_env()
+        if vault:
+            logger.info(f"Vault unlocked — {len(vault.list_keys())} secrets loaded")
+    except Exception as e:
+        logger.debug(f"Vault not available (non-fatal): {e}")
+
+    # Initialize RBAC built-in roles
+    try:
+        from agentic_hub.core.rbac import get_rbac
+        rbac = get_rbac()
+        await rbac.ensure_built_in_roles()
+        logger.info("RBAC roles initialized")
+    except Exception as e:
+        logger.debug(f"RBAC init skipped (non-fatal): {e}")
+
     # Start idle research daemon — spiders work while you rest
     try:
         from agentic_hub.core.idle_daemon import start_idle_daemon
@@ -163,6 +182,10 @@ app.include_router(models_router)
 app.include_router(game_router)
 app.include_router(traces_router)
 
+# WebSocket endpoint (bidirectional chat — alongside SSE for backward compat)
+from agentic_hub.api.ws import ws_chat
+app.websocket("/ws/chat")(ws_chat)
+
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -175,7 +198,7 @@ async def health():
 @app.get("/api/config")
 async def get_config():
     """Check which features are available."""
-    from agentic_hub.config import get_settings
+    from agentic_hub.config import get_settings, load_models_config
     s = get_settings()
     return {
         "has_anthropic": bool(s.anthropic_api_key),
@@ -229,6 +252,149 @@ async def save_keys(req: KeysRequest):
         return {"status": "ok", "message": f"{saved} key(s) saved. Restart server to apply."}
     except Exception as e:
         return {"status": "error", "message": str(e)}
+
+
+# ── Vault / Encrypted Secrets ──────────────────────────────────────
+
+
+class VaultInitRequest(BaseModel):
+    master_password: str
+
+
+class VaultSecretRequest(BaseModel):
+    name: str
+    value: str = ""
+
+
+@app.post("/api/secrets/init")
+async def vault_init(req: VaultInitRequest):
+    """Initialize or unlock the encrypted vault with a master password."""
+    from agentic_hub.core.secrets import init_vault, SecretVault
+    try:
+        vault = init_vault(req.master_password)
+        return {
+            "status": "ok",
+            "message": "Vault unlocked" if SecretVault.vault_exists() else "Vault created",
+            "keys": vault.list_keys(),
+        }
+    except ValueError as e:
+        return {"status": "error", "message": str(e)}
+
+
+@app.get("/api/secrets")
+async def vault_list():
+    """List all secret names in the vault (not values)."""
+    from agentic_hub.core.secrets import get_vault
+    vault = get_vault()
+    if vault is None:
+        return {"status": "locked", "keys": [], "message": "Vault not unlocked. POST /api/secrets/init first."}
+    return {"status": "ok", "keys": vault.list_keys()}
+
+
+@app.post("/api/secrets/store")
+async def vault_store(req: VaultSecretRequest):
+    """Store a secret in the encrypted vault."""
+    from agentic_hub.core.secrets import get_vault
+    vault = get_vault()
+    if vault is None:
+        return {"status": "error", "message": "Vault not unlocked"}
+    if not req.name or not req.value:
+        return {"status": "error", "message": "Both name and value required"}
+    vault.store(req.name, req.value)
+    return {"status": "ok", "message": f"Secret '{req.name}' stored"}
+
+
+@app.delete("/api/secrets/{name}")
+async def vault_delete(name: str):
+    """Delete a secret from the vault."""
+    from agentic_hub.core.secrets import get_vault
+    vault = get_vault()
+    if vault is None:
+        return {"status": "error", "message": "Vault not unlocked"}
+    deleted = vault.delete(name)
+    if deleted:
+        return {"status": "ok", "message": f"Secret '{name}' deleted"}
+    return {"status": "error", "message": f"Secret '{name}' not found"}
+
+
+@app.get("/api/secrets/status")
+async def vault_status():
+    """Check vault status — initialized, locked, or unlocked."""
+    from agentic_hub.core.secrets import get_vault, SecretVault
+    vault = get_vault()
+    return {
+        "initialized": SecretVault.initialized(),
+        "vault_exists": SecretVault.vault_exists(),
+        "unlocked": vault is not None,
+        "key_count": len(vault.list_keys()) if vault else 0,
+    }
+
+
+# ── RBAC ───────────────────────────────────────────────────────────
+
+
+class RoleAssignRequest(BaseModel):
+    user_id: int = 1
+    role: str
+
+
+class RoleCreateRequest(BaseModel):
+    name: str
+    description: str = ""
+    permissions: list[dict] = []  # [{"resource": "agent:*", "action": "invoke"}, ...]
+
+
+@app.get("/api/rbac/roles")
+async def rbac_list_roles():
+    """List all roles with their permissions."""
+    from agentic_hub.core.rbac import BUILT_IN_ROLES
+    roles = {
+        name: [p.to_dict() for p in perms]
+        for name, perms in BUILT_IN_ROLES.items()
+    }
+    return {"status": "ok", "roles": roles}
+
+
+@app.get("/api/rbac/user/{user_id}")
+async def rbac_get_user_role(user_id: int):
+    """Get the role assigned to a user."""
+    from agentic_hub.core.rbac import get_rbac
+    rbac = get_rbac()
+    role = await rbac.get_user_role(user_id)
+    allowed_tools = await rbac.get_allowed_tools(user_id)
+    allowed_agents = await rbac.get_allowed_agents(user_id)
+    return {
+        "status": "ok",
+        "user_id": user_id,
+        "role": role,
+        "allowed_tools": list(allowed_tools) if allowed_tools is not None else "all",
+        "allowed_agents": list(allowed_agents) if allowed_agents is not None else "all",
+    }
+
+
+@app.post("/api/rbac/assign")
+async def rbac_assign_role(req: RoleAssignRequest):
+    """Assign a role to a user."""
+    from agentic_hub.core.rbac import get_rbac
+    rbac = get_rbac()
+    ok = await rbac.assign_role(req.user_id, req.role)
+    if ok:
+        return {"status": "ok", "message": f"User {req.user_id} assigned role '{req.role}'"}
+    return {"status": "error", "message": f"Role '{req.role}' not found"}
+
+
+@app.post("/api/rbac/check")
+async def rbac_check_permission(request: Request):
+    """Check if a user has a specific permission."""
+    from agentic_hub.core.rbac import get_rbac
+    body = await request.json()
+    rbac = get_rbac()
+    allowed = await rbac.check_permission(
+        body.get("user_id", 1),
+        body.get("resource", ""),
+        body.get("action", ""),
+    )
+    return {"status": "ok", "allowed": allowed}
 
 
 @app.get("/api/preferences")

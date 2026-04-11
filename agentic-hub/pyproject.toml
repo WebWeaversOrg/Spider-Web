@@ -20,6 +20,7 @@ dependencies = [
     "sse-starlette>=2.1",
     "pyyaml>=6.0",
     "huggingface-hub>=0.25",
+    "cryptography>=43.0",
 ]
 
 [project.scripts]
