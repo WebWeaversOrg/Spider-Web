@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 🕸 Spider Web — launch from anywhere
-# Server runs as systemd user service — survives terminal close
+# 🕸 spider.Web — launch from anywhere
+# Default: Tauri desktop app (dashboard) + TUI (chat)
 cd /home/bobbyblowssmoke/agentic-hub
 source .venv/bin/activate
 
@@ -9,9 +9,8 @@ docker compose up -d 2>/dev/null
 
 # Start server via systemd (survives terminal close)
 if ! curl -s http://localhost:8420/health >/dev/null 2>&1; then
-    echo "🕸 Starting Spider Web..."
+    echo "🕸 Starting spider.Web..."
     systemctl --user start spider-web 2>/dev/null || {
-        # Fallback if systemd service not installed
         uvicorn agentic_hub.main:app --host 127.0.0.1 --port 8420 &>/tmp/spider-web-server.log &
     }
     for i in $(seq 1 20); do
@@ -20,24 +19,10 @@ if ! curl -s http://localhost:8420/health >/dev/null 2>&1; then
     done
 fi
 
-# Check terminal_only preference
-TERMINAL_ONLY=$(python3 -c "
-from agentic_hub.core.preferences import load_prefs
-print('true' if load_prefs().get('terminal_only') else 'false')
-" 2>/dev/null)
-
-if [ "$TERMINAL_ONLY" = "true" ] || [ "$1" = "--tui" ] || [ "$1" = "-t" ]; then
-    # Terminal mode — ASCII art Spider Web
-    hub tui
-else
-    # Desktop app (Tauri native window)
-    if [ -x "$HOME/bin/spider-web-desktop" ]; then
-        nohup "$HOME/bin/spider-web-desktop" &>/dev/null &
-        echo "🕸 spider.Web launched"
-    else
-        xdg-open http://localhost:8420 2>/dev/null &
-        echo "🕸 spider.Web running at http://localhost:8420"
-    fi
-    echo "   spiders --tui  — Terminal mode"
-    echo "   hub chat       — CLI chat"
+# Launch Tauri desktop dashboard (non-blocking)
+if [ -x "$HOME/bin/spider-web-desktop" ]; then
+    nohup "$HOME/bin/spider-web-desktop" &>/dev/null &
 fi
+
+# Launch TUI for chat
+hub tui

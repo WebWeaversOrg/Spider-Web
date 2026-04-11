@@ -55,19 +55,18 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 .view{display:none;height:calc(100vh - 44px)}.view.active{display:flex;flex-direction:column}
 #v-settings.active{display:block}
 
-/* === BRIDGE (Ship + Chat) === */
-#v-bridge.active{display:flex;flex-direction:column;margin-right:260px}
+/* === BRIDGE (Full-screen command center — no chat) === */
+#v-bridge.active{display:flex;flex-direction:row}
 .ship-panel{
-    height:300px;flex-shrink:0;position:relative;overflow:hidden;
+    flex:1;position:relative;overflow:hidden;
     background:radial-gradient(ellipse at 50% 50%,#0c0c0c,#040404);
-    border-bottom:1px solid var(--border);
 }
 .ship-panel .stars{position:absolute;inset:0}
 .star{position:absolute;width:1.5px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:50%;animation:tw 4s ease-in-out infinite alternate}
 @keyframes tw{0%{opacity:0.1}100%{opacity:0.6}}
 
 /* Ship hull */
-.hull{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(0.78);width:720px;height:320px}
+.hull{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(1.15);width:720px;height:320px}
 .hull-bg{position:absolute;inset:0;background:transparent}
 /* SVG silk strands */
 .corr-svg{position:absolute;inset:0;pointer-events:none;z-index:1}
@@ -381,6 +380,31 @@ body.mm-mode .mm-exit{display:block}
 .btn-p{background:var(--red);border:none;color:#fff;padding:0.4rem 1rem;cursor:pointer;font-family:'Space Grotesk';font-weight:700;font-size:0.72rem}
 
 @media(max-width:768px){.hull{transform:translate(-50%,-50%) scale(0.5)}.st-grid{grid-template-columns:repeat(2,1fr)}.n-stats{display:none}.ship-panel{height:220px}}
+/* === THE VAULT (Money Maker HQ) === */
+#v-vault.active{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr 1fr;gap:1px;background:var(--border);height:calc(100vh - 44px)}
+.vault-header{grid-column:1/-1;background:var(--bg);padding:1rem 1.5rem;display:flex;align-items:center;gap:1.5rem}
+.vault-header h2{font-family:var(--font-heading);font-size:1.4rem;color:var(--green);letter-spacing:3px;text-transform:uppercase}
+.vault-header .vh-status{font-size:0.65rem;color:var(--dim);display:flex;gap:1rem}
+.vault-header .vh-status span{display:flex;align-items:center;gap:0.3rem}
+.vault-header .vh-dot{width:6px;height:6px;border-radius:50%;display:inline-block}
+.vault-header .vh-dot.live{background:var(--green);box-shadow:0 0 8px var(--green);animation:vdot 2s infinite}
+@keyframes vdot{0%,100%{opacity:1}50%{opacity:0.4}}
+.vault-panel{background:var(--bg);padding:1rem;overflow-y:auto}
+.vault-panel h3{font-family:var(--font-heading);font-size:0.65rem;color:var(--red);letter-spacing:2px;text-transform:uppercase;margin-bottom:0.6rem;padding-bottom:0.3rem;border-bottom:1px solid var(--border)}
+.vault-card{background:var(--card);border:1px solid var(--border2);border-radius:6px;padding:0.7rem;margin-bottom:0.5rem;font-size:0.7rem}
+.vault-card .vc-title{font-weight:600;color:var(--bone);margin-bottom:0.3rem;display:flex;justify-content:space-between}
+.vault-card .vc-val{font-family:var(--font-heading);font-size:1.3rem;font-weight:700}
+.vault-card .vc-val.up{color:var(--green)}.vault-card .vc-val.down{color:#ef4444}
+.vault-card .vc-sub{font-size:0.55rem;color:var(--dim);margin-top:0.2rem}
+.vault-spider{display:flex;align-items:center;gap:0.6rem;padding:0.5rem;background:var(--card);border:1px solid var(--border2);border-radius:6px;margin-bottom:0.4rem}
+.vault-spider .vs-icon{font-size:1.2rem}
+.vault-spider .vs-name{font-weight:600;font-size:0.7rem;color:var(--bone)}
+.vault-spider .vs-status{font-size:0.55rem;color:var(--dim);margin-left:auto}
+.vault-spider .vs-dot{width:6px;height:6px;border-radius:50%;background:var(--green);margin-left:0.4rem;box-shadow:0 0 4px var(--green)}
+.vault-feed{list-style:none;padding:0}
+.vault-feed li{padding:0.4rem 0;border-bottom:1px solid var(--border2);font-size:0.65rem;color:var(--dim);display:flex;justify-content:space-between}
+.vault-feed li .vf-time{font-size:0.5rem;color:var(--dim2)}
+
 /* === WORKFLOWS === */
 #v-workflows.active{display:flex;flex-direction:row;height:calc(100vh - 44px)}
 .wf-sidebar{width:220px;background:var(--bg2);border-right:1px solid var(--border);padding:0.8rem;display:flex;flex-direction:column;gap:0.6rem;overflow-y:auto}
@@ -430,10 +454,11 @@ body.mm-mode .mm-exit{display:block}
 <body>
 
 <nav>
-    <div class="n-brand" onclick="go('bridge')">🕸 Spider Web</div>
+    <div class="n-brand" onclick="go('bridge')">🕸 spider.Web</div>
     <div class="n-jp">スパイダーウェブ</div>
     <div class="n-tabs">
         <div class="n-tab active" data-t="bridge" onclick="go('bridge')">Bridge</div>
+        <div class="n-tab" data-t="vault" onclick="go('vault')">The Vault</div>
         <div class="n-tab" data-t="workflows" onclick="go('workflows')">Workflows</div>
         <div class="n-tab" data-t="settings" onclick="go('settings')">Settings</div>
     </div>
@@ -547,19 +572,7 @@ body.mm-mode .mm-exit{display:block}
         </div>
     </div>
 
-    <div class="chat-panel">
-        <div class="chat-header">
-            <span style="font-size:0.6rem;color:var(--dim);letter-spacing:1px;text-transform:uppercase;font-family:'Space Grotesk'">Chat</span>
-            <button class="new-chat-btn" onclick="newChat()" title="New conversation">+ New</button>
-        </div>
-        <div class="chat-msgs" id="chat-msgs">
-            <div class="msg assistant"><div class="tag system">いらっしゃいませ</div><div class="msg-body">Welcome to <strong>Spider Web</strong>. Type anything — watch the spiders work.</div></div>
-        </div>
-        <div class="chat-bar">
-            <input type="text" id="chat-in" placeholder="何でも聞いて..." autofocus />
-            <button id="send-btn" onclick="send()">SEND</button>
-        </div>
-    </div>
+    <!-- Chat removed — use terminal: spiders --tui or hub chat -->
 </div>
 
 <!-- Modal -->
@@ -592,6 +605,85 @@ body.mm-mode .mm-exit{display:block}
             <button class="btn-g" onclick="closeSetup()">Skip (local only)</button>
             <button class="btn-p" onclick="saveSetup()">Save Keys</button>
         </div>
+    </div>
+</div>
+
+<!-- ===== THE VAULT ===== -->
+<div class="view" id="v-vault">
+    <div class="vault-header">
+        <h2>💰 The Vault</h2>
+        <div class="vh-status">
+            <span><span class="vh-dot live"></span> Money Maker</span>
+            <span><span class="vh-dot live"></span> Markets Spider</span>
+            <span><span class="vh-dot live"></span> Gambling Spider</span>
+            <span id="vault-uptime" style="color:var(--teal)">⏱️ 0h uptime</span>
+        </div>
+    </div>
+    <div class="vault-panel">
+        <h3>Portfolio Overview</h3>
+        <div class="vault-card">
+            <div class="vc-title">Schwab Brokerage <span style="font-size:0.5rem;color:var(--dim)">Active Trading</span></div>
+            <div class="vc-val up" id="vault-brokerage">—</div>
+            <div class="vc-sub">Individual brokerage · active positions</div>
+        </div>
+        <div class="vault-card">
+            <div class="vc-title">Roth IRA <span style="font-size:0.5rem;color:var(--dim)">Long-term</span></div>
+            <div class="vc-val up" id="vault-roth">—</div>
+            <div class="vc-sub">Tax-free growth · buy and hold</div>
+        </div>
+        <div class="vault-card">
+            <div class="vc-title">Coinbase <span style="font-size:0.5rem;color:var(--dim)">Crypto</span></div>
+            <div class="vc-val" id="vault-crypto">—</div>
+            <div class="vc-sub">BTC · ETH · alts</div>
+        </div>
+        <div class="vault-card">
+            <div class="vc-title">Cash Flow <span style="font-size:0.5rem;color:var(--dim)">Liquid</span></div>
+            <div class="vc-val" id="vault-cash" style="color:var(--bone)">—</div>
+            <div class="vc-sub">Chime + CashApp + Venmo</div>
+        </div>
+    </div>
+    <div class="vault-panel">
+        <h3>The Team</h3>
+        <div class="vault-spider">
+            <div class="vs-icon">🐺</div>
+            <div>
+                <div class="vs-name">Money Maker</div>
+                <div style="font-size:0.5rem;color:var(--dim)">deepseek-r1:7b · Brain · Strategy</div>
+            </div>
+            <div class="vs-status">Active<div class="vs-dot"></div></div>
+        </div>
+        <div class="vault-spider">
+            <div class="vs-icon">📈</div>
+            <div>
+                <div class="vs-name">Markets Spider</div>
+                <div style="font-size:0.5rem;color:var(--dim)">qwen-fast · Stocks · Crypto · Macro</div>
+            </div>
+            <div class="vs-status">Scanning<div class="vs-dot"></div></div>
+        </div>
+        <div class="vault-spider">
+            <div class="vs-icon">🎰</div>
+            <div>
+                <div class="vs-name">Gambling Spider</div>
+                <div style="font-size:0.5rem;color:var(--dim)">qwen-fast · DFS · Sportsbook · Casino</div>
+            </div>
+            <div class="vs-status">Active<div class="vs-dot"></div></div>
+        </div>
+        <h3 style="margin-top:1rem">Recent Trades</h3>
+        <ul class="vault-feed" id="vault-trades">
+            <li><span>No trades logged yet</span><span class="vf-time">—</span></li>
+        </ul>
+    </div>
+    <div class="vault-panel">
+        <h3>Market Intelligence</h3>
+        <div id="vault-intel" style="font-size:0.65rem;color:var(--dim)">
+            Market daemon is gathering intel... Data will appear here when available.
+        </div>
+    </div>
+    <div class="vault-panel">
+        <h3>Live Feed</h3>
+        <ul class="vault-feed" id="vault-feed">
+            <li><span>Vault initialized</span><span class="vf-time">now</span></li>
+        </ul>
     </div>
 </div>
 
@@ -889,8 +981,8 @@ function go(t){
     const el=document.getElementById('v-'+t);if(el)el.classList.add('active');
     document.querySelector(`.n-tab[data-t="${t}"]`)?.classList.add('active');
     if(t==='models')loadModels();if(t==='settings')loadPrefs();
-    if(t==='bridge')document.getElementById('chat-in')?.focus();
     if(t==='workflows')wfLoadList();
+    if(t==='vault')loadVault();
 }
 
 // Ship layout
@@ -1673,6 +1765,28 @@ async function checkSleepingSpiders(){
 function activateWarRoom(active){
     const wr=document.getElementById('room-warroom');
     if(wr)wr.classList.toggle('active',active);
+}
+
+// ===== THE VAULT =====
+async function loadVault(){
+    // Load market intel from state store
+    try{
+        const r=await fetch(`${A}/api/config`);
+        const d=await r.json();
+        // Update uptime
+        document.getElementById('vault-uptime').textContent='⏱️ Running';
+    }catch(e){}
+    // Load market data if available
+    try{
+        const r=await fetch(`${A}/health`);
+        if(r.ok){
+            const feed=document.getElementById('vault-feed');
+            const now=new Date().toLocaleTimeString();
+            feed.innerHTML=`<li><span>🕸 spider.Web connected</span><span class="vf-time">${now}</span></li>
+            <li><span>📡 Market daemon active</span><span class="vf-time">${now}</span></li>
+            <li><span>🔍 Scanning for opportunities...</span><span class="vf-time">${now}</span></li>`;
+        }
+    }catch(e){}
 }
 
 // ===== WORKFLOW BUILDER =====
