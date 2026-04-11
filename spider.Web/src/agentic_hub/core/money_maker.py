@@ -147,58 +147,72 @@ class MoneyMaker:
                 logger.warning(f"Gambling research failed: {e}")
                 yield "§SPIDER:money_maker:⚠️ Gambling spider offline"
 
-        # Money Maker responds — data is already here
+        # Money Maker responds with tool-calling loop (autonomous execution)
         yield "§SPIDER:money_maker:🧠 Analyzing..."
 
         scheduler = get_gpu_scheduler()
         await scheduler.ensure_model(self.model)
         ollama = get_ollama()
 
-        # Always inject current portfolio state
         portfolio_summary = get_portfolio_summary()
 
         messages = [{"role": "system", "content": self.system_prompt}]
-
         messages.append({
             "role": "system",
-            "content": f"CURRENT PORTFOLIO STATE:\n{portfolio_summary}",
+            "content": (
+                f"CURRENT PORTFOLIO STATE:\n{portfolio_summary}\n\n"
+                "You have TOOLS: trade, quote, portfolio, risk_status.\n"
+                "USE THEM. When the user says buy/sell, use the trade tool.\n"
+                "When checking prices, use quote. When reviewing positions, use portfolio.\n"
+                "You are AUTONOMOUS — execute trades directly when asked.\n"
+                "Risk guardrails protect you — just submit trades, the system enforces limits.\n"
+                "If the user gives you money and a target, build a strategy and execute it."
+            ),
         })
-
-        if is_trade_report:
-            messages.append({
-                "role": "system",
-                "content": (
-                    "The user is reporting a trade they made. "
-                    "Extract the details (ticker, quantity, price, account, action) and "
-                    "respond with a ```bash block``` that calls the portfolio logger:\n"
-                    "python3 -c \"from agentic_hub.core.portfolio import log_trade; "
-                    "log_trade('account', 'buy', 'TICKER', quantity, price, 'notes')\"\n"
-                    "Then give your analysis of the trade."
-                ),
-            })
 
         if research_context:
             messages.append({
                 "role": "system",
-                "content": (
-                    f"LIVE INTEL FROM YOUR RESEARCH SPIDERS (continuously updated):\n"
-                    f"{research_context}\n\n"
-                    "This data is current — your research spiders fetched it. "
-                    "Use these REAL numbers in your response. Never guess prices."
-                ),
+                "content": f"LIVE INTEL FROM YOUR RESEARCH SPIDERS:\n{research_context}\n\nUse these REAL numbers.",
             })
 
         if conversation_history:
             messages.extend(conversation_history[-6:])
-
         messages.append({"role": "user", "content": user_message})
 
-        response = await ollama.chat(
-            model=self.model,
-            messages=messages,
-            stream=False,
-            keep_alive=settings.model_keep_alive,
-        )
+        # Tool-calling loop — Money Maker can execute multiple tools per turn
+        from agentic_hub.core.tools.registry import get_registry
 
-        yield response
+        registry = get_registry()
+        tool_schemas = registry.get_schemas_for_agent("money_maker")
+
+        MAX_ROUNDS = 5
+        for _ in range(MAX_ROUNDS + 1):
+            llm_result = await ollama.chat_completion(
+                model=self.model,
+                messages=messages,
+                tools=tool_schemas if tool_schemas else None,
+                keep_alive=settings.model_keep_alive,
+            )
+
+            if llm_result.has_tool_calls:
+                messages.append({"role": "assistant", "content": llm_result.text or ""})
+                for tc in llm_result.tool_calls:
+                    tool = registry.get_tool(tc.name)
+                    if tool:
+                        args_preview = ", ".join(f"{k}={v}" for k, v in list(tc.arguments.items())[:3])
+                        yield f"§SPIDER:money_maker:🔧 {tc.name}({args_preview})"
+                        result = await tool.execute(**tc.arguments)
+                        status = "✅" if result.success else "❌"
+                        yield f"§SPIDER:money_maker:{status} {result.output[:120]}"
+                        messages.append({
+                            "role": "tool",
+                            "content": result.output[:5000],
+                            **({"tool_call_id": tc.call_id} if tc.call_id else {}),
+                        })
+                continue
+            else:
+                yield llm_result.text or ""
+                break
+
         yield "§SPIDER:money_maker:✅ Done"

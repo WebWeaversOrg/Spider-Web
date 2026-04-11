@@ -129,6 +129,16 @@ def _register_builtins(registry: ToolRegistry) -> None:
     registry.register(PythonEvalTool(), agents=["code_team"])
     registry.register(EntitySearchTool(), agents=["scholar", "oracle", "automator", "code_team"])
 
+    # Trading tools — Money Maker only (trade, portfolio access restricted)
+    try:
+        from agentic_hub.core.trading.tools import TradeTool, QuoteTool, PortfolioTool, RiskStatusTool
+        registry.register(TradeTool(), agents=["money_maker"])
+        registry.register(QuoteTool(), agents=["money_maker", "scholar", "oracle"])
+        registry.register(PortfolioTool(), agents=["money_maker"])
+        registry.register(RiskStatusTool(), agents=["money_maker"])
+    except Exception:
+        pass  # Trading dependencies optional
+
     # Load YAML overrides if available
     try:
         from agentic_hub.config import load_models_config

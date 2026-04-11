@@ -1,0 +1,347 @@
+"""Trading tools — Money Maker's hands for executing trades.
+
+These tools are registered in the ToolRegistry and available ONLY
+to the money_maker agent. Every trade goes through the executor
+which enforces risk guardrails before reaching any broker.
+"""
+from __future__ import annotations
+
+import json
+import logging
+from typing import Any
+
+from agentic_hub.core.tools.base import BaseTool, ToolParameter, ToolResult
+
+logger = logging.getLogger(__name__)
+
+
+class TradeTool(BaseTool):
+    """Execute a buy or sell order through the risk-checked executor."""
+
+    @property
+    def name(self) -> str:
+        return "trade"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Place a buy or sell order for stocks or crypto. Every trade is checked "
+            "against risk guardrails before execution. Requires user approval for "
+            "first use of any new strategy."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("account", "string", "Account: coinbase, schwab_brokerage, roth_ira", required=True),
+            ToolParameter("action", "string", "Action: buy or sell", required=True),
+            ToolParameter("ticker", "string", "Ticker symbol: AAPL, BTC, ETH, etc.", required=True),
+            ToolParameter("quantity", "number", "Number of shares/units", required=True),
+            ToolParameter("price", "number", "Current price per unit (for risk calculation)", required=True),
+            ToolParameter("order_type", "string", "Order type: market or limit (default: market)"),
+            ToolParameter("strategy", "string", "Strategy name that generated this trade", required=True),
+            ToolParameter("reason", "string", "Why this trade (brief explanation)", required=True),
+            ToolParameter("stop_loss", "number", "Stop loss price (recommended)"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        import asyncio
+        from agentic_hub.core.trading.risk import TradeRequest
+        from agentic_hub.core.trading.executor import get_executor
+
+        try:
+            trade = TradeRequest(
+                account=kwargs.get("account", ""),
+                action=kwargs.get("action", ""),
+                ticker=kwargs.get("ticker", "").upper(),
+                quantity=float(kwargs.get("quantity", 0)),
+                price=float(kwargs.get("price", 0)),
+                order_type=kwargs.get("order_type", "market"),
+                strategy=kwargs.get("strategy", "manual"),
+                reason=kwargs.get("reason", ""),
+                stop_loss=float(kwargs.get("stop_loss", 0)),
+            )
+
+            executor = get_executor()
+
+            # Get portfolio value for risk calculations
+            portfolio_value = await self._get_portfolio_value()
+
+            result = await executor.execute(
+                trade=trade,
+                portfolio_value=portfolio_value,
+            )
+
+            if result.success:
+                return ToolResult(
+                    output=(
+                        f"TRADE EXECUTED: {trade.action.upper()} {trade.quantity} {trade.ticker} "
+                        f"@ ${trade.price:.2f} = ${trade.total_value:.2f}\n"
+                        f"Account: {trade.account}\n"
+                        f"Order: {trade.order_type}\n"
+                        f"Broker response: {json.dumps(result.broker_response)}"
+                    ),
+                    success=True,
+                )
+            else:
+                warnings = "\n".join(f"  ⚠️ {w}" for w in result.guardrail_result.warnings)
+                violations = "\n".join(f"  ❌ {v}" for v in result.guardrail_result.violations)
+                return ToolResult(
+                    output=(
+                        f"TRADE REJECTED: {trade.action} {trade.ticker}\n"
+                        f"Error: {result.error}\n"
+                        f"{violations}\n{warnings}"
+                    ),
+                    success=False,
+                    error=result.error,
+                )
+
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Trade error: {e}")
+
+    async def _get_portfolio_value(self) -> float:
+        """Get total portfolio value from all sources."""
+        total = 0.0
+        # Try Coinbase
+        try:
+            from agentic_hub.core.trading.coinbase_client import get_coinbase
+            cb = get_coinbase()
+            if cb.is_configured:
+                total += cb.get_portfolio_value()
+        except Exception:
+            pass
+        # Try Plaid accounts
+        try:
+            from agentic_hub.core.plaid_client import get_plaid_manager
+            from agentic_hub.core.secrets import get_vault
+            mgr = get_plaid_manager()
+            vault = get_vault()
+            if vault:
+                for key in vault.list_keys():
+                    if key.startswith("PLAID_ACCESS_"):
+                        token = vault.retrieve(key)
+                        if token:
+                            balances = mgr.get_balances(token)
+                            total += sum(b.get("current", 0) for b in balances)
+        except Exception:
+            pass
+        return total or 10000.0  # Default $10K if no accounts connected
+
+
+class QuoteTool(BaseTool):
+    """Get real-time price quotes for stocks and crypto."""
+
+    @property
+    def name(self) -> str:
+        return "quote"
+
+    @property
+    def description(self) -> str:
+        return "Get current price, bid/ask, volume, and change for a stock or crypto ticker."
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("ticker", "string", "Ticker symbol: AAPL, BTC, ETH, SPY, etc.", required=True),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        ticker = kwargs.get("ticker", "").upper()
+        if not ticker:
+            return ToolResult(output="", success=False, error="Ticker required")
+
+        # Try crypto first (via Coinbase)
+        crypto_tickers = {"BTC", "ETH", "SOL", "DOGE", "ADA", "XRP", "AVAX", "DOT", "LINK", "MATIC"}
+        if ticker in crypto_tickers:
+            try:
+                from agentic_hub.core.trading.coinbase_client import get_coinbase
+                cb = get_coinbase()
+                if cb.is_configured:
+                    price = cb.get_price(f"{ticker}-USD")
+                    if price:
+                        return ToolResult(
+                            output=f"{ticker}: ${price:,.2f} (Coinbase)",
+                            success=True,
+                        )
+            except Exception:
+                pass
+            # Fallback to CoinGecko
+            try:
+                import httpx
+                gecko_ids = {"BTC": "bitcoin", "ETH": "ethereum", "SOL": "solana",
+                            "DOGE": "dogecoin", "ADA": "cardano", "XRP": "ripple"}
+                gid = gecko_ids.get(ticker, ticker.lower())
+                async with httpx.AsyncClient() as client:
+                    r = await client.get(f"https://api.coingecko.com/api/v3/simple/price?ids={gid}&vs_currencies=usd&include_24hr_change=true")
+                    data = r.json()
+                    if gid in data:
+                        price = data[gid]["usd"]
+                        change = data[gid].get("usd_24h_change", 0)
+                        return ToolResult(
+                            output=f"{ticker}: ${price:,.2f} ({change:+.2f}% 24h)",
+                            success=True,
+                        )
+            except Exception as e:
+                return ToolResult(output="", success=False, error=f"Quote failed: {e}")
+
+        # Stock quote via Schwab or Yahoo
+        try:
+            from agentic_hub.core.trading.schwab_client import get_schwab
+            schwab = get_schwab()
+            if schwab.is_configured and schwab.is_authorized:
+                quote = schwab.get_quote(ticker)
+                if quote:
+                    return ToolResult(
+                        output=(
+                            f"{ticker}: ${quote['price']:.2f} ({quote['change_pct']:+.2f}%)\n"
+                            f"Bid: ${quote['bid']:.2f} Ask: ${quote['ask']:.2f} Vol: {quote['volume']:,}"
+                        ),
+                        success=True,
+                    )
+        except Exception:
+            pass
+
+        # Yahoo Finance fallback
+        try:
+            import httpx
+            async with httpx.AsyncClient() as client:
+                r = await client.get(
+                    f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}?interval=1d&range=1d",
+                    headers={"User-Agent": "spider.Web/2.5"},
+                )
+                data = r.json()
+                meta = data["chart"]["result"][0]["meta"]
+                price = meta["regularMarketPrice"]
+                prev = meta.get("chartPreviousClose", price)
+                change = ((price - prev) / prev * 100) if prev else 0
+                return ToolResult(
+                    output=(
+                        f"{ticker}: ${price:.2f} ({change:+.2f}%)\n"
+                        f"High: ${meta.get('regularMarketDayHigh', 0):.2f} "
+                        f"Low: ${meta.get('regularMarketDayLow', 0):.2f}"
+                    ),
+                    success=True,
+                )
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Quote failed for {ticker}: {e}")
+
+
+class PortfolioTool(BaseTool):
+    """View current portfolio balances and positions."""
+
+    @property
+    def name(self) -> str:
+        return "portfolio"
+
+    @property
+    def description(self) -> str:
+        return "View current portfolio balances, positions, and P&L across all connected accounts."
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("account", "string", "Filter by account (optional): coinbase, schwab_brokerage, roth_ira, all"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        account_filter = kwargs.get("account", "all").lower()
+        lines = ["PORTFOLIO STATUS"]
+        total = 0.0
+
+        # Coinbase
+        if account_filter in ("all", "coinbase"):
+            try:
+                from agentic_hub.core.trading.coinbase_client import get_coinbase
+                cb = get_coinbase()
+                if cb.is_configured:
+                    accounts = cb.get_accounts()
+                    if accounts:
+                        lines.append("\n📊 COINBASE:")
+                        for a in accounts:
+                            lines.append(f"  {a['currency']}: {a['balance']:.6f}")
+                            total += a["balance"] if a["currency"] == "USD" else 0
+                        cb_val = cb.get_portfolio_value()
+                        lines.append(f"  Total: ${cb_val:,.2f}")
+                        total += cb_val
+            except Exception as e:
+                lines.append(f"\n📊 COINBASE: {e}")
+
+        # Schwab
+        if account_filter in ("all", "schwab_brokerage", "roth_ira"):
+            try:
+                from agentic_hub.core.trading.schwab_client import get_schwab
+                schwab = get_schwab()
+                if schwab.is_configured and schwab.is_authorized:
+                    accounts = schwab.get_accounts()
+                    for a in accounts:
+                        lines.append(f"\n🏦 SCHWAB ({a['type']}):")
+                        lines.append(f"  Cash: ${a['cash_balance']:,.2f}")
+                        lines.append(f"  Total: ${a['total_value']:,.2f}")
+                        for p in a.get("positions", []):
+                            lines.append(
+                                f"  {p['symbol']}: {p['quantity']} shares "
+                                f"@ ${p['avg_price']:.2f} → ${p['market_value']:,.2f}"
+                            )
+                        total += a["total_value"]
+            except Exception as e:
+                lines.append(f"\n🏦 SCHWAB: {e}")
+
+        # Manual accounts from vault
+        try:
+            import json as _json
+            vault_accounts = _json.loads(
+                __import__("builtins").__dict__["__import__"]("os")
+                .environ.get("_vault_accounts", "[]")
+            )
+        except Exception:
+            pass
+
+        lines.append(f"\n💰 NET WORTH: ${total:,.2f}" if total > 0 else "\n💰 No accounts connected")
+
+        # Risk status
+        try:
+            from agentic_hub.core.trading.risk import get_risk_engine
+            risk = get_risk_engine()
+            status = risk.get_status()
+            lines.append(f"\n📊 RISK: {status['trades_today']}/{status['max_trades']} trades today, P&L: ${status['daily_pnl']:+,.2f}")
+        except Exception:
+            pass
+
+        return ToolResult(output="\n".join(lines), success=True)
+
+
+class RiskStatusTool(BaseTool):
+    """Check current risk guardrail status and limits."""
+
+    @property
+    def name(self) -> str:
+        return "risk_status"
+
+    @property
+    def description(self) -> str:
+        return "Check trading risk limits, daily trade count, P&L, and guardrail configuration."
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return []
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        from agentic_hub.core.trading.risk import get_risk_engine
+        risk = get_risk_engine()
+        status = risk.get_status()
+        limits = status["limits"]
+
+        output = (
+            f"RISK GUARDRAILS\n"
+            f"Trades today: {status['trades_today']}/{status['max_trades']}\n"
+            f"Daily P&L: ${status['daily_pnl']:+,.2f}\n"
+            f"Daily gambling: ${status['daily_gambling']:.2f}/${status['max_daily_gambling']:.2f}\n\n"
+            f"LIMITS:\n"
+            f"  Max position: {limits['max_position_pct']:.0%} of portfolio\n"
+            f"  Max risk/trade: {limits['max_risk_per_trade']:.0%}\n"
+            f"  Max drawdown: {limits['max_daily_drawdown']:.0%}/day\n"
+            f"  Max order: ${limits['max_single_order']:,.0f}\n"
+            f"  Max crypto: {limits['max_crypto_pct']:.0%} of portfolio\n"
+            f"  Leverage: {limits['leverage']}"
+        )
+        return ToolResult(output=output, success=True)
