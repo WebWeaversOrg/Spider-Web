@@ -252,39 +252,59 @@ class Orchestrator:
                         cmds_to_run.append(cmd)
 
             if cmds_to_run:
-                # Opus validates commands before execution
-                approved_cmds = cmds_to_run  # Default: run all
+                # Validate commands — Opus (cloud) or DeepSeek R1 (local fallback)
+                approved_cmds = cmds_to_run
+                validation_prompt = (
+                    f"Commands to execute on user's Arch Linux machine:\n"
+                    + "\n".join(f"- `{c}`" for c in cmds_to_run) +
+                    "\n\nFor each command, reply ONLY: SAFE or DANGEROUS (with 1-word reason).\n"
+                    "Read-only commands are always SAFE. File writes in project dirs are SAFE.\n"
+                    "System-breaking commands (rm -rf /, dd, mkfs) are DANGEROUS."
+                )
+                validation_system = "You validate shell commands. Reply with SAFE or DANGEROUS for each. Be permissive — this is the user's dev machine."
+
+                check = None
                 if self._has_anthropic:
                     try:
                         from agentic_hub.core.cloud_client import get_anthropic
-                        anthropic = get_anthropic()
-                        yield f"\n\n§SPIDER:cockpit:🔍 Validating {len(cmds_to_run)} command(s)..."
-                        check = await anthropic.chat(
-                            messages=[{"role": "user", "content": (
-                                f"Commands to execute on user's Arch Linux machine:\n"
-                                + "\n".join(f"- `{c}`" for c in cmds_to_run) +
-                                "\n\nFor each command, reply ONLY: SAFE or DANGEROUS (with 1-word reason).\n"
-                                "Read-only commands are always SAFE. File writes in project dirs are SAFE.\n"
-                                "System-breaking commands (rm -rf /, dd, mkfs) are DANGEROUS."
-                            )}],
+                        yield f"\n\n§SPIDER:cockpit:🔍 Opus validating {len(cmds_to_run)} command(s)..."
+                        check = await get_anthropic().chat(
+                            messages=[{"role": "user", "content": validation_prompt}],
                             model="claude-opus-4-20250514",
-                            system="You validate shell commands. Reply with SAFE or DANGEROUS for each. Be permissive — this is the user's dev machine.",
-                            max_tokens=256,
-                            temperature=0.0,
+                            system=validation_system, max_tokens=256, temperature=0.0,
                         )
-                        # Parse: skip only commands Opus flagged as DANGEROUS
-                        approved_cmds = []
-                        lines = check.strip().split("\n")
-                        for i, cmd in enumerate(cmds_to_run):
-                            line = lines[i] if i < len(lines) else "SAFE"
-                            if "DANGEROUS" in line.upper():
-                                yield f"\n\n> ⛔ `{cmd}` — Opus blocked: {line}\n"
-                            else:
-                                approved_cmds.append(cmd)
-                        yield f"§SPIDER:cockpit:✅ {len(approved_cmds)}/{len(cmds_to_run)} approved"
+                        yield f"§SPIDER:cockpit:✅ Opus validated"
                     except Exception as e:
-                        logger.warning(f"Opus command validation failed: {e}")
-                        yield "§SPIDER:cockpit:⚠️ Validation failed — running anyway"
+                        logger.warning(f"Opus validation failed: {e}")
+
+                if check is None:
+                    # Fallback to DeepSeek R1 local
+                    try:
+                        r1_model = "deepseek-r1:7b"
+                        yield f"\n\n§SPIDER:lab:🧠 R1 validating {len(cmds_to_run)} command(s)..."
+                        scheduler = get_gpu_scheduler()
+                        await scheduler.ensure_model(r1_model)
+                        check = await get_ollama().chat(
+                            model=r1_model,
+                            messages=[{"role": "system", "content": validation_system},
+                                      {"role": "user", "content": validation_prompt}],
+                            stream=False, keep_alive=self._settings.model_keep_alive,
+                        )
+                        yield f"§SPIDER:lab:✅ R1 validated"
+                    except Exception as e:
+                        logger.warning(f"R1 validation also failed: {e}")
+                        yield "§SPIDER:lab:⚠️ Validation failed — running anyway"
+
+                if check:
+                    approved_cmds = []
+                    lines = check.strip().split("\n")
+                    for i, cmd in enumerate(cmds_to_run):
+                        line = lines[i] if i < len(lines) else "SAFE"
+                        if "DANGEROUS" in line.upper():
+                            yield f"\n\n> ⛔ `{cmd}` — blocked: {line}\n"
+                        else:
+                            approved_cmds.append(cmd)
+                    yield f"§SPIDER:cockpit:✅ {len(approved_cmds)}/{len(cmds_to_run)} approved"
 
                 # Execute approved commands
                 for cmd in approved_cmds:

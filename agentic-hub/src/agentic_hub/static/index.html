@@ -375,6 +375,11 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
                 <div class="crew idle cr-opus" style="top:30px;left:25px"><div class="bubble">🗡️ debating...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Opus</div></div>
                 <div class="crew idle cr-codex" style="top:70px;left:65px"><div class="bubble">💻 coding...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Codex</div></div>
             </div>
+            <!-- LAB — DeepSeek R1 / Fallback Brain -->
+            <div class="s-room fl-red" id="room-lab"><div class="floor"></div><div class="r-name" style="color:#ff6b6b">Lab</div><div class="r-jp">研究所</div><div class="r-model" id="rm-lab">deepseek-r1:7b</div><div class="r-pips" id="rp-lab"></div>
+                <div class="furn sm" style="top:18px;right:8px">🧪</div><div class="furn sm" style="bottom:18px;left:8px">🔬</div><div class="furn sm" style="top:40px;left:30px">📊</div>
+                <div class="crew idle cr-opus" id="crew-lab" style="top:30px;left:40px"><div class="bubble">🧠 reasoning...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">R1</div></div>
+            </div>
         </div>
         <div class="hud" id="hud">
             <div class="hud-level" id="hud-level">
@@ -550,8 +555,8 @@ function go(t){
 }
 
 // Ship layout
-const DL={cockpit:{x:10,y:110,w:100,h:100},scholar:{x:150,y:10,w:130,h:100},oracle:{x:150,y:210,w:130,h:100},ops:{x:320,y:100,w:120,h:120},automator:{x:480,y:10,w:130,h:110},code_team:{x:480,y:200,w:130,h:110}};
-const CONNS=[['cockpit','scholar'],['cockpit','oracle'],['scholar','ops'],['oracle','ops'],['ops','automator'],['ops','code_team']];
+const DL={cockpit:{x:10,y:110,w:100,h:100},scholar:{x:150,y:10,w:130,h:100},oracle:{x:150,y:210,w:130,h:100},ops:{x:310,y:100,w:110,h:110},automator:{x:460,y:10,w:120,h:100},code_team:{x:460,y:210,w:120,h:100},lab:{x:600,y:110,w:110,h:100}};
+const CONNS=[['cockpit','scholar'],['cockpit','oracle'],['scholar','ops'],['oracle','ops'],['ops','automator'],['ops','code_team'],['ops','lab'],['lab','automator'],['lab','code_team']];
 let SL={};let editing=false;
 
 function loadSL(){const s=localStorage.getItem('sw-layout');if(s)try{SL=JSON.parse(s);return}catch(e){}SL=JSON.parse(JSON.stringify(DL))}
