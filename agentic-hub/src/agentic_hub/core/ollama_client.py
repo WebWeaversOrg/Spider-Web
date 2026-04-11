@@ -11,6 +11,46 @@ from agentic_hub.config import get_settings
 from agentic_hub.core.tools.llm_response import LLMResponse, ToolCall
 
 
+def _extract_from_thinking(thinking: str) -> str:
+    """Extract usable content from a thinking-mode model's internal reasoning.
+
+    When models like qwen3.5 exhaust their output budget on thinking,
+    this extracts the final refined lists/conclusions from the thinking text.
+    """
+    import re
+
+    # Strategy 1: Look for final refined/polished lists (models often refine multiple times)
+    # Find the LAST numbered list in the thinking text
+    sections = re.split(r'\n(?=\s*(?:\d+\.|#{1,3}\s|\*\*[A-Z]))', thinking)
+
+    # Find sections that look like final output (numbered lists, headers)
+    final_sections = []
+    for i, section in enumerate(sections):
+        # Prefer later sections (model refines progressively)
+        if re.match(r'\s*\d+\.', section) or re.match(r'\s*#{1,3}\s', section):
+            final_sections.append(section)
+
+    if final_sections:
+        # Take the last chunk of refined content (last ~3000 chars of list content)
+        result = "\n".join(final_sections[-10:])
+        if len(result) > 100:
+            return result.strip()
+
+    # Strategy 2: Extract all "**Bold Title**:" patterns with their descriptions
+    bold_items = re.findall(r'\d+\.\s+\*\*([^*]+)\*\*[:\.]?\s*([^\n]+)', thinking)
+    if len(bold_items) >= 5:
+        # Take the last set of items (most refined)
+        items = bold_items[-min(len(bold_items), 20):]
+        lines = [f"{i}. **{name.strip()}**: {desc.strip()}" for i, (name, desc) in enumerate(items, 1)]
+        return "\n".join(lines)
+
+    # Strategy 3: Last resort — return last 2000 chars of thinking, cleaned up
+    tail = thinking[-2000:].strip()
+    # Clean up markdown artifacts
+    tail = re.sub(r'\s*\.\.\.\s*', ' ', tail)
+    return tail if len(tail) > 50 else "(Model produced only internal reasoning — no extractable output)"
+
+
 class OllamaClient:
     def __init__(self, base_url: str | None = None):
         self.base_url = base_url or get_settings().ollama_base_url
@@ -20,7 +60,8 @@ class OllamaClient:
         if self._client is None or self._client.is_closed:
             self._client = httpx.AsyncClient(
                 base_url=self.base_url,
-                timeout=httpx.Timeout(connect=10.0, read=120.0, write=10.0, pool=10.0),
+                # 5 min read timeout — thinking-mode models (qwen3.5) need time
+                timeout=httpx.Timeout(connect=10.0, read=300.0, write=10.0, pool=10.0),
             )
         return self._client
 
@@ -36,25 +77,37 @@ class OllamaClient:
         keep_alive: str = "10m",
         temperature: float = 0.7,
         num_ctx: int = 4096,
+        num_predict: int | None = None,
     ) -> str | AsyncIterator[str]:
         """Send a chat completion. Returns full text or async token stream."""
         client = await self._get_client()
+        options = {
+            "temperature": temperature,
+            "num_ctx": num_ctx,
+        }
+        if num_predict is not None:
+            options["num_predict"] = num_predict
+
         payload = {
             "model": model,
             "messages": messages,
             "stream": stream,
             "keep_alive": keep_alive,
-            "options": {
-                "temperature": temperature,
-                "num_ctx": num_ctx,
-            },
+            "options": options,
         }
 
         if not stream:
             resp = await client.post("/api/chat", json=payload)
             resp.raise_for_status()
             data = resp.json()
-            return data["message"]["content"]
+            content = data["message"]["content"]
+            # Thinking-mode models (qwen3.5, etc.) may return empty content
+            # with all output in the "thinking" field. Extract from thinking.
+            if not content.strip():
+                thinking = data["message"].get("thinking", "")
+                if thinking:
+                    content = _extract_from_thinking(thinking)
+            return content
 
         return self._stream_chat(client, payload)
 
@@ -81,6 +134,7 @@ class OllamaClient:
         keep_alive: str = "10m",
         temperature: float = 0.7,
         num_ctx: int = 4096,
+        num_predict: int | None = None,
     ) -> LLMResponse:
         """Chat with structured response — supports tool calling and returns metadata.
 
@@ -88,12 +142,16 @@ class OllamaClient:
         Returns LLMResponse with text, tool_calls, and token counts.
         """
         client = await self._get_client()
+        options = {"temperature": temperature, "num_ctx": num_ctx}
+        if num_predict is not None:
+            options["num_predict"] = num_predict
+
         payload = {
             "model": model,
             "messages": messages,
             "stream": False,
             "keep_alive": keep_alive,
-            "options": {"temperature": temperature, "num_ctx": num_ctx},
+            "options": options,
         }
         if tools:
             payload["tools"] = tools
@@ -106,6 +164,12 @@ class OllamaClient:
 
         msg = data.get("message", {})
         text = msg.get("content", "")
+
+        # Handle thinking-mode models with empty content
+        if not text.strip():
+            thinking = msg.get("thinking", "")
+            if thinking:
+                text = _extract_from_thinking(thinking)
 
         # Parse tool calls from Ollama's native format
         tool_calls = []
@@ -161,6 +225,21 @@ class OllamaClient:
                     yield f"{status} {pct}%"
                 else:
                     yield status
+
+    async def embed(self, text: str, model: str = "mxbai-embed-large") -> list[float]:
+        """Get embedding vector for text."""
+        client = await self._get_client()
+        resp = await client.post("/api/embed", json={
+            "model": model,
+            "input": text,
+        })
+        resp.raise_for_status()
+        data = resp.json()
+        # Ollama returns {"embeddings": [[...]]} for single input
+        embeddings = data.get("embeddings", [])
+        if embeddings and isinstance(embeddings[0], list):
+            return embeddings[0]
+        return embeddings
 
     async def unload_model(self, model_name: str) -> None:
         """Unload a model from VRAM by setting keep_alive to 0."""
