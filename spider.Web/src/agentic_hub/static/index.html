@@ -174,6 +174,13 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 .room-tile:hover{border-color:rgba(196,30,58,0.35);background:rgba(16,16,22,0.95)}
 .room-tile.selected{border-color:rgba(255,255,255,0.3);box-shadow:0 0 15px rgba(255,255,255,0.05);transform:scale(1.01)}
 .room-tile.active{border-color:rgba(34,197,94,0.4)}
+/* Room counters — bottom-left stats */
+.room-tile .rt-counters{position:absolute;bottom:4px;left:6px;display:flex;gap:0.5rem;z-index:3}
+.room-tile .rt-counter{font-size:0.4rem;color:var(--dim);font-family:var(--font-code);display:flex;align-items:center;gap:2px}
+.room-tile .rt-counter .rc-val{color:var(--bone);font-weight:600}
+/* Press E hint on selected rooms */
+.room-tile .rt-hint{display:none;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:4;font-size:0.5rem;color:rgba(255,255,255,0.6);font-family:var(--font-heading);letter-spacing:2px;text-shadow:0 1px 4px rgba(0,0,0,0.8);pointer-events:none;background:rgba(0,0,0,0.5);padding:2px 8px;border-radius:3px}
+.room-tile.selected .rt-hint{display:block}
 
 /* Room floor tiles (grid pattern per color) */
 .room-tile .floor{position:absolute;inset:0;opacity:0.25;pointer-events:none;
@@ -625,6 +632,7 @@ body.mm-mode .mm-exit{display:block}
             <button class="active" data-speed="1" onclick="setSpeed(1)">1x</button>
             <button data-speed="2" onclick="setSpeed(2)">2x</button>
             <button data-speed="5" onclick="setSpeed(5)">5x</button>
+            <button data-speed="10" onclick="setSpeed(10)">10x</button>
         </div>
     </div>
     <!-- Bridge stats (default) -->
@@ -1382,6 +1390,12 @@ function go(t){
     if(t==='vault')loadVault();
     currentView=t;
     swapTopBar(t);
+    // Hide team panel in Bridge (WEB COMMS replaces it)
+    const tp=document.getElementById('team-panel');
+    if(tp){tp.classList.remove('open');if(t==='bridge')tp.style.display='none';else tp.style.display=''}
+    // Hide HUD in Bridge
+    const hud=document.getElementById('hud');
+    if(hud){if(t==='bridge')hud.style.display='none';else hud.style.display=''}
 }
 function swapTopBar(view){
     const bIds=['tb-bridge-stats','tb-bridge-stats2','tb-bridge-stats3','tb-bridge-stats4'];
@@ -1444,7 +1458,24 @@ function initNetParticles(){
         panel.appendChild(p);
     }
 }
-function initStars(){initNetParticles();setTimeout(drawNetLines,100);window.addEventListener('resize',drawNetLines)}
+function initStars(){initNetParticles();setTimeout(drawNetLines,100);window.addEventListener('resize',drawNetLines);initRoomExtras()}
+
+// Add counters + Press E hints to all room tiles
+function initRoomExtras(){
+    document.querySelectorAll('.room-tile').forEach(tile=>{
+        const id=tile.id.replace('room-','');
+        // Counter bar
+        const counters=document.createElement('div');counters.className='rt-counters';
+        counters.id='rtc-'+id;
+        const t=document.createElement('span');t.className='rt-counter';t.textContent='⚡';
+        const tv=document.createElement('span');tv.className='rc-val';tv.id='rtc-tasks-'+id;tv.textContent='0';
+        t.appendChild(tv);counters.appendChild(t);
+        tile.appendChild(counters);
+        // Press E hint
+        const hint=document.createElement('div');hint.className='rt-hint';hint.textContent='PRESS E';
+        tile.appendChild(hint);
+    });
+}
 
 // Agent activity — simplified for grid (no walking between rooms)
 const HOME_ROOM={scholar:'scholar',oracle:'oracle',automator:'automator',money_maker:'money_maker'};
@@ -2772,6 +2803,9 @@ async function pollSpiderActivity(){
                 addTeamMsg(agent,info.text);
                 addWebComm(agent,info.text);
                 feedRoomConsole(agent,info.text);
+                // Increment room task counter
+                const tc=document.getElementById('rtc-tasks-'+agent);
+                if(tc)tc.textContent=parseInt(tc.textContent||'0')+1;
             }
 
             // War Room detection
