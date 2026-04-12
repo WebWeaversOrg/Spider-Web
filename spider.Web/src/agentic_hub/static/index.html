@@ -3826,6 +3826,73 @@ function drawVaultFrame(){
         ctx.fillStyle=`rgba(218,165,32,${mp.glow*0.12})`;ctx.fill();
     });
 
+    // ── ENERGY PULSE WAVES (emanate from Wolf) ────────────────
+    for(let pw=0;pw<3;pw++){
+        const pulseR=((_vaultTime*60+pw*120)%360);
+        const pulseA=Math.max(0,0.12-pulseR/3000);
+        if(pulseA>0){
+            ctx.beginPath();ctx.arc(cx,cy,pulseR,0,Math.PI*2);
+            ctx.strokeStyle=`rgba(218,165,32,${pulseA})`;ctx.lineWidth=2;ctx.stroke();
+            ctx.beginPath();ctx.arc(cx,cy,pulseR,0,Math.PI*2);
+            ctx.strokeStyle=`rgba(218,165,32,${pulseA*0.3})`;ctx.lineWidth=8;ctx.stroke();
+        }
+    }
+
+    // ── GOLDEN RADAR SWEEP ──────────────────────────────────────
+    const sweepAngle=_vaultTime*0.4;
+    const sweepLen=Math.max(w,h)*0.5;
+    ctx.save();
+    const sweepGrad=ctx.createLinearGradient(cx,cy,cx+Math.cos(sweepAngle)*sweepLen,cy+Math.sin(sweepAngle)*sweepLen);
+    sweepGrad.addColorStop(0,'rgba(218,165,32,0.06)');sweepGrad.addColorStop(0.5,'rgba(218,165,32,0.02)');sweepGrad.addColorStop(1,'transparent');
+    ctx.beginPath();ctx.moveTo(cx,cy);
+    ctx.arc(cx,cy,sweepLen,sweepAngle-0.08,sweepAngle+0.08);ctx.closePath();
+    ctx.fillStyle=sweepGrad;ctx.fill();
+    ctx.restore();
+
+    // ── GOLDEN FOG CLOUDS (fills bottom half) ───────────────────
+    for(let fc=0;fc<4;fc++){
+        const fcx=w*0.2+fc*(w*0.2)+Math.sin(_vaultTime*0.1+fc)*30;
+        const fcy=h*0.65+fc*20+Math.cos(_vaultTime*0.15+fc)*15;
+        const fcr=80+fc*20;
+        const fog=ctx.createRadialGradient(fcx,fcy,0,fcx,fcy,fcr);
+        fog.addColorStop(0,'rgba(218,165,32,0.018)');fog.addColorStop(0.5,'rgba(139,92,16,0.008)');fog.addColorStop(1,'transparent');
+        ctx.fillStyle=fog;ctx.beginPath();ctx.arc(fcx,fcy,fcr,0,Math.PI*2);ctx.fill();
+    }
+
+    // ── MINI WEBS around sub-spiders ────────────────────────────
+    [1,2].forEach(si=>{
+        const sn=VAULT_WEB_NODES[si];
+        if(!sn)return;
+        // Small concentric web
+        for(let mr=0;mr<3;mr++){
+            const r=sn.radius*0.5+mr*12;
+            ctx.beginPath();ctx.arc(sn.x,sn.y,r,0,Math.PI*2);
+            ctx.strokeStyle=_hexToRgba(sn.color,0.06-mr*0.015);ctx.lineWidth=0.5;ctx.stroke();
+        }
+        // Mini radial spokes
+        for(let ms=0;ms<6;ms++){
+            const ma=(ms/6)*Math.PI*2+_vaultTime*0.05;
+            ctx.beginPath();ctx.moveTo(sn.x,sn.y);
+            ctx.lineTo(sn.x+Math.cos(ma)*sn.radius*1.2,sn.y+Math.sin(ma)*sn.radius*1.2);
+            ctx.strokeStyle=_hexToRgba(sn.color,0.04);ctx.lineWidth=0.4;ctx.stroke();
+        }
+    });
+
+    // ── DATA STREAM RIBBONS (flowing between spider nodes) ──────
+    [1,2].forEach(si=>{
+        const sn=VAULT_WEB_NODES[si];
+        if(!sn)return;
+        // Ribbon from sub-spider to wolf
+        for(let rb=0;rb<5;rb++){
+            const t=((_vaultTime*0.3+rb*0.2)%1);
+            const rx=wolf.x+(sn.x-wolf.x)*t;
+            const ry=wolf.y+(sn.y-wolf.y)*t+Math.sin(t*Math.PI*3)*8;
+            const ra=0.15*(1-Math.abs(t-0.5)*2);
+            ctx.beginPath();ctx.arc(rx,ry,1.5,0,Math.PI*2);
+            ctx.fillStyle=_hexToRgba(sn.color,ra);ctx.fill();
+        }
+    });
+
     // ── FLOATING DATA (ticker symbols, amounts drifting through web) ──
     const dataTexts=['SPY','QQQ','BTC','ETH','NVDA','AAPL','$420','$69','$1337','+2.4%','-0.8%','+11.2%','HODL','BUY','SELL','$$$','APY 5.2%','P&L +$34'];
     for(let d=0;d<14;d++){
@@ -4039,6 +4106,63 @@ function drawVaultFrame(){
             ctx.fillText('$0.00',node.x,node.y+node.radius+19);
         }
         ctx.restore();
+    });
+
+    // ── HEARTBEAT LINE (EKG-style financial pulse, bottom third) ──
+    const hbY=h*0.82;
+    ctx.beginPath();ctx.moveTo(0,hbY);
+    for(let hx=0;hx<w;hx+=2){
+        const baseY=hbY;
+        const t=hx/w;
+        const beat=Math.sin((_vaultTime*3+t*12))*0.5;
+        // Spike at regular intervals
+        const spike=(Math.sin(t*40+_vaultTime*4)>0.95)?-25:0;
+        ctx.lineTo(hx,baseY+beat*4+spike);
+    }
+    ctx.strokeStyle='rgba(218,165,32,0.08)';ctx.lineWidth=1;ctx.stroke();
+    // Glow pass
+    ctx.strokeStyle='rgba(218,165,32,0.025)';ctx.lineWidth=4;ctx.stroke();
+
+    // ── ANIMATED $ SYMBOLS floating up from Wolf ────────────────
+    for(let ds=0;ds<6;ds++){
+        const t=(_vaultTime*0.4+ds*0.5)%3;
+        if(t<2){
+            const dx=cx+Math.sin(ds*2.1+_vaultTime*0.3)*40;
+            const dy=cy-30-t*60;
+            const da=Math.max(0,(1-t/2)*0.12);
+            ctx.font='bold 10px var(--font-heading)';ctx.fillStyle=`rgba(218,165,32,${da})`;
+            ctx.textAlign='center';ctx.fillText('$',dx,dy);
+        }
+    }
+
+    // ── SEQUENTIAL GLOW on Wolf vault ring tick marks ────────────
+    const activeTickIdx=Math.floor(_vaultTime*2)%12;
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(_vaultTime*0.2);
+    for(let t=0;t<12;t++){
+        const ta=(t/12)*Math.PI*2;
+        const R=VAULT_WEB_NODES[0].radius;
+        const isActive=(t===activeTickIdx||t===(activeTickIdx+1)%12);
+        ctx.beginPath();ctx.moveTo(Math.cos(ta)*R*1.05,Math.sin(ta)*R*1.05);
+        ctx.lineTo(Math.cos(ta)*R*1.18,Math.sin(ta)*R*1.18);
+        ctx.strokeStyle=isActive?'rgba(218,165,32,0.7)':'rgba(218,165,32,0.15)';
+        ctx.lineWidth=isActive?2.5:1;ctx.stroke();
+        if(isActive){
+            ctx.beginPath();ctx.arc(Math.cos(ta)*R*1.12,Math.sin(ta)*R*1.12,4,0,Math.PI*2);
+            ctx.fillStyle='rgba(218,165,32,0.15)';ctx.fill();
+        }
+    }
+    ctx.restore();
+
+    // ── MINI SPARKLINES near account nodes ───────────────────────
+    VAULT_WEB_NODES.forEach((node)=>{
+        if(node.type!=='account')return;
+        const spkX=node.x-15,spkY=node.y+node.radius+22,spkW=30,spkH=8;
+        ctx.beginPath();ctx.moveTo(spkX,spkY);
+        for(let s=0;s<spkW;s++){
+            const sv=Math.sin(s*0.5+_vaultTime*2+node.orbitAngle*3)*spkH*0.4+Math.random()*1;
+            ctx.lineTo(spkX+s,spkY-sv);
+        }
+        ctx.strokeStyle=_hexToRgba(node.color,0.3);ctx.lineWidth=0.8;ctx.stroke();
     });
 
     // ── HUD OVERLAYS ────────────────────────────────────────────
