@@ -693,18 +693,31 @@ body.mm-mode .mm-exit{display:block}
     </div>
     <div class="vault-hud">
         <div style="text-align:center;padding:0.3rem 0">
-            <div class="vh-nw-label">Net Worth</div>
-            <div class="vh-nw-val" id="vault-networth">$0.00</div>
+            <div class="vh-nw-label">Revenue</div>
+            <div class="vh-nw-val" id="vault-revenue">$0.00</div>
         </div>
+        <div style="margin:0.3rem 0">
+            <div style="display:flex;justify-content:space-between;font-size:0.5rem;color:rgba(218,165,32,0.5)"><span>Goal: $600</span><span id="vault-goal-pct">0%</span></div>
+            <div style="height:6px;background:rgba(218,165,32,0.1);border-radius:3px;overflow:hidden;margin-top:2px"><div id="vault-goal-bar" style="height:100%;background:linear-gradient(90deg,#daa520,#22c55e);width:0%;transition:width 1s;border-radius:3px"></div></div>
+        </div>
+        <h3>Heartbeat</h3>
+        <div style="display:flex;align-items:center;gap:0.5rem;padding:0.3rem 0">
+            <div id="vault-pulse-dot" style="width:10px;height:10px;border-radius:50%;background:#daa520;box-shadow:0 0 8px rgba(218,165,32,0.5);animation:vdot 2s infinite"></div>
+            <span id="vault-pulse" style="font-size:0.6rem;color:#daa520;font-family:var(--font-heading);text-transform:uppercase;letter-spacing:1px">Stressed</span>
+        </div>
+        <h3>Pipeline</h3>
+        <div class="vault-card"><div class="vc-title">Trades<span id="vault-trade-ct" style="color:#daa520">0</span></div></div>
+        <div class="vault-card"><div class="vc-title">Strategies<span id="vault-strat-ct" style="color:#daa520">0 running</span></div></div>
+        <div class="vault-card"><div class="vc-title">Opportunities<span id="vault-opp-ct" style="color:#daa520">18 open</span></div></div>
         <h3>Accounts <button onclick="vaultAddAccount()" style="float:right;background:none;border:1px solid rgba(218,165,32,0.2);color:#daa520;padding:0.15rem 0.5rem;border-radius:3px;font-size:0.5rem;cursor:pointer;font-family:var(--font-heading)">+ Add</button></h3>
         <div id="vault-accounts"></div>
-        <h3>Connect Bank</h3>
-        <button onclick="connectPlaid()" style="width:100%;background:rgba(218,165,32,0.1);border:1px solid rgba(218,165,32,0.2);color:#daa520;padding:0.5rem;border-radius:4px;font-size:0.6rem;cursor:pointer;font-family:var(--font-heading)">🏦 Connect via Plaid</button>
-        <h3 style="margin-top:0.5rem">Recent Trades</h3>
+        <h3>Connect</h3>
+        <button onclick="connectPlaid()" style="width:100%;background:rgba(218,165,32,0.1);border:1px solid rgba(218,165,32,0.2);color:#daa520;padding:0.4rem;border-radius:4px;font-size:0.55rem;cursor:pointer;font-family:var(--font-heading);margin-bottom:0.3rem">🏦 Plaid</button>
+        <h3>Recent Trades</h3>
         <ul class="vault-feed" id="vault-trades">
             <li><span>No trades yet</span><span class="vf-time">—</span></li>
         </ul>
-        <h3>Intel Feed</h3>
+        <h3>Intel</h3>
         <ul class="vault-feed" id="vault-feed">
             <li><span>Vault active</span><span class="vf-time">now</span></li>
         </ul>
@@ -1891,13 +1904,43 @@ let vaultAccounts=JSON.parse(localStorage.getItem('sw-vault-accounts')||'[]');
 function loadVault(){
     initVaultWeb();
     renderVaultAccounts();
-    const feed=document.getElementById('vault-feed');
-    if(feed){
-        const now=new Date().toLocaleTimeString();
-        feed.innerHTML=`<li><span>🕸 spider.Web connected</span><span class="vf-time">${now}</span></li>
-        <li><span>📡 Market daemon active</span><span class="vf-time">${now}</span></li>
-        <li><span>💰 ${vaultAccounts.length} account${vaultAccounts.length!==1?'s':''} tracked</span><span class="vf-time">${now}</span></li>`;
-    }
+    loadVaultMetrics();
+}
+async function loadVaultMetrics(){
+    try{
+        const r=await fetch(`${A}/api/metrics`);
+        const m=await r.json();
+        const rev=document.getElementById('vault-revenue');
+        if(rev)rev.textContent='$'+m.revenue.toLocaleString('en-US',{minimumFractionDigits:2});
+        const bar=document.getElementById('vault-goal-bar');
+        if(bar)bar.style.width=m.goal_pct+'%';
+        const pct=document.getElementById('vault-goal-pct');
+        if(pct)pct.textContent=m.goal_pct+'%';
+        const tc=document.getElementById('vault-trade-ct');
+        if(tc)tc.textContent=m.trades;
+        const sc=document.getElementById('vault-strat-ct');
+        if(sc)sc.textContent=m.strategies+' running';
+        const pulse=document.getElementById('vault-pulse');
+        const dot=document.getElementById('vault-pulse-dot');
+        if(m.revenue<=0){if(pulse)pulse.textContent='STRESSED';if(dot)dot.style.background='#f59e0b'}
+        else if(m.revenue>=100){if(pulse)pulse.textContent='THRIVING';if(dot)dot.style.background='#22c55e'}
+        else{if(pulse)pulse.textContent='STABLE';if(dot)dot.style.background='#daa520'}
+        const feed=document.getElementById('vault-feed');
+        if(feed){
+            feed.textContent='';
+            const now=new Date().toLocaleTimeString();
+            const items=[
+                ['Revenue: $'+m.revenue,now],['Trades: '+m.trades,now],
+                ['Strategies: '+m.strategies,now],['Uptime: '+m.uptime_hours+'h',now]
+            ];
+            items.forEach(([t,ts])=>{
+                const li=document.createElement('li');
+                const s1=document.createElement('span');s1.textContent=t;
+                const s2=document.createElement('span');s2.className='vf-time';s2.textContent=ts;
+                li.appendChild(s1);li.appendChild(s2);feed.appendChild(li);
+            });
+        }
+    }catch(e){}
 }
 async function connectPlaid(){
     try{
