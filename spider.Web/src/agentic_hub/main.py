@@ -115,6 +115,14 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning(f"Idle daemon failed to start (non-fatal): {e}")
 
+    # Start autonomous strategy scheduler (Money Maker 24/7)
+    try:
+        from agentic_hub.core.trading.scheduler import start_scheduler
+        await start_scheduler()
+        logger.info("Strategy scheduler started — Money Maker autonomous")
+    except Exception as e:
+        logger.debug(f"Strategy scheduler skipped (non-fatal): {e}")
+
     # Discover and connect to external MCP servers
     try:
         from agentic_hub.core.mcp.client import get_mcp_client

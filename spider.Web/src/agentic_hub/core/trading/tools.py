@@ -434,3 +434,111 @@ class HustleTool(BaseTool):
             return ToolResult(output=f"Seeded {added} new opportunities. Run action=opportunities to see them.", success=True)
 
         return ToolResult(output="", success=False, error=f"Unknown action: {action}")
+
+
+class StrategyTool(BaseTool):
+    """Create and manage autonomous trading strategies."""
+
+    @property
+    def name(self) -> str:
+        return "strategy"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Create, list, enable/disable autonomous trading strategies. "
+            "Strategies run 24/7: DCA (dollar-cost averaging), threshold "
+            "(buy below/sell above price), rebalance. Actions: list, create_dca, "
+            "create_threshold, enable, disable, remove."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("action", "string", "Action: list, create_dca, create_threshold, enable, disable, remove", required=True),
+            ToolParameter("name", "string", "Strategy name"),
+            ToolParameter("ticker", "string", "Ticker: BTC, ETH, SOL, AAPL, etc."),
+            ToolParameter("amount", "number", "Dollar amount per execution"),
+            ToolParameter("frequency", "string", "DCA frequency: hourly, daily, weekly, monthly"),
+            ToolParameter("buy_below", "number", "Buy when price drops below this"),
+            ToolParameter("sell_above", "number", "Sell when price rises above this"),
+            ToolParameter("account", "string", "Account: coinbase, schwab_brokerage, roth_ira"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        from agentic_hub.core.trading.scheduler import (
+            get_scheduler, dca_strategy, threshold_strategy,
+        )
+
+        action = kwargs.get("action", "list")
+        scheduler = get_scheduler()
+
+        if action == "list":
+            strategies = scheduler.get_strategies()
+            if not strategies:
+                return ToolResult(output="No strategies configured. Create one with action=create_dca or create_threshold.", success=True)
+
+            lines = [f"STRATEGIES: {len(strategies)}"]
+            for s in strategies:
+                status = "ON" if s["enabled"] else "OFF"
+                next_check = f"next: {int(s['next_check'])}s" if s["next_check"] > 0 else "event-driven"
+                lines.append(
+                    f"  [{status}] {s['name']} ({s['strategy_type']}) — {s['ticker']} "
+                    f"${s['amount_usd']:.2f} | {next_check} | {s['executions_count']} executions"
+                )
+            return ToolResult(output="\n".join(lines), success=True)
+
+        elif action == "create_dca":
+            name = kwargs.get("name", "")
+            ticker = kwargs.get("ticker", "")
+            amount = float(kwargs.get("amount", 0))
+            freq = kwargs.get("frequency", "daily")
+            account = kwargs.get("account", "coinbase")
+
+            if not name or not ticker or not amount:
+                return ToolResult(output="", success=False, error="name, ticker, and amount required")
+
+            strat = dca_strategy(name, ticker, amount, freq, account)
+            scheduler.add_strategy(strat)
+            return ToolResult(
+                output=f"DCA strategy created: {name}\n{strat.description}\nRunning autonomously.",
+                success=True,
+            )
+
+        elif action == "create_threshold":
+            name = kwargs.get("name", "")
+            ticker = kwargs.get("ticker", "")
+            buy_below = float(kwargs.get("buy_below", 0))
+            sell_above = float(kwargs.get("sell_above", 0))
+            amount = float(kwargs.get("amount", 0))
+            account = kwargs.get("account", "coinbase")
+
+            if not name or not ticker:
+                return ToolResult(output="", success=False, error="name and ticker required")
+
+            strat = threshold_strategy(name, ticker, buy_below, sell_above, amount, account)
+            scheduler.add_strategy(strat)
+            return ToolResult(
+                output=f"Threshold strategy created: {name}\n{strat.description}\nMonitoring...",
+                success=True,
+            )
+
+        elif action in ("enable", "disable"):
+            name = kwargs.get("name", "")
+            if not name:
+                return ToolResult(output="", success=False, error="name required")
+            ok = scheduler.toggle_strategy(name, action == "enable")
+            return ToolResult(
+                output=f"Strategy '{name}' {'enabled' if action == 'enable' else 'disabled'}",
+                success=ok,
+            )
+
+        elif action == "remove":
+            name = kwargs.get("name", "")
+            if not name:
+                return ToolResult(output="", success=False, error="name required")
+            ok = scheduler.remove_strategy(name)
+            return ToolResult(
+                output=f"Strategy '{name}' removed" if ok else f"Strategy '{name}' not found",
+                success=ok,
+            )
