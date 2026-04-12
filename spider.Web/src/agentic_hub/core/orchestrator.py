@@ -339,6 +339,8 @@ class Orchestrator:
                             llm_result = await client.chat_completion(
                                 messages=user_msgs, model=cloud_model, system=system_msg,
                                 tools=anthropic_schemas if tool_schemas else None, max_tokens=4096,
+                                thinking=(complexity == "high" and tool_round == 0),
+                                cache_system=True,
                             )
                         else:
                             llm_result = await client.chat_completion(
