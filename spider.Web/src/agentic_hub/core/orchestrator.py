@@ -61,7 +61,7 @@ AUTOMATE_PATTERNS = re.compile(
 )
 FINANCE_PATTERNS = re.compile(
     r"\b(stock|invest|trading|trade|portfolio|market|crypto|bitcoin|btc|eth|"
-    r"ethereum|coinbase|schwab|brokerage|roth|ira|dividend|earnings|"
+    r"ethereum|coinbase|webull|brokerage|roth|ira|dividend|earnings|"
     r"bull|bear|puts?|calls?|options|forex|s&p|nasdaq|dow|"
     r"defi|yield|apy|apr|staking|nft|altcoin|"
     r"inflation|fed |gdp|recession|interest rate|bond|treasury|"

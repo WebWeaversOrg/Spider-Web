@@ -32,7 +32,7 @@ class Strategy:
     name: str
     description: str
     strategy_type: str           # "dca", "rebalance", "threshold", "custom"
-    account: str                 # coinbase, schwab_brokerage, roth_ira
+    account: str                 # coinbase, webull_brokerage, roth_ira
     enabled: bool = True
 
     # What to trade

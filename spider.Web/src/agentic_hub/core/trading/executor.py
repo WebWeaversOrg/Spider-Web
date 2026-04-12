@@ -4,7 +4,7 @@ Every trade flows through here:
   1. Money Maker proposes a trade (TradeRequest)
   2. RiskGuardrails.check() validates it
   3. If first strategy: requires user approval via HITL
-  4. If approved: routes to correct broker (Coinbase/Schwab)
+  4. If approved: routes to correct broker (Coinbase/Webull)
   5. Logs everything to portfolio tracker
 
 The executor NEVER bypasses risk guardrails. Period.
@@ -192,8 +192,8 @@ class TradeExecutor:
         """Route trade to the correct broker."""
         if trade.account == "coinbase":
             return await self._execute_coinbase(trade)
-        elif trade.account in ("schwab_brokerage", "roth_ira"):
-            return await self._execute_schwab(trade)
+        elif trade.account in ("webull_brokerage", "roth_ira"):
+            return await self._execute_webull(trade)
         else:
             return {"error": f"Unknown account: {trade.account}"}
 
@@ -222,39 +222,39 @@ class TradeExecutor:
             )
         return {"error": f"Unsupported action: {trade.action}"}
 
-    async def _execute_schwab(self, trade: TradeRequest) -> dict:
-        """Execute on Schwab."""
-        from agentic_hub.core.trading.schwab_client import get_schwab
-        schwab = get_schwab()
+    async def _execute_webull(self, trade: TradeRequest) -> dict:
+        """Execute on Webull."""
+        from agentic_hub.core.trading.webull_client import get_webull
+        wb = get_webull()
 
-        accounts = schwab.get_accounts()
+        accounts = await wb.get_accounts()
         if not accounts:
-            return {"error": "No Schwab accounts found"}
+            return {"error": "No Webull accounts found"}
 
         # Find the right account
-        target = accounts[0]  # Default to first
+        target = accounts[0]
         for acct in accounts:
-            if trade.account == "roth_ira" and "IRA" in acct.get("type", ""):
+            if trade.account == "roth_ira" and "IRA" in acct.get("type", "").upper():
                 target = acct
                 break
-            elif trade.account == "schwab_brokerage" and "IRA" not in acct.get("type", ""):
+            elif trade.account == "webull_brokerage" and "IRA" not in acct.get("type", "").upper():
                 target = acct
                 break
 
-        account_hash = target["account_hash"]
+        account_id = target["account_id"]
         order_type = trade.order_type.upper()
 
         if trade.action == "buy":
-            return schwab.buy(
-                account_hash=account_hash,
+            return await wb.buy(
+                account_id=account_id,
                 symbol=trade.ticker,
                 quantity=int(trade.quantity),
                 order_type=order_type,
                 price=trade.price if order_type == "LIMIT" else None,
             )
         elif trade.action == "sell":
-            return schwab.sell(
-                account_hash=account_hash,
+            return await wb.sell(
+                account_id=account_id,
                 symbol=trade.ticker,
                 quantity=int(trade.quantity),
                 order_type=order_type,

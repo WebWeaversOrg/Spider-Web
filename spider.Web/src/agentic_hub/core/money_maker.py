@@ -51,7 +51,7 @@ class MoneyMaker:
         ]
         market_keywords = [
             "stock", "market", "invest", "portfolio", "crypto", "bitcoin",
-            "btc", "eth", "ethereum", "coinbase", "schwab", "brokerage",
+            "btc", "eth", "ethereum", "coinbase", "webull", "brokerage",
             "roth", "ira", "dividend", "earnings", "s&p", "nasdaq",
             "sector", "ticker", "price", "bull", "bear", "options",
             "puts", "calls", "defi", "yield", "apy", "staking",

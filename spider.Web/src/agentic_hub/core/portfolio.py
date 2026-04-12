@@ -22,9 +22,9 @@ def _default_portfolio() -> dict:
     """Create empty portfolio structure."""
     return {
         "accounts": {
-            "schwab_checking": {"type": "checking", "provider": "Schwab", "balance": 0},
-            "roth_ira": {"type": "retirement", "provider": "Schwab", "balance": 0, "positions": []},
-            "schwab_brokerage": {"type": "brokerage", "provider": "Schwab", "balance": 0, "positions": []},
+            "webull_checking": {"type": "checking", "provider": "Webull", "balance": 0},
+            "roth_ira": {"type": "retirement", "provider": "Webull", "balance": 0, "positions": []},
+            "webull_brokerage": {"type": "brokerage", "provider": "Webull", "balance": 0, "positions": []},
             "coinbase": {"type": "crypto", "provider": "Coinbase", "balance": 0, "positions": []},
             "chime": {"type": "savings", "provider": "Chime", "balance": 0},
             "cashapp": {"type": "peer", "provider": "CashApp/Venmo", "balance": 0},

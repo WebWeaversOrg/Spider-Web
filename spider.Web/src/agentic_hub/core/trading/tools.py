@@ -33,7 +33,7 @@ class TradeTool(BaseTool):
     @property
     def parameters(self) -> list[ToolParameter]:
         return [
-            ToolParameter("account", "string", "Account: coinbase, schwab_brokerage, roth_ira", required=True),
+            ToolParameter("account", "string", "Account: coinbase, webull_brokerage, roth_ira", required=True),
             ToolParameter("action", "string", "Action: buy or sell", required=True),
             ToolParameter("ticker", "string", "Ticker symbol: AAPL, BTC, ETH, etc.", required=True),
             ToolParameter("quantity", "number", "Number of shares/units", required=True),
@@ -184,12 +184,12 @@ class QuoteTool(BaseTool):
             except Exception as e:
                 return ToolResult(output="", success=False, error=f"Quote failed: {e}")
 
-        # Stock quote via Schwab or Yahoo
+        # Stock quote via Webull or Yahoo
         try:
-            from agentic_hub.core.trading.schwab_client import get_schwab
-            schwab = get_schwab()
-            if schwab.is_configured and schwab.is_authorized:
-                quote = schwab.get_quote(ticker)
+            from agentic_hub.core.trading.webull_client import get_webull
+            webull = get_webull()
+            if webull.is_configured and webull.is_authorized:
+                quote = webull.get_quote(ticker)
                 if quote:
                     return ToolResult(
                         output=(
@@ -240,7 +240,7 @@ class PortfolioTool(BaseTool):
     @property
     def parameters(self) -> list[ToolParameter]:
         return [
-            ToolParameter("account", "string", "Filter by account (optional): coinbase, schwab_brokerage, roth_ira, all"),
+            ToolParameter("account", "string", "Filter by account (optional): coinbase, webull_brokerage, roth_ira, all"),
         ]
 
     async def execute(self, **kwargs: Any) -> ToolResult:
@@ -266,15 +266,15 @@ class PortfolioTool(BaseTool):
             except Exception as e:
                 lines.append(f"\n📊 COINBASE: {e}")
 
-        # Schwab
-        if account_filter in ("all", "schwab_brokerage", "roth_ira"):
+        # Webull
+        if account_filter in ("all", "webull_brokerage", "roth_ira"):
             try:
-                from agentic_hub.core.trading.schwab_client import get_schwab
-                schwab = get_schwab()
-                if schwab.is_configured and schwab.is_authorized:
-                    accounts = schwab.get_accounts()
+                from agentic_hub.core.trading.webull_client import get_webull
+                webull = get_webull()
+                if webull.is_configured and webull.is_authorized:
+                    accounts = webull.get_accounts()
                     for a in accounts:
-                        lines.append(f"\n🏦 SCHWAB ({a['type']}):")
+                        lines.append(f"\n🏦 WEBULL ({a['type']}):")
                         lines.append(f"  Cash: ${a['cash_balance']:,.2f}")
                         lines.append(f"  Total: ${a['total_value']:,.2f}")
                         for p in a.get("positions", []):
@@ -284,7 +284,7 @@ class PortfolioTool(BaseTool):
                             )
                         total += a["total_value"]
             except Exception as e:
-                lines.append(f"\n🏦 SCHWAB: {e}")
+                lines.append(f"\n🏦 WEBULL: {e}")
 
         # Manual accounts from vault
         try:
@@ -462,7 +462,7 @@ class StrategyTool(BaseTool):
             ToolParameter("frequency", "string", "DCA frequency: hourly, daily, weekly, monthly"),
             ToolParameter("buy_below", "number", "Buy when price drops below this"),
             ToolParameter("sell_above", "number", "Sell when price rises above this"),
-            ToolParameter("account", "string", "Account: coinbase, schwab_brokerage, roth_ira"),
+            ToolParameter("account", "string", "Account: coinbase, webull_brokerage, roth_ira"),
         ]
 
     async def execute(self, **kwargs: Any) -> ToolResult:

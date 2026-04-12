@@ -58,7 +58,7 @@ MAX_SINGLE_BET_USD = 25.0  # Per-bet cap
 @dataclass
 class TradeRequest:
     """A proposed trade that must pass guardrails before execution."""
-    account: str           # schwab_brokerage, roth_ira, coinbase, etc.
+    account: str           # webull_brokerage, roth_ira, coinbase, etc.
     action: str            # buy, sell, short, cover
     ticker: str            # AAPL, BTC, ETH, etc.
     quantity: float        # Shares or units
