@@ -630,7 +630,7 @@ body.mm-mode .mm-exit{display:block}
     <div class="n-jp">スパイダーウェブ</div>
     <div class="n-tabs">
         <div class="n-tab active" data-t="bridge" onclick="go('bridge')">Backbone</div>
-        <div class="n-tab" data-t="vault" onclick="go('vault')">Wolf's Hoard</div>
+        <div class="n-tab" data-t="vault" onclick="go('vault')">Wirefang's Hoard</div>
         <div class="n-tab" data-t="workflows" onclick="go('workflows')">Workflows</div>
         <div class="n-tab" data-t="settings" onclick="go('settings')">Settings</div>
     </div>
@@ -683,7 +683,7 @@ body.mm-mode .mm-exit{display:block}
         <div class="tb-stat"><span class="tb-icon">⚡</span><span class="tb-label">Strategies</span><span class="tb-val" id="tb-strategies">0 live</span></div>
     </div>
     <div class="tb-section" id="tb-vault-stats4" style="display:none">
-        <div class="tb-stat"><span class="tb-icon">🐺</span><span class="tb-label">Wolf</span><span class="tb-val mm-status" id="tb-mm-status">IDLE</span></div>
+        <div class="tb-stat"><span class="tb-icon">🐺</span><span class="tb-label">Wirefang</span><span class="tb-val mm-status" id="tb-mm-status">IDLE</span></div>
     </div>
 </div>
 
@@ -699,7 +699,7 @@ body.mm-mode .mm-exit{display:block}
             <div class="sp-item" data-spider="code_team"><span class="sp-dot"></span><span class="sp-name" style="color:#22c55e">Payload</span><div class="sp-bar" style="color:#22c55e"><span style="height:7px;animation-delay:0.1s"></span><span style="height:4px;animation-delay:0.4s"></span><span style="height:9px;animation-delay:0.7s"></span><span style="height:3px;animation-delay:0.2s"></span></div><span class="sp-activity" id="sp-act-code_team">idle</span></div>
             <div class="sp-item" data-spider="ops"><span class="sp-dot"></span><span class="sp-name" style="color:#3b82f6">Router</span><div class="sp-bar" style="color:#3b82f6"><span style="height:8px;animation-delay:0.3s"></span><span style="height:5px;animation-delay:0.6s"></span><span style="height:3px;animation-delay:0.9s"></span><span style="height:7px;animation-delay:0s"></span></div><span class="sp-activity" id="sp-act-ops">idle</span></div>
             <div class="sp-item" data-spider="automator"><span class="sp-dot"></span><span class="sp-name" style="color:#f59e0b">Cron</span><div class="sp-bar" style="color:#f59e0b"><span style="height:3px;animation-delay:0.5s"></span><span style="height:9px;animation-delay:0.8s"></span><span style="height:6px;animation-delay:0.1s"></span><span style="height:4px;animation-delay:0.4s"></span></div><span class="sp-activity" id="sp-act-automator">idle</span></div>
-            <div class="sp-item" data-spider="money_maker"><span class="sp-dot"></span><span class="sp-name" style="color:#daa520">🐺 Wolf</span><div class="sp-bar" style="color:#daa520"><span style="height:6px;animation-delay:0.2s"></span><span style="height:8px;animation-delay:0.5s"></span><span style="height:4px;animation-delay:0.8s"></span><span style="height:7px;animation-delay:0.1s"></span></div><span class="sp-activity" id="sp-act-money_maker">idle</span></div>
+            <div class="sp-item" data-spider="money_maker"><span class="sp-dot"></span><span class="sp-name" style="color:#daa520">🐺 Wirefang</span><div class="sp-bar" style="color:#daa520"><span style="height:6px;animation-delay:0.2s"></span><span style="height:8px;animation-delay:0.5s"></span><span style="height:4px;animation-delay:0.8s"></span><span style="height:7px;animation-delay:0.1s"></span></div><span class="sp-activity" id="sp-act-money_maker">idle</span></div>
             <div class="sp-item" data-spider="warroom"><span class="sp-dot"></span><span class="sp-name" style="color:#e84c1e">Exploit</span><div class="sp-bar" style="color:#e84c1e"><span style="height:5px;animation-delay:0.7s"></span><span style="height:3px;animation-delay:0s"></span><span style="height:8px;animation-delay:0.3s"></span><span style="height:6px;animation-delay:0.6s"></span></div><span class="sp-activity" id="sp-act-warroom">idle</span></div>
             <div class="sp-item" data-spider="lab"><span class="sp-dot"></span><span class="sp-name" style="color:#ff6b6b">Zero</span><div class="sp-bar" style="color:#ff6b6b"><span style="height:4px;animation-delay:0.9s"></span><span style="height:7px;animation-delay:0.2s"></span><span style="height:5px;animation-delay:0.5s"></span><span style="height:9px;animation-delay:0.8s"></span></div><span class="sp-activity" id="sp-act-lab">idle</span></div>
         </div>
@@ -1320,8 +1320,8 @@ function swapTopBar(view){
 
 // Room grid layout — replaces old hull positioning
 const ROOM_ORDER=['cockpit','scholar','oracle','code_team','ops','automator','warroom','money_maker','lab'];
-const ROOM_NAMES={cockpit:'Root Node',scholar:'Data Mine',oracle:'Deep Web',code_team:'Compiler',ops:'Backbone',automator:'Bot Net',warroom:'Dark Room',money_maker:'Wolf\u0027s Hoard',lab:'Zero Day'};
-const SPIDER_NAMES={cockpit:'Root',scholar:'Scraper',oracle:'Proxy',code_team:'Payload',ops:'Router',automator:'Cron',money_maker:'Wolf',warroom:'Exploit',lab:'Zero'};
+const ROOM_NAMES={cockpit:'Root Node',scholar:'Data Mine',oracle:'Deep Web',code_team:'Compiler',ops:'Backbone',automator:'Bot Net',warroom:'Dark Room',money_maker:'Wirefang\u0027s Hoard',lab:'Zero Day'};
+const SPIDER_NAMES={cockpit:'Root',scholar:'Scraper',oracle:'Proxy',code_team:'Payload',ops:'Router',automator:'Cron',money_maker:'Wirefang',warroom:'Exploit',lab:'Zero'};
 const CONNS=[['cockpit','scholar'],['cockpit','code_team'],['scholar','oracle'],['scholar','ops'],['oracle','ops'],['code_team','ops'],['ops','automator'],['ops','warroom'],['ops','money_maker'],['warroom','money_maker'],['automator','lab'],['money_maker','lab']];
 let selectedRoom=null;
 let _hoveredRoom=null;
@@ -2359,7 +2359,7 @@ function drawSpider(x,y,color,id,isActive,scale){
     _ctx.textAlign='center';_ctx.fillText(name,bx,y+s*1.3+tagH*0.72);_ctx.textAlign='left';
 }
 
-// Wolf — prowling side-profile predator for money_maker (Wolf's Hoard)
+// Wolf — prowling side-profile predator for money_maker (Wirefang's Hoard)
 function drawWolf(x,y,color,isActive,s,phase){
     const gold='#daa520';const darkGold='#b8860b';
     const prowl=Math.sin(phase*1.2)*s*0.03; // subtle prowling sway
@@ -2488,7 +2488,7 @@ function drawWolf(x,y,color,isActive,s,phase){
 
     // Name tag
     _ctx.font=`bold ${Math.max(9,s*0.6)}px "Space Grotesk",sans-serif`;
-    const name='Wolf';
+    const name='Wirefang';
     const tw=_ctx.measureText(name).width;
     _ctx.fillStyle='rgba(0,0,0,0.7)';
     const tagH=Math.max(14,s*0.65);
@@ -3305,8 +3305,8 @@ function enterMoneyMakerMode(){
     if(room)room.classList.add('active');
     const ci=document.getElementById('chat-in');
     if(ci){ci.placeholder='💰 Ask Money Maker...';ci.focus()}
-    addTeamMsg('money_maker','User entered Wolf\'s Hoard. Only Money Maker\'s team responds.');
-    // Navigate to Wolf's Hoard tab in dashboard mode
+    addTeamMsg('money_maker','User entered Wirefang\'s Hoard. Only Money Maker\'s team responds.');
+    // Navigate to Wirefang's Hoard tab in dashboard mode
     go('vault');
 }
 function exitMoneyMakerMode(){
@@ -3316,7 +3316,7 @@ function exitMoneyMakerMode(){
     if(room)room.classList.remove('active');
     const ci=document.getElementById('chat-in');
     if(ci)ci.placeholder='何でも聞いて...';
-    addTeamMsg('money_maker','User exited Wolf\'s Hoard. Normal routing resumed.');
+    addTeamMsg('money_maker','User exited Wirefang\'s Hoard. Normal routing resumed.');
     go('bridge');
 }
 
@@ -3615,7 +3615,7 @@ function initVaultWebNodes(){
     VAULT_WEB_NODES.length=0;
     const cx=_vaultW/2,cy=_vaultH/2;
     // Wolf center — MASSIVE (radius 110)
-    VAULT_WEB_NODES.push({id:'wolf',label:'WOLF',x:cx,y:cy,radius:110,color:GOLD,type:'center'});
+    VAULT_WEB_NODES.push({id:'wolf',label:'WIREFANG',x:cx,y:cy,radius:110,color:GOLD,type:'center'});
     // Markets sub-spider — positioned left
     VAULT_WEB_NODES.push({id:'markets',label:'MARKETS',x:cx-260,y:cy-70,radius:45,color:'#22c55e',type:'spider',angle:0,baseX:cx-260,baseY:cy-70});
     // Gambling sub-spider — positioned right
@@ -4087,7 +4087,7 @@ function drawVaultFrame(){
 
             // Labels
             ctx.font='bold 14px var(--font-heading)';ctx.fillStyle=GOLD;ctx.textAlign='center';
-            ctx.fillText('W O L F',node.x,node.y+R+20);
+            ctx.fillText('W I R E F A N G',node.x,node.y+R+20);
             ctx.font='9px var(--font-heading)';ctx.fillStyle='rgba(218,165,32,0.4)';
             ctx.fillText('MONEY NEVER SLEEPS',node.x,node.y+R+33);
             ctx.font='bold 8px var(--font-heading)';
@@ -4252,7 +4252,7 @@ function drawVaultFrame(){
     ctx.font='bold 11px var(--font-heading)';ctx.fillStyle='rgba(218,165,32,0.35)';ctx.textAlign='left';
     ctx.fillText('THE VAULT',22,30);
     ctx.font='7px var(--font-heading)';ctx.fillStyle='rgba(218,165,32,0.15)';
-    ctx.fillText('WOLF\'S HOARD — MONEY NEVER SLEEPS',22,42);
+    ctx.fillText('WIREFANG\'S HOARD — MONEY NEVER SLEEPS',22,42);
     // Decorative line under title
     ctx.beginPath();ctx.moveTo(22,46);ctx.lineTo(280,46);
     ctx.strokeStyle='rgba(218,165,32,0.08)';ctx.lineWidth=0.5;ctx.stroke();
@@ -5098,7 +5098,7 @@ setTimeout(()=>{
         ['code_team','Payload compiler loaded — Opus+Codex standby'],
         ['automator','Cron scheduler active — 0 jobs queued'],
         ['warroom','Exploit council chamber sealed — awaiting orders'],
-        ['money_maker','Wolf entering Wolf\u0027s Hoard — markets monitored'],
+        ['money_maker','Wirefang entering the Hoard — markets monitored'],
         ['lab','Zero Day lab online — experiments ready'],
         ['cockpit','All systems nominal — 9 spiders deployed'],
         ['ops','Routing matrix calibrated — awaiting queries'],
