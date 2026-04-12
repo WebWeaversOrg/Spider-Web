@@ -128,6 +128,7 @@ def _register_builtins(registry: ToolRegistry) -> None:
         BatchJobTool, FileManagerTool, FineTuneTool, VectorStoreTool,
         ModelManagerTool, TokenCountTool, ImageEditTool, VideoGenTool,
         ComputerUseTool, FuzzySearchTool, CacheTool, BalanceCheckTool,
+        OracleGuardrailsTool, RerankTool,
     )
     # Tools + their default agent permissions
     registry.register(ShellTool(), agents=["automator", "code_team"])
@@ -192,6 +193,13 @@ def _register_builtins(registry: ToolRegistry) -> None:
         registry.register(BalanceCheckTool(), agents=["oracle", "automator"])
     except Exception as e:
         logger.warning(f"Admin tools registration failed (non-fatal): {e}")
+
+    # Oracle Cloud AI tools — guardrails, reranking
+    try:
+        registry.register(OracleGuardrailsTool(), agents=["automator", "oracle"])
+        registry.register(RerankTool(), agents=["scholar", "code_team"])
+    except Exception as e:
+        logger.warning(f"Oracle tools registration failed (non-fatal): {e}")
 
     # Trading tools — Money Maker only (trade, portfolio access restricted)
     try:

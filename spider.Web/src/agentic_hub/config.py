@@ -20,6 +20,8 @@ class Settings(BaseSettings):
     deepseek_api_key: str = ""
     xai_api_key: str = ""
     hf_token: str = ""  # Hugging Face Hub token (HF_TOKEN in .env)
+    oci_compartment_id: str = ""  # Oracle Cloud compartment OCID
+    oci_config_profile: str = "DEFAULT"  # OCI config profile name
 
     # Ollama
     ollama_base_url: str = "http://localhost:11434"

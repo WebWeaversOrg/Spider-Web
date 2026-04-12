@@ -2079,4 +2079,7 @@ def get_cloud_client(provider: str):
     if provider == "deepseek": return get_deepseek()
     if provider == "xai": return get_xai()
     if provider == "google": return get_google()
+    if provider == "oracle":
+        from agentic_hub.core.oracle_client import get_oracle
+        return get_oracle()
     return None

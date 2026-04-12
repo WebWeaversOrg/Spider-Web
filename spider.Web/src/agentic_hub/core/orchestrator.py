@@ -155,7 +155,8 @@ class Orchestrator:
         key_map = {"anthropic": self._has_anthropic, "openai": self._has_openai,
                    "google": bool(self._settings.google_api_key if hasattr(self._settings, "google_api_key") else None),
                    "deepseek": bool(self._settings.deepseek_api_key if hasattr(self._settings, "deepseek_api_key") else None),
-                   "xai": bool(self._settings.xai_api_key if hasattr(self._settings, "xai_api_key") else None)}
+                   "xai": bool(self._settings.xai_api_key if hasattr(self._settings, "xai_api_key") else None),
+                   "oracle": bool(self._settings.oci_compartment_id if hasattr(self._settings, "oci_compartment_id") else None)}
         return key_map.get(provider, False)
 
     def _get_agent_model(self, agent_name: str) -> str:

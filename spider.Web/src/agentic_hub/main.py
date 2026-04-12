@@ -660,6 +660,7 @@ async def get_config():
         "has_deepseek": bool(s.deepseek_api_key),
         "has_xai": bool(s.xai_api_key),
         "has_hf": bool(s.hf_token),
+        "has_oracle": bool(s.oci_compartment_id),
         "mode": "full" if s.anthropic_api_key else "local-only",
     }
 

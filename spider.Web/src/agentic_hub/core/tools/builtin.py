@@ -2254,3 +2254,100 @@ class BalanceCheckTool(BaseTool):
         if not results:
             return ToolResult(output="No balance-check providers configured", success=True)
         return ToolResult(output="\n".join(results), success=True)
+
+
+# ── Oracle Cloud AI Tools ────────────────────────────────────────────
+
+
+class OracleGuardrailsTool(BaseTool):
+    """Content moderation + prompt injection + PII detection (Oracle Cloud)."""
+
+    @property
+    def name(self) -> str:
+        return "guardrails"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Scan text for harmful content, prompt injection attacks, and personally "
+            "identifiable information (PII). Returns safety scores and detected PII entities. "
+            "Use as a safety gate on untrusted input or before exposing outputs externally."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("text", "string", "Text to scan for safety", required=True),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        text = kwargs.get("text", "")
+        if not text:
+            return ToolResult(output="", success=False, error="text required")
+        settings = _get_settings()
+        if not settings.oci_compartment_id:
+            return ToolResult(output="", success=False, error="Oracle Cloud not configured (OCI_COMPARTMENT_ID required)")
+        try:
+            from agentic_hub.core.oracle_client import get_oracle
+            result = await get_oracle().guardrails(text)
+            import json as _json
+            cm = result.get("content_moderation", {})
+            pi = result.get("prompt_injection", 0)
+            pii = result.get("pii", [])
+            output = f"Content Moderation: {_json.dumps(cm)}\n"
+            output += f"Prompt Injection: {'DETECTED' if pi >= 0.5 else 'clean'} (score: {pi})\n"
+            if pii:
+                output += f"PII Detected ({len(pii)}):\n"
+                for p in pii:
+                    output += f"  [{p['label']}] \"{p['text']}\" (confidence: {p['score']:.2f})\n"
+            else:
+                output += "PII: none detected\n"
+            flagged = cm.get("overall", 0) >= 0.5 or pi >= 0.5 or len(pii) > 0
+            return ToolResult(output=output, success=True, metadata={"flagged": flagged, "pii_count": len(pii)})
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Guardrails error: {e}")
+
+
+class RerankTool(BaseTool):
+    """Rerank documents by relevance to a query (Oracle Cohere Rerank)."""
+
+    @property
+    def name(self) -> str:
+        return "rerank"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Reorder a list of documents by relevance to a search query. "
+            "Use after RAG retrieval to improve result quality — put the most relevant "
+            "documents first. Powered by Cohere Rerank 3.5."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("query", "string", "The search query", required=True),
+            ToolParameter("documents", "string", "JSON array of document strings to rerank", required=True),
+            ToolParameter("top_n", "integer", "Number of top results to return", required=False, default=5),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        query = kwargs.get("query", "")
+        docs_str = kwargs.get("documents", "")
+        top_n = kwargs.get("top_n", 5)
+        if not query or not docs_str:
+            return ToolResult(output="", success=False, error="query and documents required")
+        settings = _get_settings()
+        if not settings.oci_compartment_id:
+            return ToolResult(output="", success=False, error="Oracle Cloud not configured")
+        try:
+            import json as _json
+            documents = _json.loads(docs_str)
+            from agentic_hub.core.oracle_client import get_oracle
+            results = await get_oracle().rerank(query=query, documents=documents, top_n=top_n)
+            output = f"Reranked {len(results)} documents:\n"
+            for r in results:
+                output += f"  #{r['index']+1} (score: {r['relevance_score']:.3f}) {r['document'][:100]}\n"
+            return ToolResult(output=output, success=True, metadata={"count": len(results)})
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Rerank error: {e}")
