@@ -691,80 +691,9 @@ body.mm-mode .mm-exit{display:block}
         </div>
     </div>
 
-    <!-- NETWORK PANEL (center) -->
+    <!-- NETWORK PANEL (center) — Raw Canvas renderer -->
     <div class="net-panel">
-        <div class="net-grid"></div>
-        <svg class="net-svg" id="net-svg"></svg>
-
-        <div class="room-grid" id="room-grid">
-            <!-- Row 1: ROOT NODE | DATA MINE | DEEP WEB -->
-            <div class="room-tile fl-red" id="room-cockpit" onclick="selectRoom('cockpit')" ondblclick="openRoomConsole('cockpit')">
-                <div class="floor"></div>
-                <div class="rt-header"><span class="rt-name" style="color:var(--red)">Root Node</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
-                <div class="furn big" style="top:30%;right:8px">🔴</div><div class="furn" style="bottom:20%;right:15%">⚡</div><div class="furn" style="top:50%;right:30%">🔑</div>
-                <div class="crew working cr-opus" id="crew-cockpit" style="top:35%;left:25%"><div class="bubble">routing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Root</div></div>
-                <div class="rt-model">opus · orchestrator</div>
-            </div>
-            <div class="room-tile fl-teal" id="room-scholar" onclick="selectRoom('scholar')" ondblclick="openRoomConsole('scholar')">
-                <div class="floor"></div>
-                <div class="rt-header"><span class="rt-name" style="color:var(--teal)">Data Mine</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
-                <div class="furn" style="top:30%;right:8px">🗃️</div><div class="furn" style="bottom:25%;right:12%">📡</div><div class="furn" style="top:50%;right:30%">🔍</div><div class="furn big" style="bottom:25%;left:8px">🌐</div>
-                <div class="crew idle cr-scholar" id="crew-scholar" style="top:40%;left:30%"><div class="bubble">scraping...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Scraper</div></div>
-                <div class="rt-model" id="rm-scholar">qwen2.5:7b</div>
-            </div>
-            <div class="room-tile fl-purple" id="room-oracle" onclick="selectRoom('oracle')" ondblclick="openRoomConsole('oracle')">
-                <div class="floor"></div>
-                <div class="rt-header"><span class="rt-name" style="color:var(--purple)">Deep Web</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
-                <div class="furn" style="top:30%;right:10px">🕳️</div><div class="furn" style="top:50%;right:25%">👁️</div><div class="furn big" style="bottom:25%;right:8px">🔐</div>
-                <div class="crew idle cr-oracle" id="crew-oracle" style="top:40%;left:30%"><div class="bubble">analyzing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Proxy</div></div>
-                <div class="rt-model" id="rm-oracle">llama3.1:8b</div>
-            </div>
-
-            <!-- Row 2: COMPILER | BACKBONE | BOT NET -->
-            <div class="room-tile fl-green" id="room-code_team" onclick="selectRoom('code_team')" ondblclick="openRoomConsole('code_team')">
-                <div class="floor"></div>
-                <div class="rt-header"><span class="rt-name" style="color:var(--green)">Compiler</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
-                <div class="furn big" style="top:30%;right:8px">💉</div><div class="furn big" style="bottom:25%;right:8px">🧬</div><div class="furn" style="top:50%;left:8px">⚡</div>
-                <div class="crew idle cr-opus" id="crew-code_opus" style="top:30%;left:20%"><div class="bubble">compiling...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Payload</div></div>
-                <div class="rt-model">opus + codex</div>
-            </div>
-            <div class="room-tile fl-red" id="room-ops" onclick="selectRoom('ops')" ondblclick="openRoomConsole('ops')" style="border-color:rgba(196,30,58,0.25)">
-                <div class="floor"></div>
-                <div class="rt-header"><span class="rt-name" style="color:var(--red)">Backbone</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
-                <div class="furn big" style="top:25%;left:10px">📶</div><div class="furn big" style="top:25%;right:10px">🔄</div><div class="furn" style="bottom:25%;left:50%;transform:translateX(-50%)">🕸️</div>
-                <div class="crew idle cr-router" id="crew-router" style="top:40%;left:35%"><div class="bubble">routing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Router</div></div>
-                <div class="rt-model" style="color:var(--dim)">hub · router</div>
-            </div>
-            <div class="room-tile fl-amber" id="room-automator" onclick="selectRoom('automator')" ondblclick="openRoomConsole('automator')">
-                <div class="floor"></div>
-                <div class="rt-header"><span class="rt-name" style="color:var(--amber)">Bot Net</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
-                <div class="furn big" style="top:30%;right:8px">🤖</div><div class="furn" style="bottom:25%;right:12%">⏱️</div><div class="furn big" style="bottom:25%;left:8px">🔗</div>
-                <div class="crew idle cr-auto" id="crew-automator" style="top:40%;left:30%"><div class="bubble">executing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Cron</div></div>
-                <div class="rt-model" id="rm-automator">phi3</div>
-            </div>
-
-            <!-- Row 3: DARK ROOM | THE VAULT | ZERO DAY -->
-            <div class="room-tile fl-amber" id="room-warroom" onclick="selectRoom('warroom')" ondblclick="openRoomConsole('warroom')" style="border-color:rgba(245,158,11,0.2)">
-                <div class="floor"></div>
-                <div class="rt-header"><span class="rt-name" style="color:var(--amber)">Dark Room</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
-                <div class="furn big" style="top:50%;left:50%;transform:translate(-50%,-50%)">🕸️</div><div class="furn" style="top:25%;left:10px">💀</div><div class="furn" style="top:25%;right:10px">🛡️</div><div class="furn" style="bottom:20%;left:10px">🎯</div><div class="furn" style="bottom:20%;right:10px">☠️</div>
-                <div class="rt-model" style="color:var(--dim)">all spiders · council</div>
-            </div>
-            <div class="room-tile fl-green" id="room-money_maker" onclick="selectRoom('money_maker')" ondblclick="go('vault')" style="cursor:pointer;border-color:rgba(34,197,94,0.2)">
-                <div class="floor" style="background-color:rgba(34,197,94,0.08)"></div>
-                <div class="rt-header"><span class="rt-name" style="color:var(--green)">The Vault</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
-                <div class="furn big" style="top:30%;right:8px">💰</div><div class="furn" style="bottom:25%;left:10px">📈</div><div class="furn" style="top:50%;left:30%">🏦</div>
-                <div class="crew idle cr-money" id="crew-money_maker" style="top:35%;left:25%"><div class="bubble">analyzing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Wolf 🐺</div></div>
-                <div class="rt-model" id="rm-money_maker">deepseek-r1:7b</div>
-            </div>
-            <div class="room-tile fl-red" id="room-lab" onclick="selectRoom('lab')" ondblclick="openRoomConsole('lab')" style="border-color:rgba(255,107,107,0.2)">
-                <div class="floor"></div>
-                <div class="rt-header"><span class="rt-name" style="color:#ff6b6b">Zero Day</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
-                <div class="furn" style="top:30%;right:8px">💣</div><div class="furn" style="bottom:25%;left:8px">🧬</div><div class="furn" style="top:50%;left:30%">⚠️</div>
-                <div class="crew idle cr-opus" id="crew-lab" style="top:40%;left:30%"><div class="bubble">testing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Zero</div></div>
-                <div class="rt-model" id="rm-lab">deepseek-r1:7b</div>
-            </div>
-        </div>
+        <canvas id="web-canvas" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
         <div class="hud" id="hud">
             <div class="hud-level" id="hud-level">
                 <div class="h-rank" id="hud-rank">見習い — Apprentice</div>
@@ -1420,45 +1349,262 @@ let selectedRoom=null;
 function loadSL(){}
 function saveSL(){}
 function applySL(){drawNetLines()}
-// Network topology — draw connection lines between adjacent rooms via DOM
-function drawNetLines(){
-    const svg=document.getElementById('net-svg');if(!svg)return;
-    const grid=document.getElementById('room-grid');if(!grid)return;
-    const gr=grid.getBoundingClientRect();
-    svg.setAttribute('width',gr.width);
-    svg.setAttribute('height',gr.height);
-    while(svg.firstChild)svg.removeChild(svg.firstChild);
-    for(const[a,b]of CONNS){
-        const ea=document.getElementById('room-'+a),eb=document.getElementById('room-'+b);
-        if(!ea||!eb)continue;
-        const ra=ea.getBoundingClientRect(),rb=eb.getBoundingClientRect();
-        const ax=ra.left-gr.left+ra.width/2,ay=ra.top-gr.top+ra.height/2;
-        const bx=rb.left-gr.left+rb.width/2,by=rb.top-gr.top+rb.height/2;
-        const glow=document.createElementNS('http://www.w3.org/2000/svg','line');
-        glow.setAttribute('class','net-line-glow');glow.setAttribute('x1',ax);glow.setAttribute('y1',ay);glow.setAttribute('x2',bx);glow.setAttribute('y2',by);
-        svg.appendChild(glow);
-        const ln=document.createElementNS('http://www.w3.org/2000/svg','line');
-        ln.setAttribute('class','net-line');ln.setAttribute('x1',ax);ln.setAttribute('y1',ay);ln.setAttribute('x2',bx);ln.setAttribute('y2',by);
-        svg.appendChild(ln);
+// ===== RAW CANVAS RENDERER — cyber crawler web =====
+let _canvas,_ctx,_cw,_ch,_animFrame=0;
+const _roomRects={}; // {id: {x,y,w,h}} for click detection
+const _spiderStates={}; // {id: {active,legPhase}} for animation
+const ROOM_COLORS={cockpit:'#c41e3a',scholar:'#2dd4bf',oracle:'#7b2d8b',code_team:'#22c55e',ops:'#c41e3a',automator:'#f59e0b',warroom:'#f59e0b',money_maker:'#22c55e',lab:'#ff6b6b'};
+const ROOM_GRID_POS=[ // 3x3 grid: [row,col]
+    ['cockpit',0,0],['scholar',0,1],['oracle',0,2],
+    ['code_team',1,0],['ops',1,1],['automator',1,2],
+    ['warroom',2,0],['money_maker',2,1],['lab',2,2]
+];
+// Data particles flowing on connections
+let _particles=[];
+
+function initCanvas(){
+    _canvas=document.getElementById('web-canvas');if(!_canvas)return;
+    _ctx=_canvas.getContext('2d');
+    resizeCanvas();
+    window.addEventListener('resize',resizeCanvas);
+    _canvas.addEventListener('click',onCanvasClick);
+    _canvas.addEventListener('dblclick',onCanvasDblClick);
+    // Init spider states
+    for(const[id] of ROOM_GRID_POS)_spiderStates[id]={active:false,legPhase:0};
+    // Init particles
+    for(const[a,b]of CONNS){for(let i=0;i<2;i++)_particles.push({a,b,t:Math.random(),speed:0.003+Math.random()*0.004})}
+    renderLoop();
+}
+function resizeCanvas(){
+    if(!_canvas)return;
+    const r=_canvas.parentElement.getBoundingClientRect();
+    _canvas.width=r.width*window.devicePixelRatio;
+    _canvas.height=r.height*window.devicePixelRatio;
+    _cw=r.width;_ch=r.height;
+    _ctx.setTransform(window.devicePixelRatio,0,0,window.devicePixelRatio,0,0);
+}
+
+function renderLoop(){
+    if(!_ctx)return;
+    _animFrame++;
+    _ctx.clearRect(0,0,_cw,_ch);
+    // Background grid
+    drawBackground();
+    // Connection lines
+    drawConnections();
+    // Rooms
+    const gap=8,pad=12;
+    const cols=3,rows=3;
+    const rw=(_cw-pad*2-gap*(cols-1))/cols;
+    const rh=(_ch-pad*2-gap*(rows-1))/rows;
+    for(const[id,row,col]of ROOM_GRID_POS){
+        const x=pad+col*(rw+gap), y=pad+row*(rh+gap);
+        _roomRects[id]={x,y,w:rw,h:rh};
+        drawRoom(id,x,y,rw,rh);
+    }
+    requestAnimationFrame(renderLoop);
+}
+
+function drawBackground(){
+    // Subtle grid
+    _ctx.strokeStyle='rgba(196,30,58,0.04)';
+    _ctx.lineWidth=0.5;
+    for(let x=0;x<_cw;x+=30){_ctx.beginPath();_ctx.moveTo(x,0);_ctx.lineTo(x,_ch);_ctx.stroke()}
+    for(let y=0;y<_ch;y+=30){_ctx.beginPath();_ctx.moveTo(0,y);_ctx.lineTo(_cw,y);_ctx.stroke()}
+    // Floating particles
+    const t=_animFrame*0.02;
+    for(let i=0;i<40;i++){
+        const px=(Math.sin(t+i*1.7)*0.5+0.5)*_cw;
+        const py=(Math.cos(t*0.7+i*2.3)*0.5+0.5)*_ch;
+        const alpha=0.1+Math.sin(t+i)*0.1;
+        _ctx.fillStyle=i%2===0?`rgba(196,30,58,${alpha})`:`rgba(45,212,191,${alpha})`;
+        _ctx.beginPath();_ctx.arc(px,py,1.5,0,Math.PI*2);_ctx.fill();
     }
 }
 
-// Stubs for removed hull functions
+function drawConnections(){
+    for(const[a,b]of CONNS){
+        const ra=_roomRects[a],rb=_roomRects[b];if(!ra||!rb)continue;
+        const ax=ra.x+ra.w/2,ay=ra.y+ra.h/2,bx=rb.x+rb.w/2,by=rb.y+rb.h/2;
+        // Glow line
+        _ctx.strokeStyle='rgba(196,30,58,0.06)';_ctx.lineWidth=4;
+        _ctx.beginPath();_ctx.moveTo(ax,ay);_ctx.lineTo(bx,by);_ctx.stroke();
+        // Main line
+        _ctx.strokeStyle='rgba(196,30,58,0.2)';_ctx.lineWidth=1;
+        _ctx.beginPath();_ctx.moveTo(ax,ay);_ctx.lineTo(bx,by);_ctx.stroke();
+    }
+    // Flowing particles
+    for(const p of _particles){
+        p.t+=p.speed;if(p.t>1)p.t-=1;
+        const ra=_roomRects[p.a],rb=_roomRects[p.b];if(!ra||!rb)continue;
+        const px=ra.x+ra.w/2+(rb.x+rb.w/2-ra.x-ra.w/2)*p.t;
+        const py=ra.y+ra.h/2+(rb.y+rb.h/2-ra.y-ra.h/2)*p.t;
+        _ctx.fillStyle='rgba(45,212,191,0.7)';
+        _ctx.beginPath();_ctx.arc(px,py,2,0,Math.PI*2);_ctx.fill();
+        _ctx.fillStyle='rgba(45,212,191,0.2)';
+        _ctx.beginPath();_ctx.arc(px,py,4,0,Math.PI*2);_ctx.fill();
+    }
+}
+
+function drawRoom(id,x,y,w,h){
+    const color=ROOM_COLORS[id]||'#c41e3a';
+    const isSelected=selectedRoom===id;
+    const isActive=_spiderStates[id]?.active;
+    // Room background
+    _ctx.fillStyle='rgba(12,12,18,0.95)';
+    roundRect(x,y,w,h,4,true,false);
+    // Floor grid
+    _ctx.strokeStyle=color.replace(')',',0.08)').replace('rgb','rgba').replace('#','');
+    // Simple color parse for floor
+    _ctx.save();_ctx.globalAlpha=0.15;
+    _ctx.fillStyle=color;
+    roundRect(x,y,w,h,4,true,false);
+    _ctx.restore();
+    // Floor grid lines
+    _ctx.strokeStyle='rgba(255,255,255,0.03)';_ctx.lineWidth=0.5;
+    _ctx.save();_ctx.beginPath();roundRect(x,y,w,h,4,false,false);_ctx.clip();
+    for(let gx=x;gx<x+w;gx+=12){_ctx.beginPath();_ctx.moveTo(gx,y);_ctx.lineTo(gx,y+h);_ctx.stroke()}
+    for(let gy=y;gy<y+h;gy+=12){_ctx.beginPath();_ctx.moveTo(x,gy);_ctx.lineTo(x+w,gy);_ctx.stroke()}
+    _ctx.restore();
+    // Border
+    _ctx.strokeStyle=isSelected?'rgba(255,255,255,0.4)':isActive?'rgba(34,197,94,0.5)':`${color}40`;
+    _ctx.lineWidth=isSelected?2:1;
+    roundRect(x,y,w,h,4,false,true);
+    // Selection glow
+    if(isSelected){_ctx.shadowColor='rgba(255,255,255,0.15)';_ctx.shadowBlur=12;roundRect(x,y,w,h,4,false,true);_ctx.shadowBlur=0}
+    // Header bar
+    _ctx.fillStyle='rgba(0,0,0,0.5)';
+    _ctx.fillRect(x,y,w,22);
+    // Room name
+    _ctx.fillStyle=color;_ctx.font='bold 10px "Space Grotesk",sans-serif';
+    _ctx.fillText((ROOM_NAMES[id]||id).toUpperCase(),x+8,y+15);
+    // LV badge
+    _ctx.fillStyle='rgba(255,255,255,0.3)';_ctx.font='8px "Space Grotesk",sans-serif';
+    _ctx.fillText('LV.1',x+w-30,y+14);
+    // Status dot
+    if(isActive){
+        _ctx.fillStyle='#22c55e';_ctx.beginPath();_ctx.arc(x+w-8,y+11,3,0,Math.PI*2);_ctx.fill();
+        _ctx.fillStyle='rgba(34,197,94,0.3)';_ctx.beginPath();_ctx.arc(x+w-8,y+11,5,0,Math.PI*2);_ctx.fill();
+    }else{
+        _ctx.fillStyle='#333';_ctx.beginPath();_ctx.arc(x+w-8,y+11,3,0,Math.PI*2);_ctx.fill();
+    }
+    // Spider character
+    if(id!=='warroom'){
+        const sx=x+w*0.35,sy=y+h*0.55;
+        drawSpider(sx,sy,color,id,isActive);
+    }
+    // Model label
+    _ctx.fillStyle='rgba(255,255,255,0.2)';_ctx.font='7px "JetBrains Mono",monospace';
+    const modelText={cockpit:'opus',scholar:'qwen2.5:7b',oracle:'llama3.1:8b',code_team:'opus+codex',ops:'router',automator:'phi3',warroom:'council',money_maker:'deepseek-r1',lab:'deepseek-r1'};
+    _ctx.fillText(modelText[id]||'',x+w-_ctx.measureText(modelText[id]||'').width-6,y+h-6);
+    // Press E hint on selected
+    if(isSelected){
+        _ctx.fillStyle='rgba(0,0,0,0.6)';
+        const tw=_ctx.measureText('PRESS E').width+12;
+        _ctx.fillRect(x+w/2-tw/2,y+h/2-8,tw,16);
+        _ctx.fillStyle='rgba(255,255,255,0.7)';_ctx.font='bold 9px "Space Grotesk",sans-serif';
+        _ctx.textAlign='center';_ctx.fillText('PRESS E',x+w/2,y+h/2+4);_ctx.textAlign='left';
+    }
+    // Task counter
+    _ctx.fillStyle='rgba(255,255,255,0.25)';_ctx.font='8px "JetBrains Mono",monospace';
+    _ctx.fillText('⚡0',x+6,y+h-6);
+}
+
+function drawSpider(x,y,color,id,isActive){
+    const phase=_animFrame*0.05;
+    const legSwing=isActive?Math.sin(phase*3)*4:Math.sin(phase)*1.5;
+    const bodySize=8;
+    // Shadow
+    _ctx.fillStyle='rgba(0,0,0,0.3)';
+    _ctx.beginPath();_ctx.ellipse(x,y+bodySize+2,bodySize*1.2,3,0,0,Math.PI*2);_ctx.fill();
+    // Legs — 4 per side
+    _ctx.strokeStyle=color;_ctx.lineWidth=1.5;_ctx.lineCap='round';
+    for(let i=0;i<4;i++){
+        const angle=(i-1.5)*0.4;
+        const len=bodySize+4+i*2;
+        const swing=(i%2===0?legSwing:-legSwing);
+        // Left legs
+        const lx1=x-bodySize*0.5,ly1=y-2+i*3;
+        const lx2=lx1-Math.cos(angle)*len+swing,ly2=ly1+Math.sin(angle)*len*0.5+Math.abs(swing)*0.3;
+        _ctx.beginPath();_ctx.moveTo(lx1,ly1);
+        _ctx.quadraticCurveTo(lx1-len*0.4+swing*0.5,ly1+len*0.2,lx2,ly2);_ctx.stroke();
+        // Right legs
+        const rx1=x+bodySize*0.5,ry1=y-2+i*3;
+        const rx2=rx1+Math.cos(angle)*len-swing,ry2=ry1+Math.sin(angle)*len*0.5+Math.abs(swing)*0.3;
+        _ctx.beginPath();_ctx.moveTo(rx1,ry1);
+        _ctx.quadraticCurveTo(rx1+len*0.4-swing*0.5,ry1+len*0.2,rx2,ry2);_ctx.stroke();
+    }
+    // Body — two segments
+    _ctx.fillStyle=color;
+    // Abdomen (back, larger)
+    _ctx.beginPath();_ctx.ellipse(x,y+4,bodySize*0.7,bodySize*0.9,0,0,Math.PI*2);_ctx.fill();
+    // Cephalothorax (front, smaller)
+    _ctx.beginPath();_ctx.ellipse(x,y-3,bodySize*0.5,bodySize*0.6,0,0,Math.PI*2);_ctx.fill();
+    // Eyes — 4 dots (2 big, 2 small)
+    _ctx.fillStyle='rgba(255,255,255,0.9)';
+    _ctx.beginPath();_ctx.arc(x-3,y-6,2,0,Math.PI*2);_ctx.fill();
+    _ctx.beginPath();_ctx.arc(x+3,y-6,2,0,Math.PI*2);_ctx.fill();
+    _ctx.fillStyle='rgba(255,255,255,0.5)';
+    _ctx.beginPath();_ctx.arc(x-5,y-4,1.2,0,Math.PI*2);_ctx.fill();
+    _ctx.beginPath();_ctx.arc(x+5,y-4,1.2,0,Math.PI*2);_ctx.fill();
+    // Active glow
+    if(isActive){
+        _ctx.fillStyle=color.replace(')',',0.15)').includes('#')?`${color}25`:color;
+        _ctx.globalAlpha=0.15+Math.sin(phase*2)*0.1;
+        _ctx.beginPath();_ctx.arc(x,y,bodySize*2.5,0,Math.PI*2);_ctx.fill();
+        _ctx.globalAlpha=1;
+    }
+    // Name tag
+    const name=SPIDER_NAMES[id]||id;
+    _ctx.fillStyle='rgba(255,255,255,0.6)';_ctx.font='bold 8px "Space Grotesk",sans-serif';
+    _ctx.textAlign='center';_ctx.fillText(name,x,y+bodySize+14);_ctx.textAlign='left';
+}
+
+function roundRect(x,y,w,h,r,fill,stroke){
+    _ctx.beginPath();
+    _ctx.moveTo(x+r,y);_ctx.lineTo(x+w-r,y);_ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+    _ctx.lineTo(x+w,y+h-r);_ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+    _ctx.lineTo(x+r,y+h);_ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+    _ctx.lineTo(x,y+r);_ctx.quadraticCurveTo(x,y,x+r,y);
+    _ctx.closePath();
+    if(fill)_ctx.fill();if(stroke)_ctx.stroke();
+}
+
+// Canvas click/dblclick → room selection/console
+function onCanvasClick(e){
+    const rect=_canvas.getBoundingClientRect();
+    const mx=e.clientX-rect.left,my=e.clientY-rect.top;
+    for(const[id,r]of Object.entries(_roomRects)){
+        if(mx>=r.x&&mx<=r.x+r.w&&my>=r.y&&my<=r.y+r.h){selectRoom(id);return}
+    }
+    selectedRoom=null;
+}
+function onCanvasDblClick(e){
+    const rect=_canvas.getBoundingClientRect();
+    const mx=e.clientX-rect.left,my=e.clientY-rect.top;
+    for(const[id,r]of Object.entries(_roomRects)){
+        if(mx>=r.x&&mx<=r.x+r.w&&my>=r.y&&my<=r.y+r.h){
+            if(id==='money_maker')go('vault');else openRoomConsole(id);return;
+        }
+    }
+}
+// Update spider active states from polling
+function updateCanvasSpiders(activity){
+    if(!activity)return;
+    for(const[id] of ROOM_GRID_POS){
+        const info=activity[id];
+        _spiderStates[id].active=info?.status==='working';
+    }
+}
+
+// Stubs for removed functions
 function toggleEdit(){}
 function resetShip(){}
 function initDrag(){}
-
-// Network particles (replaces stars)
-function initNetParticles(){
-    const panel=document.querySelector('.net-panel');if(!panel)return;
-    for(let i=0;i<80;i++){
-        const p=document.createElement('div');p.className='net-particle';
-        p.style.left=Math.random()*100+'%';p.style.top=Math.random()*100+'%';
-        p.style.animationDelay=Math.random()*8+'s';p.style.animationDuration=(6+Math.random()*6)+'s';
-        panel.appendChild(p);
-    }
-}
-function initStars(){initNetParticles();setTimeout(drawNetLines,100);window.addEventListener('resize',drawNetLines);initRoomExtras()}
+function drawNetLines(){}
+function initNetParticles(){}
+function initStars(){initCanvas()}
+function initRoomExtras(){}
 
 // Add counters + Press E hints to all room tiles
 function initRoomExtras(){
@@ -2770,8 +2916,9 @@ async function pollSpiderActivity(){
         const d=await r.json();
         if(!d.spiders)return;
 
-        // Update spider sidebar roster
+        // Update spider sidebar roster + canvas
         updateSpiderRoster(d.spiders);
+        updateCanvasSpiders(d.spiders);
 
         // Reset all to idle first
         document.querySelectorAll('.crew').forEach(c=>{c.classList.remove('working');c.classList.add('idle')});
