@@ -207,6 +207,39 @@ app.include_router(models_router)
 app.include_router(game_router)
 app.include_router(traces_router)
 
+# ── Live spider activity (bridges TUI ↔ Dashboard) ─────────────────
+
+import time as _time
+_spider_activity: dict[str, dict] = {}  # agent → {status, text, timestamp}
+
+
+@app.get("/api/spiders/activity")
+async def spider_activity():
+    """Get current spider activity — polled by dashboard for live updates."""
+    now = _time.time()
+    # Clean stale entries (older than 30s)
+    active = {
+        k: v for k, v in _spider_activity.items()
+        if now - v.get("timestamp", 0) < 30
+    }
+    return {"status": "ok", "spiders": active}
+
+
+@app.post("/api/spiders/activity")
+async def update_spider_activity(request: Request):
+    """Update spider activity — called by chat handlers."""
+    body = await request.json()
+    agent = body.get("agent", "")
+    status = body.get("status", "idle")  # idle, working, done
+    text = body.get("text", "")
+    if agent:
+        _spider_activity[agent] = {
+            "status": status,
+            "text": text,
+            "timestamp": _time.time(),
+        }
+    return {"status": "ok"}
+
 # WebSocket endpoint (bidirectional chat — alongside SSE for backward compat)
 from agentic_hub.api.ws import ws_chat
 app.websocket("/ws/chat")(ws_chat)

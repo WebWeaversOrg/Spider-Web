@@ -2215,6 +2215,50 @@ async function wfLoadDAG(name){
     if(data.dag)wfFromDAG(data.dag);
 }
 
+// ===== LIVE SPIDER ACTIVITY (TUI ↔ Dashboard bridge) =====
+const SPIDER_CREW_MAP={
+    'scholar':'crew-scholar','oracle':'crew-oracle','automator':'crew-automator',
+    'code_team':'crew-code_team','money_maker':'crew-money_maker','cockpit':'crew-cockpit',
+};
+async function pollSpiderActivity(){
+    try{
+        const r=await fetch(`${A}/api/spiders/activity`);
+        const d=await r.json();
+        if(!d.spiders)return;
+        // Reset all to idle
+        document.querySelectorAll('.crew').forEach(c=>{c.classList.remove('working');c.classList.add('idle')});
+        // Set active ones to working
+        for(const[agent,info]of Object.entries(d.spiders)){
+            const crewId=SPIDER_CREW_MAP[agent];
+            if(!crewId)continue;
+            const el=document.getElementById(crewId);
+            if(!el)continue;
+            if(info.status==='working'){
+                el.classList.remove('idle');
+                el.classList.add('working');
+                // Update bubble text
+                const bubble=el.querySelector('.bubble');
+                if(bubble)bubble.textContent=info.text||'working...';
+            }
+            // Update room border glow
+            const room=el.closest('.s-room');
+            if(room){
+                if(info.status==='working'){
+                    room.classList.add('active');
+                    room.style.borderColor='rgba(34,197,94,0.5)';
+                    room.style.boxShadow='0 0 20px rgba(34,197,94,0.1)';
+                }else{
+                    room.classList.remove('active');
+                    room.style.borderColor='';
+                    room.style.boxShadow='';
+                }
+            }
+        }
+    }catch(e){}
+}
+// Poll every 1.5 seconds
+setInterval(pollSpiderActivity,1500);
+
 // Init
 loadSL();applySL();initDrag();initStars();loadStats();loadAgents();loadChat();checkSetup();checkSleepingSpiders();
 </script>

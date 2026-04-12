@@ -384,6 +384,13 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
                         "event": "spider",
                         "data": json.dumps({"spider": parts[0], "text": parts[1], "session_id": sid}),
                     }
+                    # Publish to activity feed for dashboard
+                    try:
+                        from agentic_hub.main import _spider_activity
+                        import time as _t
+                        _spider_activity[parts[0]] = {"status": "working", "text": parts[1], "timestamp": _t.time()}
+                    except Exception:
+                        pass
                 continue
 
             # Command approval events (prefixed with §APPROVE:)
