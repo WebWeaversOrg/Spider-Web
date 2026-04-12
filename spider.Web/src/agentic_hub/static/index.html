@@ -79,6 +79,8 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 
 /* === BACKBONE (Full-screen command center — dark network topology) === */
 #v-bridge.active{display:grid;grid-template-columns:240px 1fr;grid-template-rows:1fr 160px}
+/* HUD hidden in Bridge view — Commander PDA replaces it */
+#v-bridge .hud{display:none !important}
 
 /* === SPIDER SIDEBAR (left panel — agent roster + room detail) === */
 .spider-sidebar{
@@ -110,8 +112,8 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 
 /* === BOTTOM ZONE (WEB COMMS + ticker) === */
 .bottom-zone{
-    grid-column:2;background:rgba(6,6,8,0.98);border-top:1px solid var(--border);
-    display:flex;flex-direction:column;position:relative;z-index:10;
+    grid-column:2;grid-row:2;background:rgba(6,6,8,0.98);border-top:1px solid var(--border);
+    display:flex;flex-direction:column;position:relative;z-index:10;min-height:0;
 }
 .bottom-zone::before{content:'';position:absolute;top:-1px;left:0;width:100%;height:1px;background:linear-gradient(90deg,transparent,var(--red),transparent)}
 .wc-header{display:flex;align-items:center;justify-content:space-between;padding:0.3rem 0.8rem;border-bottom:1px solid rgba(255,255,255,0.03)}
@@ -146,6 +148,7 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
     position:relative;overflow:hidden;
     background:#060608;
     background-image:radial-gradient(ellipse at 50% 50%,rgba(196,30,58,0.03) 0%,transparent 70%);
+    grid-column:2;grid-row:1;min-height:0;
 }
 .net-panel .net-grid{position:absolute;inset:0;opacity:0.03;
     background-size:40px 40px;
@@ -166,7 +169,7 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 .room-tile{
     position:relative;border:2px solid rgba(196,30,58,0.15);border-radius:6px;
     background:rgba(12,12,16,0.9);overflow:hidden;transition:all 0.3s;cursor:pointer;
-    min-height:0;
+    min-height:100px;
 }
 .room-tile:hover{border-color:rgba(196,30,58,0.35);background:rgba(16,16,22,0.95)}
 .room-tile.selected{border-color:rgba(255,255,255,0.3);box-shadow:0 0 15px rgba(255,255,255,0.05);transform:scale(1.01)}
@@ -470,7 +473,7 @@ body.mm-mode .mm-exit{display:block}
 .chat-bar button:hover{box-shadow:0 0 20px var(--red-glow)}.chat-bar button:disabled{opacity:0.3;cursor:not-allowed}
 
 /* === OTHER PAGES === */
-.page{display:none;padding:1.2rem;max-width:1000px;margin:0 auto;height:calc(100vh - 44px);overflow-y:auto}.page.active{display:block}
+.page{display:none;padding:1.2rem;max-width:1000px;margin:0 auto;height:calc(100vh - 76px);overflow-y:auto}.page.active{display:block}
 .sec-t{font-family:'Space Grotesk';font-size:1.1rem;font-weight:700;color:var(--red);margin-bottom:0.2rem}
 .sec-s{font-size:0.55rem;color:var(--dim);margin-bottom:1.2rem;letter-spacing:1px;font-family:'Noto Sans JP'}
 
@@ -511,7 +514,7 @@ body.mm-mode .mm-exit{display:block}
 
 @media(max-width:768px){.room-grid{grid-template-columns:repeat(2,1fr)}.st-grid{grid-template-columns:repeat(2,1fr)}.n-stats{display:none}.top-bar{flex-wrap:wrap;height:auto}}
 /* === THE VAULT (Gold Money Spider Web) === */
-#v-vault.active{display:flex;flex-direction:row;height:calc(100vh - 44px)}
+#v-vault.active{display:flex;flex-direction:row;height:calc(100vh - 76px)}
 .vault-web{flex:1;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 50%,#0c0a06,#040302)}
 .vault-web .v-star{position:absolute;width:1.5px;height:1.5px;background:rgba(218,165,32,0.3);border-radius:50%;animation:tw 4s ease-in-out infinite alternate}
 /* Gold web strands */
@@ -545,7 +548,7 @@ body.mm-mode .mm-exit{display:block}
 .vault-feed li .vf-time{font-size:0.45rem;color:var(--dim2)}
 
 /* === WORKFLOWS === */
-#v-workflows.active{display:flex;flex-direction:row;height:calc(100vh - 44px)}
+#v-workflows.active{display:flex;flex-direction:row;height:calc(100vh - 76px)}
 .wf-sidebar{width:220px;background:var(--bg2);border-right:1px solid var(--border);padding:0.8rem;display:flex;flex-direction:column;gap:0.6rem;overflow-y:auto}
 .wf-sidebar h3{font-family:var(--font-heading);font-size:0.7rem;color:var(--red);letter-spacing:2px;text-transform:uppercase;margin-bottom:0.3rem}
 .wf-palette-item{display:flex;align-items:center;gap:0.5rem;padding:0.5rem 0.6rem;background:var(--card);border:1px solid var(--border2);border-radius:6px;cursor:grab;font-size:0.7rem;color:var(--bone);transition:all 0.2s}
