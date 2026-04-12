@@ -18,3 +18,8 @@
 !app32.exe
 !app64.exe
 !hello.exe
+spider.Web/data/rag.db
+spider.Web/data/rag.db-journal
+spider.Web/desktop/target/
+spider.Web/docs/anthropic/cookbook/
+spider.Web/docs/anthropic/sdk-python/
