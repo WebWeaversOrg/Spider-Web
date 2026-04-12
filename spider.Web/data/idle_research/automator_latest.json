@@ -1,12 +1,12 @@
 {
   "action": "system_health",
   "checks": {
-    "disk": " 68%   77G\n 68%   77G",
-    "memory": "total        used        free      shared  buff/cache   available\nMem:            14Gi       7.0Gi       6.1Gi       419Mi       2.5Gi       7.8Gi",
+    "disk": " 68%   76G\n 68%   76G",
+    "memory": "total        used        free      shared  buff/cache   available\nMem:            14Gi       4.9Gi       8.4Gi       132Mi       2.0Gi         9Gi",
     "gpu": "no GPU info",
     "ollama_loaded": "{\"models\":[]}",
-    "git_status": "D ../agentic-hub/.env.example\n D ../agentic-hub/.gitignore\n D ../agentic-hub/CLAUDE.md\n D ../agentic-hub/alembic.ini\n D ../agentic-hub/config/Modelfile.qwen-fast\n D ../agentic-hub/config/models.yaml\n D ../agentic-hub/data/spider-context.md\n D ../agentic-hub/data/workflows/parallel_research.json\n D ../agentic-hub/desktop/Cargo.toml\n D ../agentic-hub/desktop/build.rs\n D ../agentic-hub/desktop/dist/index.html\n D ../agentic-hub/desktop/icons/icon-128.png\n D ../agentic-hub/desktop/icons/icon-256.png\n"
+    "git_status": "D ../app32.exe\n D ../app64.exe\n D ../hello.exe\n M config/Modelfile.qwen-fast\n M config/models.yaml\n M data/idle_research/automator_latest.json\n M data/idle_research/automator_log.jsonl\n M data/market_intel/deep_analysis.json\n M data/market_intel/deep_analysis_history.jsonl\n M data/market_intel/market_data.json\n M data/market_intel/market_data_history.jsonl\n M data/rag.db\n M data/rag.db-journal\n M src/agentic_hub/core/money_maker.py\n D ../yay\n?? ../.cargo/\n?? ../.claude/\n?? ../.config/\n?? ../.oh-"
   },
-  "timestamp": "2026-04-11T17:33:06.231892",
+  "timestamp": "2026-04-11T21:35:50.310978",
   "spider": "automator"
 }

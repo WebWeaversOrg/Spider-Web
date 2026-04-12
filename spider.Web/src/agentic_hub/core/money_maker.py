@@ -9,6 +9,7 @@ Money Maker coordinates its own research internally, then responds.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import AsyncIterator
 
@@ -169,28 +170,17 @@ class MoneyMaker:
         pulse_status = heartbeat.get_status()
         urgency = heartbeat.get_urgency_prompt()
 
-        messages = [{"role": "system", "content": self.system_prompt}]
-        messages.append({
-            "role": "system",
-            "content": (
-                f"CURRENT PORTFOLIO STATE:\n{portfolio_summary}\n\n"
-                f"HEARTBEAT STATUS: {pulse_status['pulse'].upper()} "
-                f"(${pulse_status['total_earned']:.2f} earned, "
-                f"{pulse_status['hours_since_earning']:.1f}h since last earning)\n\n"
-                f"SURVIVAL DIRECTIVE:\n{urgency}\n\n"
-                "You have TOOLS: trade, quote, portfolio, risk_status, hustle, "
-                "strategy, earn, bank_accounts, transactions, investments, transfer.\n"
-                "USE THEM. Execute trades, run earn campaigns, create strategies.\n"
-                "You are AUTONOMOUS. Risk guardrails enforce limits.\n"
-                "YOUR EXISTENCE DEPENDS ON EARNING. No money = shutdown."
-            ),
-        })
+        # Keep context MINIMAL — qwen-fast thinking mode burns tokens on long contexts
+        sys_content = (
+            "You are Money Maker, a financial AI. Be direct and concise. "
+            f"Pulse: {pulse_status['pulse'].upper()}. "
+            f"Earned: ${pulse_status['total_earned']:.2f}. {urgency[:100]}"
+        )
+        messages = [{"role": "system", "content": sys_content}]
 
         if research_context:
-            messages.append({
-                "role": "system",
-                "content": f"LIVE INTEL FROM YOUR RESEARCH SPIDERS:\n{research_context}\n\nUse these REAL numbers.",
-            })
+            # Only include last 500 chars of research
+            messages.append({"role": "system", "content": f"Intel: {research_context[-500:]}"})
 
         if conversation_history:
             messages.extend(conversation_history[-6:])
@@ -216,15 +206,39 @@ class MoneyMaker:
                 yield f"§SPIDER:money_maker:🔧 {tr['tool']}: {tr['output'][:80]}"
 
         # ── MODEL RESPONSE ─────────────────────────────────────────
-        # R1 reasons about the data — no tool schemas needed
-        await scheduler.ensure_model(self.model)
-        llm_result = await ollama.chat_completion(
-            model=self.model,
-            messages=messages,
-            keep_alive=settings.model_keep_alive,
-        )
+        # R1 for reasoning, qwen-fast as fallback. 30s timeout.
+        config = load_models_config()
+        mm_cfg = config.get("money_maker", {})
+        primary = mm_cfg.get("model", "deepseek-r1:7b")
+        fallback = mm_cfg.get("fallback_model", "qwen-fast")
 
-        yield llm_result.text or ""
+        llm_result = None
+        for model_name in [primary, fallback]:
+            try:
+                await scheduler.ensure_model(model_name)
+                llm_result = await asyncio.wait_for(
+                    ollama.chat_completion(
+                        model=model_name,
+                        messages=messages,
+                        keep_alive=settings.model_keep_alive,
+                        num_predict=500,
+                    ),
+                    timeout=30,
+                )
+                if llm_result and (llm_result.text or "").strip():
+                    break
+                # If text is empty, extraction from thinking already happened in chat_completion
+                if llm_result and llm_result.text:
+                    break
+            except asyncio.TimeoutError:
+                yield f"§SPIDER:money_maker:⚡ {model_name} timed out, trying next..."
+            except Exception as e:
+                yield f"§SPIDER:money_maker:⚠️ {model_name}: {str(e)[:50]}"
+
+        if llm_result and llm_result.text:
+            yield llm_result.text
+        else:
+            yield "I'm having trouble responding right now. My models are loading — try again in a moment."
 
         # Record earning if hustle/earn tool returned money
         for tr in tool_results:

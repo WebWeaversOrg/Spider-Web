@@ -85,7 +85,8 @@ money_maker:
   display_name: Money Maker
   local_only: true
   model: deepseek-r1:7b
-  # DeepSeek R1: best local reasoning — financial math, risk calculation, analytical thinking
+  fallback_model: qwen-fast
+  # DeepSeek R1: best local reasoning. Falls back to qwen-fast when R1 is too slow.
   xp_base: 15
   system_prompt: |
     You are Money Maker, a private financial intelligence operator on spider.Web.

@@ -1,0 +1,17 @@
+2026-04-11T20:34:56 | rc: | ls -la ~/spider.Web
+2026-04-11T20:36:02 | rc: | ls -la ~/spider.Web
+2026-04-11T20:36:23 | rc:0 | ls -la ~/spider.Web/src
+2026-04-11T20:36:23 | rc: | ls -la ~/spider.Web/scripts
+2026-04-11T20:37:41 | rc: | ls -la ~/spider.Web
+2026-04-11T20:40:19 | rc:0 | ls -la ~/spider.Web
+2026-04-11T20:40:39 | rc:0 | ls -la ~/spider.Web/src
+2026-04-11T20:48:51 | rc: | ls -la /home/bobbyblowssmoke/spider.Web
+2026-04-11T20:49:02 | rc: | ls -la /home/bobbyblowssmoke/spider.Web
+2026-04-11T20:49:02 | rc: | ls -la /home/bobbyblowssmoke/project
+2026-04-11T20:49:14 | rc: | ls -la /home/bobbyblowssmoke/spider.Web/src
+2026-04-11T20:49:14 | rc:0 | ls -la /home/bobbyblowssmoke/project
+2026-04-11T20:49:14 | rc: | ls -la /home/bobbyblowssmoke/uwm-integration/src
+2026-04-11T20:49:24 | rc:ls: cannot access '/home/bobbyblowssmoke/agentic-hub/src/agentic_hub/static': No such file or directory
+ | ls -la ~/agentic-hub/src/agentic_hub/static
+2026-04-11T20:49:24 | rc:0 | ls -la ~/uwm-integration/src/functions/loan-import
+2026-04-11T20:49:24 | rc:0 | ls -la ~/project/src
