@@ -3926,103 +3926,173 @@ function drawVaultFrame(){
         const pulse=Math.sin(_vaultTime*2+i)*0.15+0.85;
 
         if(node.type==='center'){
-            // === WOLF — full head with ears, detailed face ===
+            // === WOLF — menacing, malware-with-eyes, THE focal point ===
             const R=node.radius;
-            // Outer aura (breathing)
-            const breathe=Math.sin(_vaultTime*1.5)*0.1+0.9;
-            const aura=ctx.createRadialGradient(node.x,node.y,R*0.5,node.x,node.y,R*2);
-            aura.addColorStop(0,'rgba(218,165,32,0.1)');aura.addColorStop(0.4,'rgba(218,165,32,0.04)');
-            aura.addColorStop(1,'transparent');
-            ctx.fillStyle=aura;ctx.beginPath();ctx.arc(node.x,node.y,R*2*breathe,0,Math.PI*2);ctx.fill();
+            const breathe=Math.sin(_vaultTime*1.5)*0.12+0.88;
 
-            // Rotating vault lock ring
-            ctx.save();ctx.translate(node.x,node.y);ctx.rotate(_vaultTime*0.2);
-            ctx.beginPath();ctx.arc(0,0,R*1.1,0,Math.PI*2);
-            ctx.strokeStyle=`rgba(218,165,32,${0.15*pulse})`;ctx.lineWidth=1.5;
-            ctx.setLineDash([6,4,2,4]);ctx.stroke();ctx.setLineDash([]);
-            // Tick marks on the vault ring
-            for(let t=0;t<12;t++){
-                const ta=(t/12)*Math.PI*2;
-                ctx.beginPath();ctx.moveTo(Math.cos(ta)*R*1.05,Math.sin(ta)*R*1.05);
-                ctx.lineTo(Math.cos(ta)*R*1.15,Math.sin(ta)*R*1.15);
-                ctx.strokeStyle='rgba(218,165,32,0.2)';ctx.lineWidth=1.5;ctx.stroke();
+            // CROWN RAYS — golden light beams behind wolf
+            ctx.save();ctx.translate(node.x,node.y);ctx.rotate(_vaultTime*0.08);
+            for(let cr=0;cr<16;cr++){
+                const cra=(cr/16)*Math.PI*2;
+                const crLen=R*2.5+Math.sin(_vaultTime+cr)*20;
+                const crW=Math.PI/32;
+                const crGrad=ctx.createLinearGradient(0,0,Math.cos(cra)*crLen,Math.sin(cra)*crLen);
+                crGrad.addColorStop(0,'rgba(218,165,32,0.06)');crGrad.addColorStop(0.3,'rgba(218,165,32,0.02)');crGrad.addColorStop(1,'transparent');
+                ctx.beginPath();ctx.moveTo(0,0);
+                ctx.lineTo(Math.cos(cra-crW)*crLen,Math.sin(cra-crW)*crLen);
+                ctx.lineTo(Math.cos(cra+crW)*crLen,Math.sin(cra+crW)*crLen);
+                ctx.closePath();ctx.fillStyle=crGrad;ctx.fill();
             }
             ctx.restore();
 
-            // Inner vault circle
-            ctx.beginPath();ctx.arc(node.x,node.y,R*0.85,0,Math.PI*2);
-            ctx.strokeStyle=`rgba(218,165,32,${0.3*pulse})`;ctx.lineWidth=2;ctx.stroke();
-            // Fill
-            const vfill=ctx.createRadialGradient(node.x,node.y-10,0,node.x,node.y,R*0.85);
-            vfill.addColorStop(0,'rgba(30,25,15,0.9)');vfill.addColorStop(1,'rgba(10,8,4,0.95)');
-            ctx.fillStyle=vfill;ctx.beginPath();ctx.arc(node.x,node.y,R*0.84,0,Math.PI*2);ctx.fill();
+            // Outer aura (massive, breathing)
+            const aura=ctx.createRadialGradient(node.x,node.y,R*0.3,node.x,node.y,R*2.5);
+            aura.addColorStop(0,'rgba(218,165,32,0.12)');aura.addColorStop(0.3,'rgba(218,165,32,0.05)');
+            aura.addColorStop(0.6,'rgba(139,92,16,0.02)');aura.addColorStop(1,'transparent');
+            ctx.fillStyle=aura;ctx.beginPath();ctx.arc(node.x,node.y,R*2.5*breathe,0,Math.PI*2);ctx.fill();
 
-            // Wolf ears (triangles)
-            const earW=18,earH=28;
-            [-1,1].forEach(side=>{
-                const ex=node.x+side*28,ey=node.y-R*0.5;
-                ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex+side*earW,ey-earH);ctx.lineTo(ex-side*4,ey-earH*0.6);ctx.closePath();
-                ctx.fillStyle='rgba(218,165,32,0.2)';ctx.fill();
-                ctx.strokeStyle='rgba(218,165,32,0.35)';ctx.lineWidth=1;ctx.stroke();
-                // Inner ear
-                ctx.beginPath();ctx.moveTo(ex+side*2,ey-4);ctx.lineTo(ex+side*(earW-4),ey-earH+6);ctx.lineTo(ex-side*2,ey-earH*0.5);ctx.closePath();
-                ctx.fillStyle='rgba(218,165,32,0.08)';ctx.fill();
-            });
-
-            // Wolf eyes — large, menacing
-            const eyeY=node.y-12,eyeSpread=20;
-            [-1,1].forEach(side=>{
-                const ex=node.x+side*eyeSpread;
-                // Eye socket shadow
-                ctx.beginPath();ctx.ellipse(ex,eyeY,12,8,0,0,Math.PI*2);
-                ctx.fillStyle='rgba(0,0,0,0.4)';ctx.fill();
-                // Eye shape (almond)
-                ctx.beginPath();ctx.ellipse(ex,eyeY,9,4,side*0.15,0,Math.PI*2);
-                ctx.fillStyle=`rgba(218,165,32,${0.85*pulse})`;ctx.fill();
-                // Slit pupil
-                ctx.beginPath();ctx.ellipse(ex,eyeY,2,4,0,0,Math.PI*2);
-                ctx.fillStyle='#050400';ctx.fill();
-                // Eye highlight
-                ctx.beginPath();ctx.arc(ex+side*3,eyeY-1.5,1.5,0,Math.PI*2);
-                ctx.fillStyle='rgba(255,220,100,0.5)';ctx.fill();
-                // Eye glow
-                ctx.beginPath();ctx.arc(ex,eyeY,15,0,Math.PI*2);
-                ctx.fillStyle=`rgba(218,165,32,${0.06*pulse})`;ctx.fill();
-            });
-
-            // Snout/muzzle
-            ctx.beginPath();ctx.moveTo(node.x,node.y-2);
-            ctx.quadraticCurveTo(node.x-12,node.y+16,node.x,node.y+22);
-            ctx.quadraticCurveTo(node.x+12,node.y+16,node.x,node.y-2);
-            ctx.fillStyle='rgba(218,165,32,0.1)';ctx.fill();
-            ctx.strokeStyle='rgba(218,165,32,0.2)';ctx.lineWidth=0.8;ctx.stroke();
-            // Nose
-            ctx.beginPath();ctx.ellipse(node.x,node.y+6,4,3,0,0,Math.PI*2);
-            ctx.fillStyle='rgba(218,165,32,0.3)';ctx.fill();
-            // Fangs
-            ctx.fillStyle='rgba(218,165,32,0.5)';
-            [-1,1].forEach(side=>{
-                ctx.beginPath();ctx.moveTo(node.x+side*6,node.y+14);
-                ctx.lineTo(node.x+side*5,node.y+26);ctx.lineTo(node.x+side*8,node.y+15);ctx.closePath();ctx.fill();
-            });
-            // Fur lines
-            ctx.strokeStyle='rgba(218,165,32,0.08)';ctx.lineWidth=0.5;
-            for(let f=0;f<16;f++){
-                const fa=(f/16)*Math.PI*2;
-                const fr=R*0.5+Math.random()*R*0.25;
-                ctx.beginPath();ctx.moveTo(node.x+Math.cos(fa)*fr,node.y+Math.sin(fa)*fr);
-                ctx.lineTo(node.x+Math.cos(fa)*(fr+8),node.y+Math.sin(fa)*(fr+8));ctx.stroke();
+            // Bass-drop pulse (periodic expanding ring)
+            const bassBeat=(_vaultTime*0.8)%3;
+            if(bassBeat<1.5){
+                const bassR=R+bassBeat*120;
+                const bassA=Math.max(0,0.15-bassBeat*0.1);
+                ctx.beginPath();ctx.arc(node.x,node.y,bassR,0,Math.PI*2);
+                ctx.strokeStyle=`rgba(218,165,32,${bassA})`;ctx.lineWidth=3;ctx.stroke();
             }
 
+            // Rotating vault lock ring (outer)
+            ctx.save();ctx.translate(node.x,node.y);ctx.rotate(_vaultTime*0.15);
+            ctx.beginPath();ctx.arc(0,0,R*1.15,0,Math.PI*2);
+            ctx.strokeStyle=`rgba(218,165,32,${0.2*pulse})`;ctx.lineWidth=2;
+            ctx.setLineDash([8,3,3,3]);ctx.stroke();ctx.setLineDash([]);
+            ctx.restore();
+            // Counter-rotating inner ring
+            ctx.save();ctx.translate(node.x,node.y);ctx.rotate(-_vaultTime*0.25);
+            ctx.beginPath();ctx.arc(0,0,R*1.02,0,Math.PI*2);
+            ctx.strokeStyle=`rgba(218,165,32,${0.1*pulse})`;ctx.lineWidth=1;
+            ctx.setLineDash([2,6]);ctx.stroke();ctx.setLineDash([]);
+            ctx.restore();
+
+            // Main vault circle
+            ctx.beginPath();ctx.arc(node.x,node.y,R*0.9,0,Math.PI*2);
+            ctx.strokeStyle=`rgba(218,165,32,${0.4*pulse})`;ctx.lineWidth=2.5;ctx.stroke();
+            // Dark interior fill
+            const vfill=ctx.createRadialGradient(node.x,node.y-15,0,node.x,node.y,R*0.9);
+            vfill.addColorStop(0,'rgba(25,20,10,0.95)');vfill.addColorStop(1,'rgba(8,6,3,0.98)');
+            ctx.fillStyle=vfill;ctx.beginPath();ctx.arc(node.x,node.y,R*0.89,0,Math.PI*2);ctx.fill();
+
+            // Wolf ears — BIGGER, sharper
+            const earW=24,earH=40;
+            [-1,1].forEach(side=>{
+                const ex=node.x+side*38,ey=node.y-R*0.45;
+                ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex+side*earW,ey-earH);ctx.lineTo(ex-side*6,ey-earH*0.55);ctx.closePath();
+                const earGrad=ctx.createLinearGradient(ex,ey,ex+side*earW,ey-earH);
+                earGrad.addColorStop(0,'rgba(218,165,32,0.25)');earGrad.addColorStop(1,'rgba(218,165,32,0.1)');
+                ctx.fillStyle=earGrad;ctx.fill();
+                ctx.strokeStyle='rgba(218,165,32,0.4)';ctx.lineWidth=1.2;ctx.stroke();
+                // Inner ear glow
+                ctx.beginPath();ctx.moveTo(ex+side*3,ey-5);ctx.lineTo(ex+side*(earW-5),ey-earH+8);ctx.lineTo(ex-side*3,ey-earH*0.45);ctx.closePath();
+                ctx.fillStyle='rgba(218,165,32,0.06)';ctx.fill();
+            });
+
+            // EYES — THE focal point. HUGE, glowing, menacing
+            const eyeY=node.y-16,eyeSpread=28;
+            [-1,1].forEach(side=>{
+                const ex=node.x+side*eyeSpread;
+                // Deep socket shadow
+                ctx.beginPath();ctx.ellipse(ex,eyeY,18,12,side*0.1,0,Math.PI*2);
+                ctx.fillStyle='rgba(0,0,0,0.6)';ctx.fill();
+                // Outer eye glow (LARGE — visible from distance)
+                ctx.beginPath();ctx.arc(ex,eyeY,25,0,Math.PI*2);
+                ctx.fillStyle=`rgba(218,165,32,${0.08*pulse})`;ctx.fill();
+                ctx.beginPath();ctx.arc(ex,eyeY,18,0,Math.PI*2);
+                ctx.fillStyle=`rgba(255,180,30,${0.06*pulse})`;ctx.fill();
+                // Eye shape — sharp almond
+                ctx.beginPath();
+                ctx.moveTo(ex-14*side,eyeY);
+                ctx.quadraticCurveTo(ex-7,eyeY-7,ex,eyeY-6);
+                ctx.quadraticCurveTo(ex+7,eyeY-7,ex+14*side,eyeY);
+                ctx.quadraticCurveTo(ex+7,eyeY+5,ex,eyeY+5);
+                ctx.quadraticCurveTo(ex-7,eyeY+5,ex-14*side,eyeY);
+                ctx.fillStyle=`rgba(218,165,32,${0.9*pulse})`;ctx.fill();
+                // Iris gradient
+                const irisGrad=ctx.createRadialGradient(ex,eyeY,0,ex,eyeY,6);
+                irisGrad.addColorStop(0,'rgba(255,200,50,0.9)');irisGrad.addColorStop(0.5,'rgba(218,165,32,0.8)');irisGrad.addColorStop(1,'rgba(180,120,20,0.7)');
+                ctx.beginPath();ctx.ellipse(ex,eyeY,6,5,0,0,Math.PI*2);
+                ctx.fillStyle=irisGrad;ctx.fill();
+                // Vertical slit pupil (MENACING)
+                ctx.beginPath();ctx.ellipse(ex,eyeY,2,5.5,0,0,Math.PI*2);
+                ctx.fillStyle='#020100';ctx.fill();
+                // Highlight (life in the eye)
+                ctx.beginPath();ctx.arc(ex+side*4,eyeY-2.5,2,0,Math.PI*2);
+                ctx.fillStyle='rgba(255,240,180,0.7)';ctx.fill();
+                ctx.beginPath();ctx.arc(ex-side*2,eyeY+1,1,0,Math.PI*2);
+                ctx.fillStyle='rgba(255,240,180,0.3)';ctx.fill();
+            });
+
+            // Brow ridge (makes eyes look deeper/angrier)
+            ctx.strokeStyle='rgba(218,165,32,0.3)';ctx.lineWidth=1.5;
+            ctx.beginPath();ctx.moveTo(node.x-42,eyeY-4);
+            ctx.quadraticCurveTo(node.x-20,eyeY-14,node.x,eyeY-10);
+            ctx.quadraticCurveTo(node.x+20,eyeY-14,node.x+42,eyeY-4);
+            ctx.stroke();
+
+            // Snout/muzzle — more defined
+            ctx.beginPath();ctx.moveTo(node.x,node.y-4);
+            ctx.quadraticCurveTo(node.x-16,node.y+18,node.x,node.y+28);
+            ctx.quadraticCurveTo(node.x+16,node.y+18,node.x,node.y-4);
+            ctx.fillStyle='rgba(218,165,32,0.08)';ctx.fill();
+            ctx.strokeStyle='rgba(218,165,32,0.15)';ctx.lineWidth=0.8;ctx.stroke();
+            // Nose bridge line
+            ctx.beginPath();ctx.moveTo(node.x,eyeY+6);ctx.lineTo(node.x,node.y+6);
+            ctx.strokeStyle='rgba(218,165,32,0.08)';ctx.lineWidth=0.5;ctx.stroke();
+            // Nose
+            ctx.beginPath();ctx.ellipse(node.x,node.y+8,6,4,0,0,Math.PI*2);
+            ctx.fillStyle='rgba(218,165,32,0.35)';ctx.fill();
+            // Nostrils
+            [-1,1].forEach(side=>{
+                ctx.beginPath();ctx.ellipse(node.x+side*3,node.y+9,1.5,1,0,0,Math.PI*2);
+                ctx.fillStyle='rgba(0,0,0,0.4)';ctx.fill();
+            });
+            // FANGS — longer, sharper, glowing tips
+            [-1,1].forEach(side=>{
+                ctx.beginPath();ctx.moveTo(node.x+side*8,node.y+18);
+                ctx.lineTo(node.x+side*6,node.y+35);ctx.lineTo(node.x+side*10,node.y+19);ctx.closePath();
+                const fangGrad=ctx.createLinearGradient(node.x+side*8,node.y+18,node.x+side*6,node.y+35);
+                fangGrad.addColorStop(0,'rgba(218,165,32,0.5)');fangGrad.addColorStop(1,'rgba(255,220,100,0.3)');
+                ctx.fillStyle=fangGrad;ctx.fill();
+            });
+            // Mouth line
+            ctx.beginPath();ctx.moveTo(node.x-12,node.y+18);
+            ctx.quadraticCurveTo(node.x,node.y+22,node.x+12,node.y+18);
+            ctx.strokeStyle='rgba(218,165,32,0.15)';ctx.lineWidth=0.8;ctx.stroke();
+
+            // Fur texture — radiating lines from center
+            ctx.strokeStyle='rgba(218,165,32,0.05)';ctx.lineWidth=0.5;
+            for(let f=0;f<32;f++){
+                const fa=(f/32)*Math.PI*2;
+                const fr=R*0.45+Math.sin(f*1.7)*R*0.15;
+                const fLen=6+Math.random()*8;
+                ctx.beginPath();ctx.moveTo(node.x+Math.cos(fa)*fr,node.y+Math.sin(fa)*fr);
+                ctx.lineTo(node.x+Math.cos(fa)*(fr+fLen),node.y+Math.sin(fa)*(fr+fLen));ctx.stroke();
+            }
+
+            // Whisker dots
+            [-1,1].forEach(side=>{
+                for(let wd=0;wd<3;wd++){
+                    ctx.beginPath();ctx.arc(node.x+side*(18+wd*6),node.y+12+wd*3,0.8,0,Math.PI*2);
+                    ctx.fillStyle='rgba(218,165,32,0.15)';ctx.fill();
+                }
+            });
+
             // Labels
-            ctx.font='bold 12px var(--font-heading)';ctx.fillStyle=GOLD;ctx.textAlign='center';
-            ctx.fillText('WOLF',node.x,node.y+R+18);
-            ctx.font='8px var(--font-heading)';ctx.fillStyle='rgba(218,165,32,0.4)';
-            ctx.fillText('FINANCIAL OPERATOR',node.x,node.y+R+30);
-            // Status badge
-            ctx.font='bold 7px var(--font-heading)';
+            ctx.font='bold 14px var(--font-heading)';ctx.fillStyle=GOLD;ctx.textAlign='center';
+            ctx.fillText('W O L F',node.x,node.y+R+20);
+            ctx.font='9px var(--font-heading)';ctx.fillStyle='rgba(218,165,32,0.4)';
+            ctx.fillText('MONEY NEVER SLEEPS',node.x,node.y+R+33);
+            ctx.font='bold 8px var(--font-heading)';
             ctx.fillStyle=pulse>0.9?'rgba(34,197,94,0.6)':'rgba(218,165,32,0.4)';
-            ctx.fillText(pulse>0.9?'ACTIVE':'IDLE',node.x,node.y+R+40);
+            ctx.fillText(pulse>0.9?'[ ACTIVE ]':'[ IDLE ]',node.x,node.y+R+44);
 
         }else if(node.type==='spider'){
             // === SUB-SPIDERS — detailed with 2-segment body ===
