@@ -885,4 +885,7 @@ async def serve_image(filename: str):
 
 @app.get("/")
 async def serve_ui():
-    return FileResponse(STATIC_DIR / "index.html")
+    return FileResponse(
+        STATIC_DIR / "index.html",
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate", "Pragma": "no-cache", "Expires": "0"},
+    )

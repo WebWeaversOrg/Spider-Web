@@ -3584,23 +3584,29 @@ function initVaultCanvas(){
 
 function initVaultParticles(){
     VAULT_PARTICLES.length=0;
-    for(let i=0;i<120;i++){
+    // 3x density — golden nebula dust
+    for(let i=0;i<350;i++){
+        const distFromCenter=Math.random();
         VAULT_PARTICLES.push({
             x:Math.random()*_vaultW,y:Math.random()*_vaultH,
-            vx:(Math.random()-0.5)*0.3,vy:(Math.random()-0.5)*0.3,
-            size:Math.random()*2+0.5,alpha:Math.random()*0.4+0.1,
-            pulse:Math.random()*Math.PI*2
+            vx:(Math.random()-0.5)*0.2,vy:(Math.random()-0.5)*0.2,
+            size:Math.random()*2.5+0.3,
+            alpha:distFromCenter<0.3?Math.random()*0.5+0.2:Math.random()*0.25+0.05,
+            pulse:Math.random()*Math.PI*2,
+            type:i<30?'ember':i<60?'drift':'dust'
         });
     }
     VAULT_MONEY_PARTICLES.length=0;
-    for(let i=0;i<40;i++){
+    // More money particles with varied orbits
+    for(let i=0;i<80;i++){
         VAULT_MONEY_PARTICLES.push({
             angle:Math.random()*Math.PI*2,
-            radius:50+Math.random()*200,
-            speed:0.002+Math.random()*0.004,
-            size:Math.random()*3+1,
-            trail:[],maxTrail:8+Math.floor(Math.random()*6),
-            glow:Math.random()*0.5+0.3
+            radius:30+Math.random()*280,
+            speed:(0.001+Math.random()*0.006)*(Math.random()>0.5?1:-1),
+            size:Math.random()*2.5+0.8,
+            trail:[],maxTrail:6+Math.floor(Math.random()*10),
+            glow:Math.random()*0.6+0.2,
+            wobble:Math.random()*20,wobbleSpeed:Math.random()*0.02
         });
     }
 }
@@ -3608,279 +3614,389 @@ function initVaultParticles(){
 function initVaultWebNodes(){
     VAULT_WEB_NODES.length=0;
     const cx=_vaultW/2,cy=_vaultH/2;
-    // Wolf center
-    VAULT_WEB_NODES.push({id:'wolf',label:'WOLF',x:cx,y:cy,radius:50,color:GOLD,type:'center'});
-    // Markets sub-spider
-    VAULT_WEB_NODES.push({id:'markets',label:'MARKETS',x:cx-180,y:cy-80,radius:30,color:'#22c55e',type:'spider',angle:0});
-    // Gambling sub-spider
-    VAULT_WEB_NODES.push({id:'gambling',label:'GAMBLING',x:cx+180,y:cy-80,radius:30,color:'#f59e0b',type:'spider',angle:Math.PI});
-    // Account nodes (orbit around wolf)
+    // Wolf center — BIG (radius 80)
+    VAULT_WEB_NODES.push({id:'wolf',label:'WOLF',x:cx,y:cy,radius:80,color:GOLD,type:'center'});
+    // Markets sub-spider — larger, positioned left
+    VAULT_WEB_NODES.push({id:'markets',label:'MARKETS',x:cx-220,y:cy-60,radius:40,color:'#22c55e',type:'spider',angle:0,baseX:cx-220,baseY:cy-60});
+    // Gambling sub-spider — larger, positioned right
+    VAULT_WEB_NODES.push({id:'gambling',label:'GAMBLING',x:cx+220,y:cy-60,radius:40,color:'#f59e0b',type:'spider',angle:Math.PI,baseX:cx+220,baseY:cy-60});
+    // Account nodes — wider orbit, larger
     const acctNames=['Webull','Coinbase','Roth IRA','Chime','CashApp'];
     const acctColors=['#3b82f6','#8b5cf6','#22c55e','#06b6d4','#10b981'];
+    const acctIcons=['W','C','R','$','CA'];
     acctNames.forEach((name,i)=>{
         const angle=(i/acctNames.length)*Math.PI*2 - Math.PI/2;
-        const r=160+Math.random()*40;
+        const r=200+Math.random()*30;
         VAULT_WEB_NODES.push({
-            id:'acct_'+i,label:name,
-            x:cx+Math.cos(angle)*r,y:cy+Math.sin(angle)*r+40,
-            radius:18,color:acctColors[i],type:'account',
-            orbitAngle:angle,orbitRadius:r
+            id:'acct_'+i,label:name,icon:acctIcons[i],
+            x:cx+Math.cos(angle)*r,y:cy+Math.sin(angle)*r+30,
+            radius:24,color:acctColors[i],type:'account',
+            orbitAngle:angle,orbitRadius:r,baseAngle:angle
         });
     });
 }
+
+function _hexToRgba(hex,a){const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);return`rgba(${r},${g},${b},${a})`;}
 
 function drawVaultFrame(){
     if(!_vaultCtx)return;
     const ctx=_vaultCtx,w=_vaultW,h=_vaultH;
     _vaultTime+=0.016;
-
-    // Background — deep vault black with golden radial
-    ctx.fillStyle='#040302';
-    ctx.fillRect(0,0,w,h);
-    const bgGrad=ctx.createRadialGradient(w/2,h/2,0,w/2,h/2,Math.max(w,h)*0.6);
-    bgGrad.addColorStop(0,'rgba(218,165,32,0.04)');
-    bgGrad.addColorStop(0.3,'rgba(218,165,32,0.015)');
-    bgGrad.addColorStop(1,'transparent');
-    ctx.fillStyle=bgGrad;
-    ctx.fillRect(0,0,w,h);
-
-    // Concentric gold rings (vault door effect)
     const cx=w/2,cy=h/2;
-    for(let i=1;i<=6;i++){
-        const r=i*55;
-        const pulse=Math.sin(_vaultTime*0.5+i*0.4)*0.3+0.7;
-        ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);
-        ctx.strokeStyle=`rgba(218,165,32,${0.04*pulse})`;
-        ctx.lineWidth=0.8;ctx.stroke();
+
+    // ── BACKGROUND ──────────────────────────────────────────────
+    ctx.fillStyle='#030201';ctx.fillRect(0,0,w,h);
+    // Deep golden nebula
+    const bg1=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(w,h)*0.55);
+    bg1.addColorStop(0,'rgba(218,165,32,0.06)');bg1.addColorStop(0.2,'rgba(218,165,32,0.03)');
+    bg1.addColorStop(0.5,'rgba(139,92,16,0.015)');bg1.addColorStop(1,'transparent');
+    ctx.fillStyle=bg1;ctx.fillRect(0,0,w,h);
+    // Secondary nebula off-center
+    const bg2=ctx.createRadialGradient(cx-200,cy+100,0,cx-200,cy+100,300);
+    bg2.addColorStop(0,'rgba(218,165,32,0.02)');bg2.addColorStop(1,'transparent');
+    ctx.fillStyle=bg2;ctx.fillRect(0,0,w,h);
+    const bg3=ctx.createRadialGradient(cx+200,cy-80,0,cx+200,cy-80,250);
+    bg3.addColorStop(0,'rgba(139,92,16,0.02)');bg3.addColorStop(1,'transparent');
+    ctx.fillStyle=bg3;ctx.fillRect(0,0,w,h);
+
+    // ── CONCENTRIC WEB RINGS (10 rings, spiral web pattern) ─────
+    for(let i=1;i<=10;i++){
+        const r=i*35+10;
+        const pulse=Math.sin(_vaultTime*0.4+i*0.3)*0.4+0.6;
+        const rot=_vaultTime*0.01*(i%2===0?1:-1);
+        ctx.save();ctx.translate(cx,cy);ctx.rotate(rot);
+        // Dashed ring
+        ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);
+        ctx.strokeStyle=`rgba(218,165,32,${0.035*pulse})`;
+        ctx.lineWidth=0.6;ctx.setLineDash([4+i,8+i*2]);ctx.stroke();
+        ctx.setLineDash([]);ctx.restore();
     }
 
-    // Radial spokes (web structure)
-    for(let i=0;i<12;i++){
-        const angle=(i/12)*Math.PI*2+_vaultTime*0.02;
+    // ── RADIAL SPOKES (24 spokes, alternating brightness) ───────
+    for(let i=0;i<24;i++){
+        const angle=(i/24)*Math.PI*2+_vaultTime*0.015;
         const len=Math.max(w,h)*0.5;
-        ctx.beginPath();
-        ctx.moveTo(cx,cy);
+        const bright=i%3===0?0.05:0.02;
+        ctx.beginPath();ctx.moveTo(cx,cy);
         ctx.lineTo(cx+Math.cos(angle)*len,cy+Math.sin(angle)*len);
-        ctx.strokeStyle='rgba(218,165,32,0.025)';
-        ctx.lineWidth=0.5;ctx.stroke();
+        ctx.strokeStyle=`rgba(218,165,32,${bright})`;ctx.lineWidth=0.4;ctx.stroke();
     }
 
-    // Golden dust particles
+    // ── SPIRAL WEB STRANDS (golden spider web) ──────────────────
+    for(let ring=0;ring<5;ring++){
+        const baseR=60+ring*50;
+        ctx.beginPath();
+        for(let a=0;a<=Math.PI*2;a+=0.05){
+            const wobble=Math.sin(a*6+ring)*3+Math.sin(_vaultTime+ring)*2;
+            const r=baseR+wobble;
+            const x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;
+            a===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+        }
+        ctx.closePath();
+        ctx.strokeStyle=`rgba(218,165,32,${0.06-ring*0.008})`;ctx.lineWidth=0.8;ctx.stroke();
+    }
+
+    // ── PARTICLES (350 golden dust) ─────────────────────────────
     VAULT_PARTICLES.forEach(p=>{
-        p.x+=p.vx;p.y+=p.vy;p.pulse+=0.02;
-        if(p.x<0)p.x=w;if(p.x>w)p.x=0;
-        if(p.y<0)p.y=h;if(p.y>h)p.y=0;
-        const a=p.alpha*(0.5+0.5*Math.sin(p.pulse));
-        ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
-        ctx.fillStyle=`rgba(218,165,32,${a})`;ctx.fill();
+        p.x+=p.vx;p.y+=p.vy;p.pulse+=0.015+Math.random()*0.01;
+        if(p.x<0)p.x=w;if(p.x>w)p.x=0;if(p.y<0)p.y=h;if(p.y>h)p.y=0;
+        const a=p.alpha*(0.4+0.6*Math.sin(p.pulse));
+        if(p.type==='ember'){
+            // Ember — larger, brighter, drifts toward center
+            const dx=cx-p.x,dy=cy-p.y;
+            p.vx+=dx*0.00002;p.vy+=dy*0.00002;
+            ctx.beginPath();ctx.arc(p.x,p.y,p.size+1,0,Math.PI*2);
+            ctx.fillStyle=`rgba(255,180,40,${a*0.6})`;ctx.fill();
+            ctx.beginPath();ctx.arc(p.x,p.y,p.size+3,0,Math.PI*2);
+            ctx.fillStyle=`rgba(218,165,32,${a*0.1})`;ctx.fill();
+        }else if(p.type==='drift'){
+            // Drift — medium, slow pulse
+            ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
+            ctx.fillStyle=`rgba(218,165,32,${a*0.8})`;ctx.fill();
+        }else{
+            ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
+            ctx.fillStyle=`rgba(218,165,32,${a})`;ctx.fill();
+        }
     });
 
-    // Web strands between nodes
+    // ── WEB STRANDS (node connections) ──────────────────────────
     const wolf=VAULT_WEB_NODES[0];
-    ctx.save();
     VAULT_WEB_NODES.forEach((node,i)=>{
         if(i===0)return;
-        // Pulsing golden strand from wolf to node
-        const pulse=Math.sin(_vaultTime*1.5+i)*0.3+0.7;
-        // Glow
-        ctx.beginPath();ctx.moveTo(wolf.x,wolf.y);ctx.lineTo(node.x,node.y);
-        ctx.strokeStyle=`rgba(218,165,32,${0.06*pulse})`;ctx.lineWidth=6;ctx.stroke();
-        // Core
-        ctx.beginPath();ctx.moveTo(wolf.x,wolf.y);ctx.lineTo(node.x,node.y);
-        ctx.strokeStyle=`rgba(218,165,32,${0.25*pulse})`;ctx.lineWidth=1.2;ctx.stroke();
+        const pulse=Math.sin(_vaultTime*1.2+i*0.8)*0.3+0.7;
+        const dx=node.x-wolf.x,dy=node.y-wolf.y;
+        const dist=Math.hypot(dx,dy);
+        const midX=(wolf.x+node.x)/2+Math.sin(_vaultTime+i)*15;
+        const midY=(wolf.y+node.y)/2+Math.cos(_vaultTime*0.7+i)*10;
+        // Outer glow strand
+        ctx.beginPath();ctx.moveTo(wolf.x,wolf.y);ctx.quadraticCurveTo(midX,midY,node.x,node.y);
+        ctx.strokeStyle=`rgba(218,165,32,${0.08*pulse})`;ctx.lineWidth=8;ctx.stroke();
+        // Mid glow
+        ctx.beginPath();ctx.moveTo(wolf.x,wolf.y);ctx.quadraticCurveTo(midX,midY,node.x,node.y);
+        ctx.strokeStyle=`rgba(218,165,32,${0.15*pulse})`;ctx.lineWidth=3;ctx.stroke();
+        // Core strand
+        ctx.beginPath();ctx.moveTo(wolf.x,wolf.y);ctx.quadraticCurveTo(midX,midY,node.x,node.y);
+        ctx.strokeStyle=`rgba(218,165,32,${0.35*pulse})`;ctx.lineWidth=1.2;ctx.stroke();
+        // Data dots flowing along strand
+        for(let d=0;d<3;d++){
+            const t=((_vaultTime*0.5+d*0.33+i*0.15)%1);
+            const px=wolf.x*(1-t)*(1-t)+midX*2*t*(1-t)+node.x*t*t;
+            const py=wolf.y*(1-t)*(1-t)+midY*2*t*(1-t)+node.y*t*t;
+            ctx.beginPath();ctx.arc(px,py,2,0,Math.PI*2);
+            ctx.fillStyle=`rgba(218,165,32,${0.6*pulse})`;ctx.fill();
+            ctx.beginPath();ctx.arc(px,py,5,0,Math.PI*2);
+            ctx.fillStyle=`rgba(218,165,32,${0.08})`;ctx.fill();
+        }
     });
-    // Cross-strands between account nodes
-    for(let i=3;i<VAULT_WEB_NODES.length;i++){
-        const n1=VAULT_WEB_NODES[i];
+    // Cross-strands between ALL non-center nodes
+    for(let i=1;i<VAULT_WEB_NODES.length;i++){
         for(let j=i+1;j<VAULT_WEB_NODES.length;j++){
-            const n2=VAULT_WEB_NODES[j];
+            const n1=VAULT_WEB_NODES[i],n2=VAULT_WEB_NODES[j];
             const dist=Math.hypot(n2.x-n1.x,n2.y-n1.y);
-            if(dist<250){
+            if(dist<350){
+                const a=0.04*(1-dist/350);
                 ctx.beginPath();ctx.moveTo(n1.x,n1.y);ctx.lineTo(n2.x,n2.y);
-                ctx.strokeStyle=`rgba(218,165,32,${0.04*(1-dist/250)})`;
-                ctx.lineWidth=0.5;ctx.stroke();
+                ctx.strokeStyle=`rgba(218,165,32,${a})`;ctx.lineWidth=0.5;ctx.stroke();
             }
         }
     }
-    ctx.restore();
 
-    // Money particles — flow along strands
+    // ── MONEY PARTICLES (80, orbital) ───────────────────────────
     VAULT_MONEY_PARTICLES.forEach(mp=>{
         mp.angle+=mp.speed;
-        const x=cx+Math.cos(mp.angle)*mp.radius;
-        const y=cy+Math.sin(mp.angle)*mp.radius;
+        const wobbleR=mp.wobble?Math.sin(_vaultTime*mp.wobbleSpeed+mp.angle)*mp.wobble:0;
+        const x=cx+Math.cos(mp.angle)*(mp.radius+wobbleR);
+        const y=cy+Math.sin(mp.angle)*(mp.radius+wobbleR);
         mp.trail.push({x,y});
         if(mp.trail.length>mp.maxTrail)mp.trail.shift();
-        // Trail
         for(let t=0;t<mp.trail.length;t++){
-            const a=(t/mp.trail.length)*mp.glow;
+            const a=(t/mp.trail.length)*mp.glow*0.7;
             ctx.beginPath();ctx.arc(mp.trail[t].x,mp.trail[t].y,mp.size*(t/mp.trail.length),0,Math.PI*2);
             ctx.fillStyle=`rgba(218,165,32,${a})`;ctx.fill();
         }
-        // Head glow
         ctx.beginPath();ctx.arc(x,y,mp.size+1,0,Math.PI*2);
-        ctx.fillStyle=`rgba(218,165,32,${mp.glow})`;ctx.fill();
+        ctx.fillStyle=`rgba(255,200,50,${mp.glow})`;ctx.fill();
         ctx.beginPath();ctx.arc(x,y,mp.size+4,0,Math.PI*2);
-        ctx.fillStyle=`rgba(218,165,32,${mp.glow*0.15})`;ctx.fill();
+        ctx.fillStyle=`rgba(218,165,32,${mp.glow*0.12})`;ctx.fill();
     });
 
-    // Draw nodes
+    // ── NODES ───────────────────────────────────────────────────
     VAULT_WEB_NODES.forEach((node,i)=>{
         ctx.save();
         const pulse=Math.sin(_vaultTime*2+i)*0.15+0.85;
 
         if(node.type==='center'){
-            // Wolf node — large golden vault door
-            const gr=ctx.createRadialGradient(node.x,node.y,0,node.x,node.y,node.radius*1.5);
-            gr.addColorStop(0,'rgba(218,165,32,0.15)');
-            gr.addColorStop(0.6,'rgba(218,165,32,0.05)');
-            gr.addColorStop(1,'transparent');
-            ctx.fillStyle=gr;
-            ctx.beginPath();ctx.arc(node.x,node.y,node.radius*1.5,0,Math.PI*2);ctx.fill();
+            // === WOLF — full head with ears, detailed face ===
+            const R=node.radius;
+            // Outer aura (breathing)
+            const breathe=Math.sin(_vaultTime*1.5)*0.1+0.9;
+            const aura=ctx.createRadialGradient(node.x,node.y,R*0.5,node.x,node.y,R*2);
+            aura.addColorStop(0,'rgba(218,165,32,0.1)');aura.addColorStop(0.4,'rgba(218,165,32,0.04)');
+            aura.addColorStop(1,'transparent');
+            ctx.fillStyle=aura;ctx.beginPath();ctx.arc(node.x,node.y,R*2*breathe,0,Math.PI*2);ctx.fill();
 
-            // Vault circle
-            ctx.beginPath();ctx.arc(node.x,node.y,node.radius,0,Math.PI*2);
-            ctx.strokeStyle=`rgba(218,165,32,${0.5*pulse})`;ctx.lineWidth=2;ctx.stroke();
+            // Rotating vault lock ring
+            ctx.save();ctx.translate(node.x,node.y);ctx.rotate(_vaultTime*0.2);
+            ctx.beginPath();ctx.arc(0,0,R*1.1,0,Math.PI*2);
+            ctx.strokeStyle=`rgba(218,165,32,${0.15*pulse})`;ctx.lineWidth=1.5;
+            ctx.setLineDash([6,4,2,4]);ctx.stroke();ctx.setLineDash([]);
+            // Tick marks on the vault ring
+            for(let t=0;t<12;t++){
+                const ta=(t/12)*Math.PI*2;
+                ctx.beginPath();ctx.moveTo(Math.cos(ta)*R*1.05,Math.sin(ta)*R*1.05);
+                ctx.lineTo(Math.cos(ta)*R*1.15,Math.sin(ta)*R*1.15);
+                ctx.strokeStyle='rgba(218,165,32,0.2)';ctx.lineWidth=1.5;ctx.stroke();
+            }
+            ctx.restore();
 
-            // Inner ring
-            ctx.beginPath();ctx.arc(node.x,node.y,node.radius*0.7,0,Math.PI*2);
-            ctx.strokeStyle='rgba(218,165,32,0.2)';ctx.lineWidth=1;ctx.stroke();
+            // Inner vault circle
+            ctx.beginPath();ctx.arc(node.x,node.y,R*0.85,0,Math.PI*2);
+            ctx.strokeStyle=`rgba(218,165,32,${0.3*pulse})`;ctx.lineWidth=2;ctx.stroke();
+            // Fill
+            const vfill=ctx.createRadialGradient(node.x,node.y-10,0,node.x,node.y,R*0.85);
+            vfill.addColorStop(0,'rgba(30,25,15,0.9)');vfill.addColorStop(1,'rgba(10,8,4,0.95)');
+            ctx.fillStyle=vfill;ctx.beginPath();ctx.arc(node.x,node.y,R*0.84,0,Math.PI*2);ctx.fill();
 
-            // Wolf eyes (two golden slits)
-            const eyeY=node.y-8;
-            const eyeSpread=12;
+            // Wolf ears (triangles)
+            const earW=18,earH=28;
             [-1,1].forEach(side=>{
-                const ex=node.x+side*eyeSpread;
-                ctx.beginPath();
-                ctx.ellipse(ex,eyeY,5,2.5,0,0,Math.PI*2);
-                ctx.fillStyle=`rgba(218,165,32,${0.8*pulse})`;ctx.fill();
-                // Slit pupil
-                ctx.beginPath();
-                ctx.ellipse(ex,eyeY,1.5,2.5,0,0,Math.PI*2);
-                ctx.fillStyle='#0a0804';ctx.fill();
-                // Eye glow
-                ctx.beginPath();ctx.arc(ex,eyeY,8,0,Math.PI*2);
+                const ex=node.x+side*28,ey=node.y-R*0.5;
+                ctx.beginPath();ctx.moveTo(ex,ey);ctx.lineTo(ex+side*earW,ey-earH);ctx.lineTo(ex-side*4,ey-earH*0.6);ctx.closePath();
+                ctx.fillStyle='rgba(218,165,32,0.2)';ctx.fill();
+                ctx.strokeStyle='rgba(218,165,32,0.35)';ctx.lineWidth=1;ctx.stroke();
+                // Inner ear
+                ctx.beginPath();ctx.moveTo(ex+side*2,ey-4);ctx.lineTo(ex+side*(earW-4),ey-earH+6);ctx.lineTo(ex-side*2,ey-earH*0.5);ctx.closePath();
                 ctx.fillStyle='rgba(218,165,32,0.08)';ctx.fill();
             });
 
-            // Wolf snout
-            ctx.beginPath();
-            ctx.moveTo(node.x,node.y);ctx.lineTo(node.x-6,node.y+10);ctx.lineTo(node.x+6,node.y+10);ctx.closePath();
-            ctx.fillStyle='rgba(218,165,32,0.15)';ctx.fill();
+            // Wolf eyes — large, menacing
+            const eyeY=node.y-12,eyeSpread=20;
+            [-1,1].forEach(side=>{
+                const ex=node.x+side*eyeSpread;
+                // Eye socket shadow
+                ctx.beginPath();ctx.ellipse(ex,eyeY,12,8,0,0,Math.PI*2);
+                ctx.fillStyle='rgba(0,0,0,0.4)';ctx.fill();
+                // Eye shape (almond)
+                ctx.beginPath();ctx.ellipse(ex,eyeY,9,4,side*0.15,0,Math.PI*2);
+                ctx.fillStyle=`rgba(218,165,32,${0.85*pulse})`;ctx.fill();
+                // Slit pupil
+                ctx.beginPath();ctx.ellipse(ex,eyeY,2,4,0,0,Math.PI*2);
+                ctx.fillStyle='#050400';ctx.fill();
+                // Eye highlight
+                ctx.beginPath();ctx.arc(ex+side*3,eyeY-1.5,1.5,0,Math.PI*2);
+                ctx.fillStyle='rgba(255,220,100,0.5)';ctx.fill();
+                // Eye glow
+                ctx.beginPath();ctx.arc(ex,eyeY,15,0,Math.PI*2);
+                ctx.fillStyle=`rgba(218,165,32,${0.06*pulse})`;ctx.fill();
+            });
 
+            // Snout/muzzle
+            ctx.beginPath();ctx.moveTo(node.x,node.y-2);
+            ctx.quadraticCurveTo(node.x-12,node.y+16,node.x,node.y+22);
+            ctx.quadraticCurveTo(node.x+12,node.y+16,node.x,node.y-2);
+            ctx.fillStyle='rgba(218,165,32,0.1)';ctx.fill();
+            ctx.strokeStyle='rgba(218,165,32,0.2)';ctx.lineWidth=0.8;ctx.stroke();
+            // Nose
+            ctx.beginPath();ctx.ellipse(node.x,node.y+6,4,3,0,0,Math.PI*2);
+            ctx.fillStyle='rgba(218,165,32,0.3)';ctx.fill();
             // Fangs
-            ctx.strokeStyle='rgba(218,165,32,0.4)';ctx.lineWidth=1.5;
-            ctx.beginPath();ctx.moveTo(node.x-4,node.y+10);ctx.lineTo(node.x-3,node.y+18);ctx.stroke();
-            ctx.beginPath();ctx.moveTo(node.x+4,node.y+10);ctx.lineTo(node.x+3,node.y+18);ctx.stroke();
+            ctx.fillStyle='rgba(218,165,32,0.5)';
+            [-1,1].forEach(side=>{
+                ctx.beginPath();ctx.moveTo(node.x+side*6,node.y+14);
+                ctx.lineTo(node.x+side*5,node.y+26);ctx.lineTo(node.x+side*8,node.y+15);ctx.closePath();ctx.fill();
+            });
+            // Fur lines
+            ctx.strokeStyle='rgba(218,165,32,0.08)';ctx.lineWidth=0.5;
+            for(let f=0;f<16;f++){
+                const fa=(f/16)*Math.PI*2;
+                const fr=R*0.5+Math.random()*R*0.25;
+                ctx.beginPath();ctx.moveTo(node.x+Math.cos(fa)*fr,node.y+Math.sin(fa)*fr);
+                ctx.lineTo(node.x+Math.cos(fa)*(fr+8),node.y+Math.sin(fa)*(fr+8));ctx.stroke();
+            }
 
-            // Label
-            ctx.font='bold 10px var(--font-heading)';
-            ctx.fillStyle=GOLD;ctx.textAlign='center';
-            ctx.fillText('WOLF',node.x,node.y+node.radius+14);
-            ctx.font='7px var(--font-heading)';
-            ctx.fillStyle='rgba(218,165,32,0.4)';
-            ctx.fillText('FINANCIAL OPERATOR',node.x,node.y+node.radius+24);
+            // Labels
+            ctx.font='bold 12px var(--font-heading)';ctx.fillStyle=GOLD;ctx.textAlign='center';
+            ctx.fillText('WOLF',node.x,node.y+R+18);
+            ctx.font='8px var(--font-heading)';ctx.fillStyle='rgba(218,165,32,0.4)';
+            ctx.fillText('FINANCIAL OPERATOR',node.x,node.y+R+30);
+            // Status badge
+            ctx.font='bold 7px var(--font-heading)';
+            ctx.fillStyle=pulse>0.9?'rgba(34,197,94,0.6)':'rgba(218,165,32,0.4)';
+            ctx.fillText(pulse>0.9?'ACTIVE':'IDLE',node.x,node.y+R+40);
 
         }else if(node.type==='spider'){
-            // Sub-spider nodes — Markets / Gambling
-            // Animate orbit slightly
-            node.x+=Math.sin(_vaultTime*0.3+node.angle)*0.3;
-            node.y+=Math.cos(_vaultTime*0.4+node.angle)*0.2;
+            // === SUB-SPIDERS — detailed with 2-segment body ===
+            node.x=node.baseX+Math.sin(_vaultTime*0.4+node.angle)*8;
+            node.y=node.baseY+Math.cos(_vaultTime*0.3+node.angle)*6;
 
-            // Node glow
-            const gr=ctx.createRadialGradient(node.x,node.y,0,node.x,node.y,node.radius*1.3);
-            gr.addColorStop(0,node.color.replace(')',',0.15)').replace('rgb','rgba'));
-            gr.addColorStop(1,'transparent');
-            ctx.fillStyle=gr;
-            ctx.beginPath();ctx.arc(node.x,node.y,node.radius*1.3,0,Math.PI*2);ctx.fill();
+            // Aura
+            const gr=ctx.createRadialGradient(node.x,node.y,0,node.x,node.y,node.radius*1.5);
+            gr.addColorStop(0,_hexToRgba(node.color,0.12));gr.addColorStop(1,'transparent');
+            ctx.fillStyle=gr;ctx.beginPath();ctx.arc(node.x,node.y,node.radius*1.5,0,Math.PI*2);ctx.fill();
 
-            // Circle
+            // Orbit ring
             ctx.beginPath();ctx.arc(node.x,node.y,node.radius,0,Math.PI*2);
-            ctx.strokeStyle=node.color;ctx.globalAlpha=0.4*pulse;ctx.lineWidth=1.5;ctx.stroke();
-            ctx.globalAlpha=1;
+            ctx.strokeStyle=_hexToRgba(node.color,0.3*pulse);ctx.lineWidth=1.5;ctx.stroke();
+            // Inner ring
+            ctx.beginPath();ctx.arc(node.x,node.y,node.radius*0.7,0,Math.PI*2);
+            ctx.strokeStyle=_hexToRgba(node.color,0.1);ctx.lineWidth=0.5;ctx.stroke();
 
-            // Spider body (small)
-            ctx.beginPath();ctx.ellipse(node.x,node.y,8,6,0,0,Math.PI*2);
-            ctx.fillStyle=node.color;ctx.globalAlpha=0.6;ctx.fill();ctx.globalAlpha=1;
-            // Eyes
-            ctx.fillStyle='#fff';ctx.globalAlpha=0.8;
-            ctx.beginPath();ctx.arc(node.x-3,node.y-2,1.5,0,Math.PI*2);ctx.fill();
-            ctx.beginPath();ctx.arc(node.x+3,node.y-2,1.5,0,Math.PI*2);ctx.fill();
-            ctx.globalAlpha=1;
-            // 4 legs per side
-            ctx.strokeStyle=node.color;ctx.globalAlpha=0.5;ctx.lineWidth=1;
+            // Abdomen (larger, behind)
+            ctx.beginPath();ctx.ellipse(node.x,node.y+4,10,8,0,0,Math.PI*2);
+            ctx.fillStyle=_hexToRgba(node.color,0.5);ctx.fill();
+            ctx.strokeStyle=_hexToRgba(node.color,0.3);ctx.lineWidth=0.8;ctx.stroke();
+            // Cephalothorax
+            ctx.beginPath();ctx.ellipse(node.x,node.y-5,7,6,0,0,Math.PI*2);
+            ctx.fillStyle=_hexToRgba(node.color,0.6);ctx.fill();
+            ctx.strokeStyle=_hexToRgba(node.color,0.4);ctx.lineWidth=0.8;ctx.stroke();
+            // Eyes (4)
+            const eCol=node.color;
+            [[-4,-7],[-1.5,-8],[1.5,-8],[4,-7]].forEach(([ox,oy])=>{
+                ctx.beginPath();ctx.arc(node.x+ox,node.y+oy,1.2,0,Math.PI*2);
+                ctx.fillStyle=_hexToRgba(eCol,0.9);ctx.fill();
+            });
+            // Legs — 4 per side, jointed
+            ctx.strokeStyle=_hexToRgba(node.color,0.5);ctx.lineWidth=1;
             for(let l=0;l<4;l++){
-                const la=((l/4)*Math.PI*0.8-Math.PI*0.4)+Math.sin(_vaultTime*3+l)*0.1;
-                const legLen=12+Math.sin(_vaultTime*2+l*0.7)*2;
+                const baseAngle=(l/4)*Math.PI*0.6-Math.PI*0.3;
+                const phase=Math.sin(_vaultTime*2.5+l*0.9+node.angle)*0.15;
+                const seg1=14,seg2=10;
                 [-1,1].forEach(side=>{
-                    const lx=node.x+side*8;
-                    ctx.beginPath();ctx.moveTo(lx,node.y);
-                    ctx.lineTo(lx+Math.cos(la)*legLen*side,node.y+Math.sin(la)*legLen);
-                    ctx.stroke();
+                    const sx=node.x+side*7,sy=node.y-2+l*2;
+                    const jx=sx+Math.cos(baseAngle+phase)*seg1*side;
+                    const jy=sy+Math.sin(baseAngle+phase)*seg1;
+                    const ex=jx+Math.cos(baseAngle+phase+0.6)*seg2*side;
+                    const ey=jy+Math.sin(baseAngle+phase+0.6)*seg2;
+                    ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(jx,jy);ctx.lineTo(ex,ey);ctx.stroke();
                 });
             }
-            ctx.globalAlpha=1;
+            // Chelicerae (fangs)
+            ctx.strokeStyle=_hexToRgba(node.color,0.5);ctx.lineWidth=1;
+            ctx.beginPath();ctx.moveTo(node.x-3,node.y-10);ctx.lineTo(node.x-2,node.y-15);ctx.stroke();
+            ctx.beginPath();ctx.moveTo(node.x+3,node.y-10);ctx.lineTo(node.x+2,node.y-15);ctx.stroke();
 
             // Label
-            ctx.font='bold 8px var(--font-heading)';
-            ctx.fillStyle=node.color;ctx.textAlign='center';
-            ctx.fillText(node.label,node.x,node.y+node.radius+12);
+            ctx.font='bold 9px var(--font-heading)';ctx.fillStyle=node.color;ctx.textAlign='center';
+            ctx.fillText(node.label,node.x,node.y+node.radius+14);
+            ctx.font='7px var(--font-heading)';ctx.fillStyle=_hexToRgba(node.color,0.4);
+            ctx.fillText('SUB-SPIDER',node.x,node.y+node.radius+24);
 
         }else if(node.type==='account'){
-            // Account orbs — glow and pulse
-            const gr=ctx.createRadialGradient(node.x,node.y,0,node.x,node.y,node.radius);
-            gr.addColorStop(0,node.color.replace(')',',0.3)').replace('#','')?`rgba(${parseInt(node.color.slice(1,3),16)},${parseInt(node.color.slice(3,5),16)},${parseInt(node.color.slice(5,7),16)},0.3)`:'rgba(218,165,32,0.3)');
-            gr.addColorStop(1,'transparent');
-            ctx.fillStyle=gr;
-            ctx.beginPath();ctx.arc(node.x,node.y,node.radius,0,Math.PI*2);ctx.fill();
-
-            // Border
-            ctx.beginPath();ctx.arc(node.x,node.y,node.radius*0.8,0,Math.PI*2);
-            ctx.strokeStyle=node.color;ctx.globalAlpha=0.4*pulse;ctx.lineWidth=1;ctx.stroke();
-            ctx.globalAlpha=1;
-
-            // Icon dot
-            ctx.beginPath();ctx.arc(node.x,node.y,3,0,Math.PI*2);
-            ctx.fillStyle=node.color;ctx.globalAlpha=0.7;ctx.fill();ctx.globalAlpha=1;
-
+            // === ACCOUNT NODES — glowing orbs with icon ===
+            const col=node.color;
+            // Outer glow
+            const gr=ctx.createRadialGradient(node.x,node.y,0,node.x,node.y,node.radius*1.4);
+            gr.addColorStop(0,_hexToRgba(col,0.25));gr.addColorStop(0.5,_hexToRgba(col,0.08));gr.addColorStop(1,'transparent');
+            ctx.fillStyle=gr;ctx.beginPath();ctx.arc(node.x,node.y,node.radius*1.4,0,Math.PI*2);ctx.fill();
+            // Ring
+            ctx.beginPath();ctx.arc(node.x,node.y,node.radius,0,Math.PI*2);
+            ctx.strokeStyle=_hexToRgba(col,0.35*pulse);ctx.lineWidth=1.5;ctx.stroke();
+            // Inner fill
+            const ifill=ctx.createRadialGradient(node.x,node.y-3,0,node.x,node.y,node.radius*0.8);
+            ifill.addColorStop(0,_hexToRgba(col,0.15));ifill.addColorStop(1,_hexToRgba(col,0.03));
+            ctx.fillStyle=ifill;ctx.beginPath();ctx.arc(node.x,node.y,node.radius*0.8,0,Math.PI*2);ctx.fill();
+            // Icon letter
+            ctx.font='bold 11px var(--font-heading)';ctx.fillStyle=_hexToRgba(col,0.7);ctx.textAlign='center';ctx.textBaseline='middle';
+            ctx.fillText(node.icon||'$',node.x,node.y);ctx.textBaseline='alphabetic';
             // Label
-            ctx.font='bold 7px var(--font-heading)';
-            ctx.fillStyle=node.color;ctx.textAlign='center';ctx.globalAlpha=0.7;
+            ctx.font='bold 7px var(--font-heading)';ctx.fillStyle=_hexToRgba(col,0.6);
             ctx.fillText(node.label,node.x,node.y+node.radius+10);
-            ctx.globalAlpha=1;
+            // Balance (placeholder)
+            ctx.font='6px var(--font-code)';ctx.fillStyle=_hexToRgba(col,0.3);
+            ctx.fillText('$0.00',node.x,node.y+node.radius+19);
         }
         ctx.restore();
     });
 
-    // Scan line effect (very subtle)
-    const scanY=(_vaultTime*40)%h;
-    ctx.fillStyle='rgba(218,165,32,0.015)';
-    ctx.fillRect(0,scanY,w,2);
+    // ── HUD OVERLAYS ────────────────────────────────────────────
+    // Scan line
+    const scanY=(_vaultTime*30)%h;
+    ctx.fillStyle='rgba(218,165,32,0.012)';ctx.fillRect(0,scanY,w,1);
 
-    // Corner brackets (vault door frame)
-    ctx.strokeStyle='rgba(218,165,32,0.2)';ctx.lineWidth=1.5;
-    const bLen=30;
-    // Top-left
-    ctx.beginPath();ctx.moveTo(15,15+bLen);ctx.lineTo(15,15);ctx.lineTo(15+bLen,15);ctx.stroke();
-    // Top-right
-    ctx.beginPath();ctx.moveTo(w-15-bLen,15);ctx.lineTo(w-15,15);ctx.lineTo(w-15,15+bLen);ctx.stroke();
-    // Bottom-left
-    ctx.beginPath();ctx.moveTo(15,h-15-bLen);ctx.lineTo(15,h-15);ctx.lineTo(15+bLen,h-15);ctx.stroke();
-    // Bottom-right
-    ctx.beginPath();ctx.moveTo(w-15-bLen,h-15);ctx.lineTo(w-15,h-15);ctx.lineTo(w-15,h-15-bLen);ctx.stroke();
+    // Corner brackets (vault frame)
+    ctx.strokeStyle='rgba(218,165,32,0.25)';ctx.lineWidth=1.5;
+    const bLen=40;
+    ctx.beginPath();ctx.moveTo(12,12+bLen);ctx.lineTo(12,12);ctx.lineTo(12+bLen,12);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(w-12-bLen,12);ctx.lineTo(w-12,12);ctx.lineTo(w-12,12+bLen);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(12,h-12-bLen);ctx.lineTo(12,h-12);ctx.lineTo(12+bLen,h-12);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(w-12-bLen,h-12);ctx.lineTo(w-12,h-12);ctx.lineTo(w-12,h-12-bLen);ctx.stroke();
 
-    // Title HUD overlay
-    ctx.font='bold 9px var(--font-heading)';
-    ctx.fillStyle='rgba(218,165,32,0.3)';ctx.textAlign='left';
-    ctx.fillText('THE VAULT',25,32);
-    ctx.font='7px var(--font-heading)';
-    ctx.fillStyle='rgba(218,165,32,0.15)';
-    ctx.fillText('WOLF\'S DOMAIN — FINANCIAL OPERATIONS CENTER',25,44);
+    // Title
+    ctx.font='bold 11px var(--font-heading)';ctx.fillStyle='rgba(218,165,32,0.35)';ctx.textAlign='left';
+    ctx.fillText('THE VAULT',22,30);
+    ctx.font='7px var(--font-heading)';ctx.fillStyle='rgba(218,165,32,0.15)';
+    ctx.fillText('WOLF\'S DOMAIN — FINANCIAL OPERATIONS CENTER',22,42);
+    // Decorative line under title
+    ctx.beginPath();ctx.moveTo(22,46);ctx.lineTo(280,46);
+    ctx.strokeStyle='rgba(218,165,32,0.08)';ctx.lineWidth=0.5;ctx.stroke();
 
-    // Timestamp
-    ctx.textAlign='right';ctx.font='7px var(--font-code)';
-    ctx.fillStyle='rgba(218,165,32,0.2)';
-    ctx.fillText(new Date().toLocaleTimeString(),w-25,32);
+    // Bottom HUD bar
+    ctx.font='7px var(--font-code)';ctx.fillStyle='rgba(218,165,32,0.2)';ctx.textAlign='left';
+    ctx.fillText('NODES: '+VAULT_WEB_NODES.length+' | PARTICLES: '+(VAULT_PARTICLES.length+VAULT_MONEY_PARTICLES.length)+' | WEB: ACTIVE',22,h-15);
+    ctx.textAlign='right';
+    ctx.fillText(new Date().toLocaleTimeString()+' | VAULT v2.0',w-22,h-15);
+    // Top-right timestamp
+    ctx.fillText(new Date().toLocaleTimeString(),w-22,30);
 
     _vaultAnim=requestAnimationFrame(drawVaultFrame);
 }
