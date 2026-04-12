@@ -2218,42 +2218,75 @@ async function wfLoadDAG(name){
 // ===== LIVE SPIDER ACTIVITY (TUI ↔ Dashboard bridge) =====
 const SPIDER_CREW_MAP={
     'scholar':'crew-scholar','oracle':'crew-oracle','automator':'crew-automator',
-    'code_team':'crew-code_team','money_maker':'crew-money_maker','cockpit':'crew-cockpit',
+    'code_team':null,'money_maker':'crew-money_maker','cockpit':null,
 };
+const _lastSpiderText={};
+let _warRoomActive=false;
+
 async function pollSpiderActivity(){
     try{
         const r=await fetch(`${A}/api/spiders/activity`);
         const d=await r.json();
         if(!d.spiders)return;
-        // Reset all to idle
+
+        // Reset all to idle first
         document.querySelectorAll('.crew').forEach(c=>{c.classList.remove('working');c.classList.add('idle')});
-        // Set active ones to working
+        document.querySelectorAll('.s-room.active').forEach(r=>{
+            r.classList.remove('active');r.style.borderColor='';r.style.boxShadow='';
+        });
+
+        let anyWorking=false;
+        let warRoomUsed=false;
+
         for(const[agent,info]of Object.entries(d.spiders)){
+            // Animate crew sprite
             const crewId=SPIDER_CREW_MAP[agent];
-            if(!crewId)continue;
-            const el=document.getElementById(crewId);
-            if(!el)continue;
-            if(info.status==='working'){
-                el.classList.remove('idle');
-                el.classList.add('working');
-                // Update bubble text
-                const bubble=el.querySelector('.bubble');
-                if(bubble)bubble.textContent=info.text||'working...';
-            }
-            // Update room border glow
-            const room=el.closest('.s-room');
-            if(room){
-                if(info.status==='working'){
-                    room.classList.add('active');
-                    room.style.borderColor='rgba(34,197,94,0.5)';
-                    room.style.boxShadow='0 0 20px rgba(34,197,94,0.1)';
-                }else{
-                    room.classList.remove('active');
-                    room.style.borderColor='';
-                    room.style.boxShadow='';
+            if(crewId){
+                const el=document.getElementById(crewId);
+                if(el&&info.status==='working'){
+                    el.classList.remove('idle');el.classList.add('working');
+                    const bubble=el.querySelector('.bubble');
+                    if(bubble)bubble.textContent=info.text||'working...';
+                    const room=el.closest('.s-room');
+                    if(room){room.classList.add('active');room.style.borderColor='rgba(34,197,94,0.5)';room.style.boxShadow='0 0 20px rgba(34,197,94,0.1)';}
+                    anyWorking=true;
                 }
             }
+
+            // Feed Team Comms — only new messages
+            if(info.text&&info.text!==_lastSpiderText[agent]){
+                _lastSpiderText[agent]=info.text;
+                addTeamMsg(agent,info.text);
+            }
+
+            // War Room detection
+            if(agent==='warroom'||info.text?.includes('War Room')||info.text?.includes('council')){
+                warRoomUsed=true;
+            }
         }
+
+        // War Room activation
+        const wr=document.getElementById('room-warroom');
+        if(wr){
+            if(warRoomUsed&&!_warRoomActive){
+                wr.classList.add('active');
+                wr.style.borderColor='rgba(245,158,11,0.5)';
+                wr.style.boxShadow='0 0 25px rgba(245,158,11,0.15)';
+                _warRoomActive=true;
+            }else if(!warRoomUsed&&_warRoomActive){
+                wr.classList.remove('active');
+                wr.style.borderColor='';wr.style.boxShadow='';
+                _warRoomActive=false;
+            }
+        }
+
+        // Ops Center glows when ANY spider is working
+        const ops=document.getElementById('room-ops');
+        if(ops){
+            if(anyWorking){ops.style.borderColor='rgba(196,30,58,0.4)';ops.style.boxShadow='0 0 15px rgba(196,30,58,0.08)';}
+            else{ops.style.borderColor='';ops.style.boxShadow='';}
+        }
+
     }catch(e){}
 }
 // Poll every 1.5 seconds

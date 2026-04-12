@@ -281,11 +281,24 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
             topic = message[8:].strip() or "What should we work on next?"
             agent_name = "warroom"
             yield {"event": "token", "data": json.dumps({"text": "*[war room · all spiders]*\n\n", "session_id": sid})}
+            # Publish war room activation
+            try:
+                from agentic_hub.main import _spider_activity
+                import time as _t
+                _spider_activity["warroom"] = {"status": "working", "text": "⚔️ Council session active", "timestamp": _t.time()}
+            except Exception:
+                pass
+
             async for chunk in orchestrator.council(topic, conversation_history=memory.get_history(last_n=10)):
                 if chunk.startswith("§SPIDER:"):
                     parts = chunk[8:].split(":", 1)
                     if len(parts) == 2:
                         yield {"event": "spider", "data": json.dumps({"spider": parts[0], "text": parts[1], "session_id": sid})}
+                        # Publish each spider's contribution to activity feed
+                        try:
+                            _spider_activity[parts[0]] = {"status": "working", "text": parts[1], "timestamp": _t.time()}
+                        except Exception:
+                            pass
                     continue
                 full_response.append(chunk)
                 yield {"event": "token", "data": json.dumps({"text": chunk, "session_id": sid})}
