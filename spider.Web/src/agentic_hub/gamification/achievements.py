@@ -131,6 +131,16 @@ ACHIEVEMENTS: dict[str, AchievementDef] = {
     "ghost_in_shell": AchievementDef("ghost_in_shell", "Ghost in the Shell", "Reach a 5x combo multiplier with rapid-fire requests", "👻"),
     "wolf_of_wall_street": AchievementDef("wolf_of_wall_street", "Wolf of Wall Street", "Money Maker daemon runs uninterrupted for 24 hours", "🐺"),
     "librarian": AchievementDef("librarian", "Librarian", "Max out the 50-message memory cap in a single session", "📖"),
+
+    # Revenue-Linked Progression (Inspo Integration — @androoooooooo8)
+    "first_dollar": AchievementDef("first_dollar", "First Dollar", "Money Maker earned his first dollar", "💵"),
+    "ten_bucks": AchievementDef("ten_bucks", "Ten Bucks", "Money Maker earned $10", "💰"),
+    "fifty_earned": AchievementDef("fifty_earned", "Half a Hundred", "Money Maker earned $50", "💰"),
+    "hundred_club": AchievementDef("hundred_club", "Hundred Club", "Money Maker earned $100", "🤑"),
+    "series_65_funded": AchievementDef("series_65_funded", "Series 65 Funded", "$600 earned — licensing goal reached", "🏆"),
+    "first_trade": AchievementDef("first_trade", "First Trade", "Money Maker executed his first trade", "📊"),
+    "strategy_deployed": AchievementDef("strategy_deployed", "Strategy Deployed", "First autonomous strategy running", "⚡"),
+    "factory_online": AchievementDef("factory_online", "Factory Online", "All systems go — agents, trading, strategies", "🏭"),
 }
 
 

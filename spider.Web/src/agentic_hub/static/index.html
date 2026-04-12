@@ -107,6 +107,18 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 /* Furniture items */
 .furn{position:absolute;font-size:0.65rem;opacity:0.5;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.5))}
 .furn.big{font-size:0.85rem}
+/* Conveyor belt — data flowing between rooms */
+.conveyor{position:absolute;height:3px;background:linear-gradient(90deg,transparent,var(--red),transparent);z-index:3;opacity:0.3;overflow:hidden}
+.conveyor::after{content:'';position:absolute;top:0;left:-20px;width:20px;height:100%;background:var(--red);border-radius:50%;animation:conveyorFlow 2s linear infinite;box-shadow:0 0 6px var(--red)}
+@keyframes conveyorFlow{0%{left:-20px}100%{left:calc(100% + 20px)}}
+.conveyor.active{opacity:0.8}
+/* Data packet flowing on conveyor */
+.data-packet{position:absolute;width:4px;height:4px;background:var(--teal);border-radius:50%;box-shadow:0 0 4px var(--teal);animation:packetFlow 3s linear infinite}
+@keyframes packetFlow{0%{left:0}100%{left:100%}}
+/* Room status indicator */
+.s-room .room-status{position:absolute;top:3px;right:3px;width:5px;height:5px;border-radius:50%;background:var(--dim2)}
+.s-room.active .room-status{background:var(--green);box-shadow:0 0 4px var(--green);animation:vdot 1.5s infinite}
+.s-room .room-output{position:absolute;bottom:2px;right:5px;font-size:0.35rem;color:var(--dim);font-family:var(--font-code)}
 .furn.sm{font-size:0.5rem;opacity:0.35}
 .s-room .r-name{position:absolute;top:5px;left:7px;font-size:0.5rem;font-family:'Space Grotesk',sans-serif;font-weight:700;letter-spacing:1.5px;text-transform:uppercase}
 .s-room .r-jp{position:absolute;top:4px;right:6px;font-family:'Noto Sans JP';font-size:0.5rem;color:var(--dim2)}
