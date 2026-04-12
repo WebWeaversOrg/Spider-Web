@@ -128,7 +128,7 @@ def _register_builtins(registry: ToolRegistry) -> None:
         BatchJobTool, FileManagerTool, FineTuneTool, VectorStoreTool,
         ModelManagerTool, TokenCountTool, ImageEditTool, VideoGenTool,
         ComputerUseTool, FuzzySearchTool, CacheTool, BalanceCheckTool,
-        OracleGuardrailsTool, RerankTool,
+        OracleGuardrailsTool, RerankTool, PhoneNotifyTool,
     )
     # Tools + their default agent permissions
     registry.register(ShellTool(), agents=["automator", "code_team"])
@@ -193,6 +193,12 @@ def _register_builtins(registry: ToolRegistry) -> None:
         registry.register(BalanceCheckTool(), agents=["oracle", "automator"])
     except Exception as e:
         logger.warning(f"Admin tools registration failed (non-fatal): {e}")
+
+    # iPhone / Apple Shortcuts — phone notifications
+    try:
+        registry.register(PhoneNotifyTool(), agents=["automator", "money_maker", "oracle"])
+    except Exception as e:
+        logger.warning(f"Phone notify registration failed (non-fatal): {e}")
 
     # Oracle Cloud AI tools — guardrails, reranking
     try:

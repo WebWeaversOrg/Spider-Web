@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     hf_token: str = ""  # Hugging Face Hub token (HF_TOKEN in .env)
     oci_compartment_id: str = ""  # Oracle Cloud compartment OCID
     oci_config_profile: str = "DEFAULT"  # OCI config profile name
+    pushcut_api_key: str = ""  # Pushcut API key for Apple Shortcuts triggers
+    pushcut_webhook_url: str = ""  # Pushcut webhook base URL
+    ifttt_webhook_key: str = ""  # IFTTT Maker webhook key (fallback)
 
     # Ollama
     ollama_base_url: str = "http://localhost:11434"

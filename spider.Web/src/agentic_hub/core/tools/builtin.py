@@ -2259,6 +2259,47 @@ class BalanceCheckTool(BaseTool):
 # ── Oracle Cloud AI Tools ────────────────────────────────────────────
 
 
+class PhoneNotifyTool(BaseTool):
+    """Send a notification to the user's iPhone."""
+
+    @property
+    def name(self) -> str:
+        return "phone_notify"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Send a push notification to the user's iPhone. Use to alert about "
+            "completed tasks, trade executions, price alerts, or anything urgent. "
+            "The notification can trigger a Shortcut on the phone."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("title", "string", "Notification title", required=True),
+            ToolParameter("text", "string", "Notification body text", required=True),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        title = kwargs.get("title", "")
+        text = kwargs.get("text", "")
+        if not title or not text:
+            return ToolResult(output="", success=False, error="title and text required")
+        try:
+            from agentic_hub.core.shortcuts_client import get_shortcuts_client
+            client = get_shortcuts_client()
+            if not client.is_configured:
+                return ToolResult(output="", success=False,
+                                  error="Phone notifications not configured (set PUSHCUT_API_KEY or IFTTT_WEBHOOK_KEY)")
+            result = await client.notify(title, text)
+            provider = result.get("provider", "unknown")
+            return ToolResult(output=f"Notification sent via {provider}: {title}", success=result.get("ok", False),
+                              metadata={"provider": provider})
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Phone notify error: {e}")
+
+
 class OracleGuardrailsTool(BaseTool):
     """Content moderation + prompt injection + PII detection (Oracle Cloud)."""
 

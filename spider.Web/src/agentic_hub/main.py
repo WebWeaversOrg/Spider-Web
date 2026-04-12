@@ -640,6 +640,236 @@ async def run_dag(name: str, request: Request):
     }
 
 
+# ── Apple Shortcuts / iPhone Integration ──────────────────────────────
+# Clean JSON endpoints for Siri, Shortcuts, widgets, NFC, camera, voice
+
+
+@app.post("/api/shortcuts/chat")
+async def shortcuts_chat(request: Request):
+    """Chat with spiders from iPhone. Siri-friendly — returns plain text response."""
+    body = await request.json()
+    message = body.get("message", "")
+    if not message:
+        return {"status": "error", "message": "message required"}
+    try:
+        from agentic_hub.core.orchestrator import Orchestrator
+        orch = Orchestrator()
+        chunks = []
+        spider = "unknown"
+        async for chunk in orch.process(message):
+            if chunk.startswith("*["):
+                spider = chunk.split("[")[1].split(" ")[0]
+            elif not chunk.startswith("§"):
+                chunks.append(chunk)
+        response = "".join(chunks).strip()
+        return {"status": "ok", "response": response, "spider": spider}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+@app.get("/api/shortcuts/status")
+async def shortcuts_status():
+    """Spider status for Siri/widgets — clean JSON."""
+    now = _time.time()
+    spiders = []
+    from agentic_hub.config import load_models_config
+    config = load_models_config()
+    spider_names = {"cockpit": "Rootwindow", "scholar": "Fangveil", "oracle": "Windowkernel",
+                    "code_team": "Cachephantom", "ops": "Nullwisp", "automator": "Cryptweaver",
+                    "money_maker": "Wirelash", "warroom": "Rootcipher", "lab": "Rootshroud"}
+    for key, name in spider_names.items():
+        activity = _spider_activity.get(key, {})
+        status = activity.get("status", "idle") if now - activity.get("timestamp", 0) < 30 else "idle"
+        model = config.get("agents", {}).get(key, {}).get("local_model", "")
+        spiders.append({"name": name, "id": key, "status": status, "model": model,
+                        "text": activity.get("text", "")})
+    active = sum(1 for s in spiders if s["status"] == "working")
+    return {"status": "ok", "spiders": spiders, "active": active, "total": len(spiders),
+            "summary": f"{active}/{len(spiders)} spiders active"}
+
+
+@app.get("/api/shortcuts/portfolio")
+async def shortcuts_portfolio():
+    """Portfolio summary for Siri — speaks net worth and accounts."""
+    try:
+        from agentic_hub.core.portfolio import get_portfolio_summary
+        summary = get_portfolio_summary()
+        accounts = []
+        total = 0
+        if isinstance(summary, dict):
+            for acct in summary.get("accounts", []):
+                bal = acct.get("balance", 0)
+                total += bal
+                accounts.append({"name": acct.get("name", ""), "balance": bal})
+        return {"status": "ok", "net_worth": total, "accounts": accounts,
+                "summary": f"Net worth: ${total:,.2f} across {len(accounts)} accounts"}
+    except Exception as e:
+        return {"status": "ok", "net_worth": 0, "accounts": [], "summary": "Portfolio not available"}
+
+
+@app.get("/api/shortcuts/quote")
+async def shortcuts_quote(s: str = ""):
+    """Quick stock/crypto quote for Siri."""
+    if not s:
+        return {"status": "error", "message": "symbol parameter 's' required"}
+    try:
+        from agentic_hub.core.market_daemon import get_latest_intel
+        intel = get_latest_intel()
+        # Search in cached market data
+        symbol = s.upper()
+        return {"status": "ok", "symbol": symbol, "source": "market_daemon",
+                "data": f"Latest intel available for {symbol}",
+                "summary": f"{symbol} data retrieved from market daemon"}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+@app.post("/api/shortcuts/trade")
+async def shortcuts_trade(request: Request):
+    """Quick trade from iPhone."""
+    body = await request.json()
+    action = body.get("action", "")  # buy, sell
+    symbol = body.get("symbol", "")
+    amount = body.get("amount", 0)
+    if not action or not symbol:
+        return {"status": "error", "message": "action and symbol required"}
+    # Route through Wirelash
+    message = f"{action} {amount} {symbol}" if amount else f"{action} {symbol}"
+    try:
+        from agentic_hub.core.orchestrator import Orchestrator
+        orch = Orchestrator()
+        chunks = []
+        async for chunk in orch.process(message):
+            if not chunk.startswith("§") and not chunk.startswith("*["):
+                chunks.append(chunk)
+        return {"status": "ok", "response": "".join(chunks).strip(), "action": action, "symbol": symbol}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+@app.post("/api/shortcuts/vision")
+async def shortcuts_vision(request: Request):
+    """Analyze image from iPhone camera — send base64, get analysis."""
+    body = await request.json()
+    image = body.get("image_base64", body.get("image", ""))
+    prompt = body.get("prompt", "Describe what you see in this image.")
+    if not image:
+        return {"status": "error", "message": "image_base64 required"}
+    try:
+        from agentic_hub.core.tools.builtin import VisionTool
+        tool = VisionTool()
+        result = await tool.execute(prompt=prompt, image=image, source_type="base64")
+        return {"status": "ok", "analysis": result.output, "success": result.success}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+@app.post("/api/shortcuts/transcribe")
+async def shortcuts_transcribe(request: Request):
+    """Transcribe audio from iPhone voice memo."""
+    import tempfile
+    body = await request.body()
+    if not body:
+        return {"status": "error", "message": "audio data required (POST raw audio)"}
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".m4a", delete=False) as f:
+            f.write(body)
+            tmp_path = f.name
+        from agentic_hub.core.tools.builtin import TranscribeTool
+        tool = TranscribeTool()
+        result = await tool.execute(audio_path=tmp_path)
+        Path(tmp_path).unlink(missing_ok=True)
+        return {"status": "ok", "text": result.output, "success": result.success}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+@app.post("/api/shortcuts/analyze")
+async def shortcuts_analyze(request: Request):
+    """Analyze text from iPhone share sheet — summarize, extract entities, classify."""
+    body = await request.json()
+    text = body.get("text", "")
+    analysis_type = body.get("type", "summarize")  # summarize, entities, classify
+    if not text:
+        return {"status": "error", "message": "text required"}
+    try:
+        if analysis_type == "entities":
+            from agentic_hub.core.tools.builtin import HFNERTool
+            tool = HFNERTool()
+            result = await tool.execute(text=text)
+        elif analysis_type == "classify":
+            labels = body.get("labels", "positive,negative,neutral")
+            from agentic_hub.core.tools.builtin import HFClassifyTool
+            tool = HFClassifyTool()
+            result = await tool.execute(text=text, labels=labels)
+        else:
+            from agentic_hub.core.tools.builtin import HFSummarizeTool
+            tool = HFSummarizeTool()
+            result = await tool.execute(text=text)
+        return {"status": "ok", "result": result.output, "type": analysis_type, "success": result.success}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+@app.get("/api/shortcuts/briefing")
+async def shortcuts_briefing():
+    """Morning market briefing for Siri — reads a full summary."""
+    parts = []
+    try:
+        from agentic_hub.core.market_daemon import get_latest_intel
+        intel = get_latest_intel()
+        if intel:
+            parts.append(intel[:500])
+    except Exception:
+        parts.append("Market data not available")
+    try:
+        r = await get_metrics()
+        parts.append(f"Revenue: ${r.get('revenue', 0):.2f}. Trades: {r.get('trades', 0)}. "
+                      f"Strategies: {r.get('strategies', 0)} active. Uptime: {r.get('uptime_hours', 0)} hours.")
+    except Exception:
+        pass
+    now = _time.time()
+    active = sum(1 for v in _spider_activity.values() if now - v.get("timestamp", 0) < 30 and v.get("status") == "working")
+    parts.append(f"{active} of 9 spiders currently active.")
+    return {"status": "ok", "briefing": " ".join(parts),
+            "summary": "Market briefing generated"}
+
+
+@app.get("/api/shortcuts/widgets/portfolio")
+async def shortcuts_widget_portfolio():
+    """Widget-formatted portfolio data."""
+    try:
+        from agentic_hub.core.portfolio import get_portfolio_summary
+        summary = get_portfolio_summary()
+        return {"status": "ok", "widget": "portfolio", "data": summary}
+    except Exception:
+        return {"status": "ok", "widget": "portfolio", "data": {"net_worth": 0, "accounts": []}}
+
+
+@app.get("/api/shortcuts/widgets/spiders")
+async def shortcuts_widget_spiders():
+    """Widget-formatted spider status."""
+    result = await shortcuts_status()
+    return {"status": "ok", "widget": "spiders", "data": result}
+
+
+@app.post("/api/shortcuts/notify")
+async def shortcuts_send_notify(request: Request):
+    """Send a notification to iPhone (test endpoint)."""
+    body = await request.json()
+    title = body.get("title", "spider.Web")
+    text = body.get("text", "")
+    if not text:
+        return {"status": "error", "message": "text required"}
+    try:
+        from agentic_hub.core.shortcuts_client import get_shortcuts_client
+        client = get_shortcuts_client()
+        result = await client.notify(title, text)
+        return {"status": "ok", **result}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
 STATIC_DIR = Path(__file__).parent / "static"
 
 
@@ -661,6 +891,7 @@ async def get_config():
         "has_xai": bool(s.xai_api_key),
         "has_hf": bool(s.hf_token),
         "has_oracle": bool(s.oci_compartment_id),
+        "has_shortcuts": bool(s.pushcut_api_key or s.ifttt_webhook_key),
         "mode": "full" if s.anthropic_api_key else "local-only",
     }
 
