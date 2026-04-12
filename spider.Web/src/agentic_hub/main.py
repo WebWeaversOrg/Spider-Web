@@ -107,6 +107,38 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.debug(f"RBAC init skipped (non-fatal): {e}")
 
+    # Initialize advanced database services (Redis + PostgreSQL)
+    try:
+        from agentic_hub.core.redis_service import get_redis_service
+        redis_svc = await get_redis_service()
+        if redis_svc.connected:
+            # Initialize spider state hashes
+            spiders = ["cockpit", "scholar", "oracle", "code_team", "ops", "automator", "warroom", "money_maker", "lab"]
+            for s in spiders:
+                await redis_svc.set_spider_state(s, {"status": "idle", "text": "", "model": ""})
+            # Log startup event
+            await redis_svc.log_event("events:system", {"event": "startup", "spiders": "9"})
+            info = await redis_svc.info()
+            logger.info(f"Redis service active — {info.get('used_memory_human', '?')} memory, Pub/Sub + Streams + Leaderboards ready")
+        else:
+            logger.info("Redis service: not configured (Pub/Sub, Streams disabled)")
+    except Exception as e:
+        logger.debug(f"Redis service init skipped (non-fatal): {e}")
+
+    try:
+        from agentic_hub.core.pg_service import get_pg_service
+        pg_svc = await get_pg_service()
+        if pg_svc.connected:
+            await pg_svc.setup_extensions()
+            await pg_svc.setup_indexes()
+            await pg_svc.setup_notify_triggers()
+            await pg_svc.setup_materialized_views()
+            logger.info("PostgreSQL service active — FTS, LISTEN/NOTIFY, materialized views ready")
+        else:
+            logger.info("PostgreSQL service: not configured (FTS, analytics disabled)")
+    except Exception as e:
+        logger.debug(f"PostgreSQL service init skipped (non-fatal): {e}")
+
     # Start idle research daemon — spiders work while you rest
     try:
         from agentic_hub.core.idle_daemon import start_idle_daemon
@@ -140,6 +172,15 @@ async def lifespan(app: FastAPI):
     try:
         from agentic_hub.core.mcp.client import get_mcp_client
         await get_mcp_client().disconnect_all()
+    except Exception:
+        pass
+
+    # Log shutdown event to Redis
+    try:
+        from agentic_hub.core.redis_service import get_redis_service
+        redis_svc = await get_redis_service()
+        if redis_svc.connected:
+            await redis_svc.log_event("events:system", {"event": "shutdown"})
     except Exception:
         pass
 
