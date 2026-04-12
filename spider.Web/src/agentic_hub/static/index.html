@@ -52,7 +52,7 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 .n-stats .streak{color:var(--amber);font-size:0.75rem;font-weight:600}
 
 /* === LAYOUT === */
-.view{display:none;height:calc(100vh - 76px)}.view.active{display:flex;flex-direction:column}
+.view{display:none;height:calc(100vh - 76px);max-height:calc(100vh - 76px)}.view.active{display:flex;flex-direction:column}
 #v-settings.active{display:block}
 
 /* === TOP BAR (Inspo-style status bar) === */
@@ -78,7 +78,7 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 .tb-stat .tb-val.mm-status{color:var(--green)}
 
 /* === BACKBONE (Full-screen command center — dark network topology) === */
-#v-bridge.active{display:grid;grid-template-columns:240px 1fr;grid-template-rows:1fr 160px}
+#v-bridge.active{display:grid;grid-template-columns:220px 1fr;grid-template-rows:1fr 150px;height:calc(100vh - 76px);overflow:hidden}
 /* HUD hidden in Bridge view — Commander PDA replaces it */
 #v-bridge .hud{display:none !important}
 
@@ -148,7 +148,7 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
     position:relative;overflow:hidden;
     background:#060608;
     background-image:radial-gradient(ellipse at 50% 50%,rgba(196,30,58,0.03) 0%,transparent 70%);
-    grid-column:2;grid-row:1;min-height:0;
+    grid-column:2;grid-row:1;min-height:0;min-width:0;
 }
 .net-panel .net-grid{position:absolute;inset:0;opacity:0.03;
     background-size:40px 40px;
@@ -161,35 +161,35 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 /* 3x3 Room Grid */
 .room-grid{
     display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);
-    gap:10px;padding:16px;
-    position:relative;z-index:2;width:100%;height:100%;
+    gap:8px;padding:12px;
+    position:absolute;inset:0;z-index:2;
 }
 
 /* Room tiles */
 .room-tile{
-    position:relative;border:2px solid rgba(196,30,58,0.15);border-radius:6px;
-    background:rgba(12,12,16,0.9);overflow:hidden;transition:all 0.3s;cursor:pointer;
-    min-height:100px;
+    position:relative;border:1px solid rgba(196,30,58,0.35);border-radius:4px;
+    background:rgba(14,14,20,0.95);overflow:hidden;transition:all 0.3s;cursor:pointer;
+    box-shadow:0 0 8px rgba(0,0,0,0.5),inset 0 0 20px rgba(0,0,0,0.3);
 }
 .room-tile:hover{border-color:rgba(196,30,58,0.35);background:rgba(16,16,22,0.95)}
 .room-tile.selected{border-color:rgba(255,255,255,0.3);box-shadow:0 0 15px rgba(255,255,255,0.05);transform:scale(1.01)}
 .room-tile.active{border-color:rgba(34,197,94,0.4)}
 
 /* Room floor tiles (grid pattern per color) */
-.room-tile .floor{position:absolute;inset:0;opacity:0.1;pointer-events:none;
-    background-size:14px 14px;
-    background-image:linear-gradient(rgba(255,255,255,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.04) 1px,transparent 1px)}
-.room-tile.fl-red .floor{background-color:rgba(196,30,58,0.12)}
-.room-tile.fl-teal .floor{background-color:rgba(45,212,191,0.12)}
-.room-tile.fl-purple .floor{background-color:rgba(123,45,139,0.12)}
-.room-tile.fl-amber .floor{background-color:rgba(245,158,11,0.12)}
-.room-tile.fl-green .floor{background-color:rgba(34,197,94,0.1)}
+.room-tile .floor{position:absolute;inset:0;opacity:0.25;pointer-events:none;
+    background-size:12px 12px;
+    background-image:linear-gradient(rgba(255,255,255,0.06) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.06) 1px,transparent 1px)}
+.room-tile.fl-red .floor{background-color:rgba(196,30,58,0.15)}
+.room-tile.fl-teal .floor{background-color:rgba(45,212,191,0.15)}
+.room-tile.fl-purple .floor{background-color:rgba(123,45,139,0.15)}
+.room-tile.fl-amber .floor{background-color:rgba(245,158,11,0.15)}
+.room-tile.fl-green .floor{background-color:rgba(34,197,94,0.12)}
 
 /* Room header: name + LV badge + status dot */
-.room-tile .rt-header{display:flex;align-items:center;gap:0.4rem;padding:4px 8px;position:relative;z-index:3}
-.room-tile .rt-name{font-family:var(--font-heading);font-size:0.6rem;font-weight:700;letter-spacing:2px;text-transform:uppercase}
-.room-tile .rt-lv{font-size:0.45rem;padding:1px 4px;border:1px solid var(--dim2);border-radius:2px;color:var(--dim);font-family:var(--font-heading);letter-spacing:1px}
-.room-tile .rt-dot{width:5px;height:5px;border-radius:50%;background:var(--dim2);margin-left:auto}
+.room-tile .rt-header{display:flex;align-items:center;gap:0.4rem;padding:6px 8px;position:relative;z-index:3;background:rgba(0,0,0,0.4)}
+.room-tile .rt-name{font-family:var(--font-heading);font-size:0.65rem;font-weight:700;letter-spacing:2px;text-transform:uppercase;text-shadow:0 1px 3px rgba(0,0,0,0.8)}
+.room-tile .rt-lv{font-size:0.45rem;padding:1px 5px;border:1px solid var(--dim2);border-radius:2px;color:var(--dim);font-family:var(--font-heading);letter-spacing:1px}
+.room-tile .rt-dot{width:6px;height:6px;border-radius:50%;background:var(--dim2);margin-left:auto}
 .room-tile.active .rt-dot{background:var(--green);box-shadow:0 0 4px var(--green);animation:vdot 1.5s infinite}
 @keyframes vdot{0%,100%{opacity:1}50%{opacity:0.4}}
 
@@ -197,8 +197,8 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 .room-tile .rt-model{position:absolute;bottom:4px;right:6px;font-size:0.4rem;color:var(--dim);font-family:var(--font-code);letter-spacing:0.5px;z-index:3}
 
 /* Furniture items inside rooms */
-.furn{position:absolute;font-size:0.6rem;opacity:0.4;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.5));z-index:2}
-.furn.big{font-size:0.8rem}
+.furn{position:absolute;font-size:0.7rem;opacity:0.6;pointer-events:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,0.7));z-index:2}
+.furn.big{font-size:0.9rem}
 
 /* Room interior themes — cyber identity per room */
 #room-cockpit::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 70% 40%,rgba(196,30,58,0.06) 0%,transparent 60%);pointer-events:none;z-index:1}
@@ -693,21 +693,21 @@ body.mm-mode .mm-exit{display:block}
             <div class="room-tile fl-red" id="room-cockpit" onclick="selectRoom('cockpit')">
                 <div class="floor"></div>
                 <div class="rt-header"><span class="rt-name" style="color:var(--red)">Root Node</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
-                <div class="furn big" style="top:30%;right:8px">🖥️</div><div class="furn" style="bottom:20%;right:15%">📡</div><div class="furn" style="top:50%;right:30%">🎛️</div>
+                <div class="furn big" style="top:30%;right:8px">🔴</div><div class="furn" style="bottom:20%;right:15%">⚡</div><div class="furn" style="top:50%;right:30%">🔑</div>
                 <div class="crew working cr-opus" id="crew-cockpit" style="top:35%;left:25%"><div class="bubble">routing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Root</div></div>
                 <div class="rt-model">opus · orchestrator</div>
             </div>
             <div class="room-tile fl-teal" id="room-scholar" onclick="selectRoom('scholar')">
                 <div class="floor"></div>
                 <div class="rt-header"><span class="rt-name" style="color:var(--teal)">Data Mine</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
-                <div class="furn" style="top:30%;right:8px">📚</div><div class="furn" style="bottom:25%;right:12%">📜</div><div class="furn" style="top:50%;right:30%">🔬</div><div class="furn big" style="bottom:25%;left:8px">🖥️</div>
+                <div class="furn" style="top:30%;right:8px">🗃️</div><div class="furn" style="bottom:25%;right:12%">📡</div><div class="furn" style="top:50%;right:30%">🔍</div><div class="furn big" style="bottom:25%;left:8px">🌐</div>
                 <div class="crew idle cr-scholar" id="crew-scholar" style="top:40%;left:30%"><div class="bubble">scraping...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Scraper</div></div>
                 <div class="rt-model" id="rm-scholar">qwen2.5:7b</div>
             </div>
             <div class="room-tile fl-purple" id="room-oracle" onclick="selectRoom('oracle')">
                 <div class="floor"></div>
                 <div class="rt-header"><span class="rt-name" style="color:var(--purple)">Deep Web</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
-                <div class="furn" style="top:30%;right:10px">🌐</div><div class="furn" style="top:50%;right:25%">🔮</div><div class="furn big" style="bottom:25%;right:8px">💻</div>
+                <div class="furn" style="top:30%;right:10px">🕳️</div><div class="furn" style="top:50%;right:25%">👁️</div><div class="furn big" style="bottom:25%;right:8px">🔐</div>
                 <div class="crew idle cr-oracle" id="crew-oracle" style="top:40%;left:30%"><div class="bubble">analyzing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Proxy</div></div>
                 <div class="rt-model" id="rm-oracle">llama3.1:8b</div>
             </div>
@@ -716,21 +716,21 @@ body.mm-mode .mm-exit{display:block}
             <div class="room-tile fl-green" id="room-code_team" onclick="selectRoom('code_team')">
                 <div class="floor"></div>
                 <div class="rt-header"><span class="rt-name" style="color:var(--green)">Compiler</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
-                <div class="furn big" style="top:30%;right:8px">🖥️</div><div class="furn big" style="bottom:25%;right:8px">🖥️</div><div class="furn" style="top:50%;left:8px">⚡</div>
+                <div class="furn big" style="top:30%;right:8px">💉</div><div class="furn big" style="bottom:25%;right:8px">🧬</div><div class="furn" style="top:50%;left:8px">⚡</div>
                 <div class="crew idle cr-opus" id="crew-code_opus" style="top:30%;left:20%"><div class="bubble">compiling...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Payload</div></div>
                 <div class="rt-model">opus + codex</div>
             </div>
             <div class="room-tile fl-red" id="room-ops" onclick="selectRoom('ops')" style="border-color:rgba(196,30,58,0.25)">
                 <div class="floor"></div>
                 <div class="rt-header"><span class="rt-name" style="color:var(--red)">Backbone</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
-                <div class="furn big" style="top:25%;left:10px">🖥️</div><div class="furn big" style="top:25%;right:10px">🖥️</div><div class="furn" style="bottom:25%;left:50%;transform:translateX(-50%)">📊</div>
+                <div class="furn big" style="top:25%;left:10px">📶</div><div class="furn big" style="top:25%;right:10px">🔄</div><div class="furn" style="bottom:25%;left:50%;transform:translateX(-50%)">🕸️</div>
                 <div class="crew idle cr-router" id="crew-router" style="top:40%;left:35%"><div class="bubble">routing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Router</div></div>
                 <div class="rt-model" style="color:var(--dim)">hub · router</div>
             </div>
             <div class="room-tile fl-amber" id="room-automator" onclick="selectRoom('automator')">
                 <div class="floor"></div>
                 <div class="rt-header"><span class="rt-name" style="color:var(--amber)">Bot Net</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
-                <div class="furn big" style="top:30%;right:8px">⚙️</div><div class="furn" style="bottom:25%;right:12%">🔧</div><div class="furn big" style="bottom:25%;left:8px">💻</div>
+                <div class="furn big" style="top:30%;right:8px">🤖</div><div class="furn" style="bottom:25%;right:12%">⏱️</div><div class="furn big" style="bottom:25%;left:8px">🔗</div>
                 <div class="crew idle cr-auto" id="crew-automator" style="top:40%;left:30%"><div class="bubble">executing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Cron</div></div>
                 <div class="rt-model" id="rm-automator">phi3</div>
             </div>
@@ -739,20 +739,20 @@ body.mm-mode .mm-exit{display:block}
             <div class="room-tile fl-amber" id="room-warroom" onclick="selectRoom('warroom')" style="border-color:rgba(245,158,11,0.2)">
                 <div class="floor"></div>
                 <div class="rt-header"><span class="rt-name" style="color:var(--amber)">Dark Room</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
-                <div class="furn big" style="top:50%;left:50%;transform:translate(-50%,-50%)">🕸️</div><div class="furn" style="top:25%;left:10px">🗡️</div><div class="furn" style="top:25%;right:10px">🛡️</div><div class="furn" style="bottom:20%;left:10px">📋</div><div class="furn" style="bottom:20%;right:10px">⚔️</div>
+                <div class="furn big" style="top:50%;left:50%;transform:translate(-50%,-50%)">🕸️</div><div class="furn" style="top:25%;left:10px">💀</div><div class="furn" style="top:25%;right:10px">🛡️</div><div class="furn" style="bottom:20%;left:10px">🎯</div><div class="furn" style="bottom:20%;right:10px">☠️</div>
                 <div class="rt-model" style="color:var(--dim)">all spiders · council</div>
             </div>
             <div class="room-tile fl-green" id="room-money_maker" onclick="selectRoom('money_maker');go('vault')" style="cursor:pointer;border-color:rgba(34,197,94,0.2)">
                 <div class="floor" style="background-color:rgba(34,197,94,0.08)"></div>
                 <div class="rt-header"><span class="rt-name" style="color:var(--green)">The Vault</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
-                <div class="furn big" style="top:30%;right:8px">💰</div><div class="furn" style="bottom:25%;left:10px">📈</div><div class="furn" style="top:50%;left:30%">💎</div>
+                <div class="furn big" style="top:30%;right:8px">💰</div><div class="furn" style="bottom:25%;left:10px">📈</div><div class="furn" style="top:50%;left:30%">🏦</div>
                 <div class="crew idle cr-money" id="crew-money_maker" style="top:35%;left:25%"><div class="bubble">analyzing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Wolf 🐺</div></div>
                 <div class="rt-model" id="rm-money_maker">deepseek-r1:7b</div>
             </div>
             <div class="room-tile fl-red" id="room-lab" onclick="selectRoom('lab')" style="border-color:rgba(255,107,107,0.2)">
                 <div class="floor"></div>
                 <div class="rt-header"><span class="rt-name" style="color:#ff6b6b">Zero Day</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
-                <div class="furn" style="top:30%;right:8px">🧪</div><div class="furn" style="bottom:25%;left:8px">🔬</div><div class="furn" style="top:50%;left:30%">📊</div>
+                <div class="furn" style="top:30%;right:8px">💣</div><div class="furn" style="bottom:25%;left:8px">🧬</div><div class="furn" style="top:50%;left:30%">⚠️</div>
                 <div class="crew idle cr-opus" id="crew-lab" style="top:40%;left:30%"><div class="bubble">testing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Zero</div></div>
                 <div class="rt-model" id="rm-lab">deepseek-r1:7b</div>
             </div>

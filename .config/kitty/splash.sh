@@ -30,6 +30,6 @@ echo -e "${RED}      ╲╱${WHITE}●${NC} ${WHITE}●${RED}╲╱${NC}       $
 echo -e "${RED}      ╱╲${WHITE}●${NC} ${WHITE}●${RED}╱╲${NC}       ${YELLOW}LLM${NC}  ${OLLAMA_MODELS} models loaded"
 echo -e "${RED}     ╱   ╲${WHITE}●${RED}╱   ╲${NC}      ${GREEN}WEB${NC}  spider.Web ${SPIDER_STATUS}"
 echo -e "${RED}    ╱     ╱ ╲     ╲${NC}"
-echo -e "${RED}         ╱   ╲${NC}          ${DIM}spider.Web // スパイダーウェブ${NC}"
+echo -e "${RED}         ╱   ╲${NC}          ${DIM}spider.Web // 蜘蛛の巣${NC}"
 echo -e "${RED}        ╱     ╲${NC}"
 echo -e ""
