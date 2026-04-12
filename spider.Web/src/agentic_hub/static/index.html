@@ -630,7 +630,7 @@ body.mm-mode .mm-exit{display:block}
     <div class="n-jp">スパイダーウェブ</div>
     <div class="n-tabs">
         <div class="n-tab active" data-t="bridge" onclick="go('bridge')">Backbone</div>
-        <div class="n-tab" data-t="vault" onclick="go('vault')">Wirefang's Hoard</div>
+        <div class="n-tab" data-t="vault" onclick="go('vault')">Malware Mint</div>
         <div class="n-tab" data-t="workflows" onclick="go('workflows')">Workflows</div>
         <div class="n-tab" data-t="settings" onclick="go('settings')">Settings</div>
     </div>
@@ -824,7 +824,7 @@ body.mm-mode .mm-exit{display:block}
     </div>
 </div>
 
-<!-- ===== WOLF'S HOARD — Treasury Dashboard ===== -->
+<!-- ===== MALWARE MINT — Wirefang's Financial Operations ===== -->
 <div class="view" id="v-vault">
     <div class="vault-web" id="vault-web-container">
         <canvas id="vault-canvas"></canvas>
@@ -1320,7 +1320,7 @@ function swapTopBar(view){
 
 // Room grid layout — replaces old hull positioning
 const ROOM_ORDER=['cockpit','scholar','oracle','code_team','ops','automator','warroom','money_maker','lab'];
-const ROOM_NAMES={cockpit:'Root Node',scholar:'Data Mine',oracle:'Deep Web',code_team:'Compiler',ops:'Backbone',automator:'Bot Net',warroom:'Dark Room',money_maker:'Wirefang\u0027s Hoard',lab:'Zero Day'};
+const ROOM_NAMES={cockpit:'Root Node',scholar:'Data Mine',oracle:'Deep Web',code_team:'Compiler',ops:'Backbone',automator:'Bot Net',warroom:'Dark Room',money_maker:'Malware Mint',lab:'Zero Day'};
 const SPIDER_NAMES={cockpit:'Root',scholar:'Scraper',oracle:'Proxy',code_team:'Payload',ops:'Router',automator:'Cron',money_maker:'Wirefang',warroom:'Exploit',lab:'Zero'};
 const CONNS=[['cockpit','scholar'],['cockpit','code_team'],['scholar','oracle'],['scholar','ops'],['oracle','ops'],['code_team','ops'],['ops','automator'],['ops','warroom'],['ops','money_maker'],['warroom','money_maker'],['automator','lab'],['money_maker','lab']];
 let selectedRoom=null;
@@ -2359,7 +2359,7 @@ function drawSpider(x,y,color,id,isActive,scale){
     _ctx.textAlign='center';_ctx.fillText(name,bx,y+s*1.3+tagH*0.72);_ctx.textAlign='left';
 }
 
-// Wolf — prowling side-profile predator for money_maker (Wirefang's Hoard)
+// Wirefang — prowling side-profile predator for money_maker (Malware Mint)
 function drawWolf(x,y,color,isActive,s,phase){
     const gold='#daa520';const darkGold='#b8860b';
     const prowl=Math.sin(phase*1.2)*s*0.03; // subtle prowling sway
@@ -3305,8 +3305,8 @@ function enterMoneyMakerMode(){
     if(room)room.classList.add('active');
     const ci=document.getElementById('chat-in');
     if(ci){ci.placeholder='💰 Ask Money Maker...';ci.focus()}
-    addTeamMsg('money_maker','User entered Wirefang\'s Hoard. Only Money Maker\'s team responds.');
-    // Navigate to Wirefang's Hoard tab in dashboard mode
+    addTeamMsg('money_maker','User entered the Malware Mint. Only Wirefang\'s team responds.');
+    // Navigate to Malware Mint tab in dashboard mode
     go('vault');
 }
 function exitMoneyMakerMode(){
@@ -3316,7 +3316,7 @@ function exitMoneyMakerMode(){
     if(room)room.classList.remove('active');
     const ci=document.getElementById('chat-in');
     if(ci)ci.placeholder='何でも聞いて...';
-    addTeamMsg('money_maker','User exited Wirefang\'s Hoard. Normal routing resumed.');
+    addTeamMsg('money_maker','User exited the Malware Mint. Normal routing resumed.');
     go('bridge');
 }
 
@@ -4252,7 +4252,7 @@ function drawVaultFrame(){
     ctx.font='bold 11px var(--font-heading)';ctx.fillStyle='rgba(218,165,32,0.35)';ctx.textAlign='left';
     ctx.fillText('THE VAULT',22,30);
     ctx.font='7px var(--font-heading)';ctx.fillStyle='rgba(218,165,32,0.15)';
-    ctx.fillText('WIREFANG\'S HOARD — MONEY NEVER SLEEPS',22,42);
+    ctx.fillText('MALWARE MINT — MONEY NEVER SLEEPS',22,42);
     // Decorative line under title
     ctx.beginPath();ctx.moveTo(22,46);ctx.lineTo(280,46);
     ctx.strokeStyle='rgba(218,165,32,0.08)';ctx.lineWidth=0.5;ctx.stroke();
@@ -5098,7 +5098,7 @@ setTimeout(()=>{
         ['code_team','Payload compiler loaded — Opus+Codex standby'],
         ['automator','Cron scheduler active — 0 jobs queued'],
         ['warroom','Exploit council chamber sealed — awaiting orders'],
-        ['money_maker','Wirefang entering the Hoard — markets monitored'],
+        ['money_maker','Wirefang entering the Malware Mint — markets monitored'],
         ['lab','Zero Day lab online — experiments ready'],
         ['cockpit','All systems nominal — 9 spiders deployed'],
         ['ops','Routing matrix calibrated — awaiting queries'],
