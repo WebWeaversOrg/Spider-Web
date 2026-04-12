@@ -3614,23 +3614,23 @@ function initVaultParticles(){
 function initVaultWebNodes(){
     VAULT_WEB_NODES.length=0;
     const cx=_vaultW/2,cy=_vaultH/2;
-    // Wolf center — BIG (radius 80)
-    VAULT_WEB_NODES.push({id:'wolf',label:'WOLF',x:cx,y:cy,radius:80,color:GOLD,type:'center'});
-    // Markets sub-spider — larger, positioned left
-    VAULT_WEB_NODES.push({id:'markets',label:'MARKETS',x:cx-220,y:cy-60,radius:40,color:'#22c55e',type:'spider',angle:0,baseX:cx-220,baseY:cy-60});
-    // Gambling sub-spider — larger, positioned right
-    VAULT_WEB_NODES.push({id:'gambling',label:'GAMBLING',x:cx+220,y:cy-60,radius:40,color:'#f59e0b',type:'spider',angle:Math.PI,baseX:cx+220,baseY:cy-60});
-    // Account nodes — wider orbit, larger
+    // Wolf center — MASSIVE (radius 110)
+    VAULT_WEB_NODES.push({id:'wolf',label:'WOLF',x:cx,y:cy,radius:110,color:GOLD,type:'center'});
+    // Markets sub-spider — positioned left
+    VAULT_WEB_NODES.push({id:'markets',label:'MARKETS',x:cx-260,y:cy-70,radius:45,color:'#22c55e',type:'spider',angle:0,baseX:cx-260,baseY:cy-70});
+    // Gambling sub-spider — positioned right
+    VAULT_WEB_NODES.push({id:'gambling',label:'GAMBLING',x:cx+260,y:cy-70,radius:45,color:'#f59e0b',type:'spider',angle:Math.PI,baseX:cx+260,baseY:cy-70});
+    // Account nodes — wider orbit, larger, readable
     const acctNames=['Webull','Coinbase','Roth IRA','Chime','CashApp'];
     const acctColors=['#3b82f6','#8b5cf6','#22c55e','#06b6d4','#10b981'];
     const acctIcons=['W','C','R','$','CA'];
     acctNames.forEach((name,i)=>{
         const angle=(i/acctNames.length)*Math.PI*2 - Math.PI/2;
-        const r=200+Math.random()*30;
+        const r=250+Math.random()*30;
         VAULT_WEB_NODES.push({
             id:'acct_'+i,label:name,icon:acctIcons[i],
             x:cx+Math.cos(angle)*r,y:cy+Math.sin(angle)*r+30,
-            radius:24,color:acctColors[i],type:'account',
+            radius:30,color:acctColors[i],type:'account',
             orbitAngle:angle,orbitRadius:r,baseAngle:angle
         });
     });
@@ -3659,6 +3659,44 @@ function drawVaultFrame(){
     bg3.addColorStop(0,'rgba(139,92,16,0.02)');bg3.addColorStop(1,'transparent');
     ctx.fillStyle=bg3;ctx.fillRect(0,0,w,h);
 
+    // ── HEX GRID FLOOR (fills dead space, perspective depth) ──────
+    ctx.save();
+    const hexSize=28;const hexH=hexSize*Math.sqrt(3);
+    ctx.strokeStyle='rgba(218,165,32,0.025)';ctx.lineWidth=0.4;
+    for(let gy=-1;gy<h/hexH+1;gy++){
+        for(let gx=-1;gx<w/(hexSize*3)+1;gx++){
+            const hx=gx*hexSize*3+(gy%2?hexSize*1.5:0);
+            const hy=gy*hexH*0.5;
+            const distFromCenter=Math.hypot(hx-cx,hy-cy)/Math.max(w,h);
+            if(distFromCenter>0.55)continue; // fade at edges
+            const a=0.025*(1-distFromCenter*1.5);
+            if(a<=0)continue;
+            ctx.strokeStyle=`rgba(218,165,32,${a})`;
+            ctx.beginPath();
+            for(let s=0;s<6;s++){
+                const sa=s*Math.PI/3;
+                const sx=hx+Math.cos(sa)*hexSize*0.4,sy=hy+Math.sin(sa)*hexSize*0.4;
+                s===0?ctx.moveTo(sx,sy):ctx.lineTo(sx,sy);
+            }
+            ctx.closePath();ctx.stroke();
+        }
+    }
+    ctx.restore();
+
+    // ── EDGE VIGNETTE + CORNER NEBULAE ──────────────────────────
+    // Dark vignette
+    const vig=ctx.createRadialGradient(cx,cy,Math.min(w,h)*0.3,cx,cy,Math.max(w,h)*0.7);
+    vig.addColorStop(0,'transparent');vig.addColorStop(0.7,'rgba(0,0,0,0.2)');vig.addColorStop(1,'rgba(0,0,0,0.5)');
+    ctx.fillStyle=vig;ctx.fillRect(0,0,w,h);
+    // Golden edge glow (horizon effect)
+    const edgeGlow=ctx.createLinearGradient(0,h,0,h-60);
+    edgeGlow.addColorStop(0,'rgba(218,165,32,0.04)');edgeGlow.addColorStop(1,'transparent');
+    ctx.fillStyle=edgeGlow;ctx.fillRect(0,0,w,h);
+    // Top edge glow
+    const topGlow=ctx.createLinearGradient(0,0,0,40);
+    topGlow.addColorStop(0,'rgba(218,165,32,0.03)');topGlow.addColorStop(1,'transparent');
+    ctx.fillStyle=topGlow;ctx.fillRect(0,0,w,h);
+
     // ── CONCENTRIC WEB RINGS (10 rings, spiral web pattern) ─────
     for(let i=1;i<=10;i++){
         const r=i*35+10;
@@ -3682,18 +3720,22 @@ function drawVaultFrame(){
         ctx.strokeStyle=`rgba(218,165,32,${bright})`;ctx.lineWidth=0.4;ctx.stroke();
     }
 
-    // ── SPIRAL WEB STRANDS (golden spider web) ──────────────────
-    for(let ring=0;ring<5;ring++){
-        const baseR=60+ring*50;
+    // ── SPIRAL WEB STRANDS (golden spider web — 8 rings, thicker) ──
+    for(let ring=0;ring<8;ring++){
+        const baseR=50+ring*40;
         ctx.beginPath();
-        for(let a=0;a<=Math.PI*2;a+=0.05){
-            const wobble=Math.sin(a*6+ring)*3+Math.sin(_vaultTime+ring)*2;
+        for(let a=0;a<=Math.PI*2;a+=0.04){
+            const wobble=Math.sin(a*8+ring*0.5)*4+Math.sin(_vaultTime*0.8+ring)*3;
             const r=baseR+wobble;
             const x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;
             a===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
         }
         ctx.closePath();
-        ctx.strokeStyle=`rgba(218,165,32,${0.06-ring*0.008})`;ctx.lineWidth=0.8;ctx.stroke();
+        const ringAlpha=0.08-ring*0.007;
+        // Glow
+        ctx.strokeStyle=`rgba(218,165,32,${ringAlpha*0.4})`;ctx.lineWidth=4;ctx.stroke();
+        // Core
+        ctx.strokeStyle=`rgba(218,165,32,${ringAlpha})`;ctx.lineWidth=1;ctx.stroke();
     }
 
     // ── PARTICLES (350 golden dust) ─────────────────────────────
@@ -3728,15 +3770,15 @@ function drawVaultFrame(){
         const dist=Math.hypot(dx,dy);
         const midX=(wolf.x+node.x)/2+Math.sin(_vaultTime+i)*15;
         const midY=(wolf.y+node.y)/2+Math.cos(_vaultTime*0.7+i)*10;
-        // Outer glow strand
+        // Outer glow strand (THICK)
         ctx.beginPath();ctx.moveTo(wolf.x,wolf.y);ctx.quadraticCurveTo(midX,midY,node.x,node.y);
-        ctx.strokeStyle=`rgba(218,165,32,${0.08*pulse})`;ctx.lineWidth=8;ctx.stroke();
+        ctx.strokeStyle=`rgba(218,165,32,${0.1*pulse})`;ctx.lineWidth=14;ctx.stroke();
         // Mid glow
         ctx.beginPath();ctx.moveTo(wolf.x,wolf.y);ctx.quadraticCurveTo(midX,midY,node.x,node.y);
-        ctx.strokeStyle=`rgba(218,165,32,${0.15*pulse})`;ctx.lineWidth=3;ctx.stroke();
+        ctx.strokeStyle=`rgba(218,165,32,${0.2*pulse})`;ctx.lineWidth=5;ctx.stroke();
         // Core strand
         ctx.beginPath();ctx.moveTo(wolf.x,wolf.y);ctx.quadraticCurveTo(midX,midY,node.x,node.y);
-        ctx.strokeStyle=`rgba(218,165,32,${0.35*pulse})`;ctx.lineWidth=1.2;ctx.stroke();
+        ctx.strokeStyle=`rgba(218,165,32,${0.45*pulse})`;ctx.lineWidth=1.8;ctx.stroke();
         // Data dots flowing along strand
         for(let d=0;d<3;d++){
             const t=((_vaultTime*0.5+d*0.33+i*0.15)%1);
@@ -3753,10 +3795,14 @@ function drawVaultFrame(){
         for(let j=i+1;j<VAULT_WEB_NODES.length;j++){
             const n1=VAULT_WEB_NODES[i],n2=VAULT_WEB_NODES[j];
             const dist=Math.hypot(n2.x-n1.x,n2.y-n1.y);
-            if(dist<350){
-                const a=0.04*(1-dist/350);
+            if(dist<400){
+                const a=0.07*(1-dist/400);
+                // Cross glow
                 ctx.beginPath();ctx.moveTo(n1.x,n1.y);ctx.lineTo(n2.x,n2.y);
-                ctx.strokeStyle=`rgba(218,165,32,${a})`;ctx.lineWidth=0.5;ctx.stroke();
+                ctx.strokeStyle=`rgba(218,165,32,${a*0.5})`;ctx.lineWidth=4;ctx.stroke();
+                // Cross core
+                ctx.beginPath();ctx.moveTo(n1.x,n1.y);ctx.lineTo(n2.x,n2.y);
+                ctx.strokeStyle=`rgba(218,165,32,${a})`;ctx.lineWidth=0.8;ctx.stroke();
             }
         }
     }
@@ -3779,6 +3825,33 @@ function drawVaultFrame(){
         ctx.beginPath();ctx.arc(x,y,mp.size+4,0,Math.PI*2);
         ctx.fillStyle=`rgba(218,165,32,${mp.glow*0.12})`;ctx.fill();
     });
+
+    // ── FLOATING DATA (ticker symbols, amounts drifting through web) ──
+    const dataTexts=['SPY','QQQ','BTC','ETH','NVDA','AAPL','$420','$69','$1337','+2.4%','-0.8%','+11.2%','HODL','BUY','SELL','$$$','APY 5.2%','P&L +$34'];
+    for(let d=0;d<14;d++){
+        const dt=dataTexts[d%dataTexts.length];
+        const dx=((d*137+_vaultTime*15)%(w+100))-50;
+        const dy=((d*97+_vaultTime*8+d*50)%(h+60))-30;
+        const da=0.06+Math.sin(_vaultTime*0.5+d)*0.03;
+        ctx.font='bold 7px var(--font-code)';
+        ctx.fillStyle=dt.includes('+')?`rgba(34,197,94,${da})`:dt.includes('-')?`rgba(239,68,68,${da})`:`rgba(218,165,32,${da})`;
+        ctx.textAlign='center';ctx.fillText(dt,dx,dy);
+    }
+
+    // ── CIRCUIT TRACES (fills corners) ──────────────────────────
+    ctx.strokeStyle='rgba(218,165,32,0.02)';ctx.lineWidth=0.5;
+    for(let c=0;c<8;c++){
+        const sx=Math.random()>0.5?Math.random()*150:w-Math.random()*150;
+        const sy=Math.random()>0.5?Math.random()*100:h-Math.random()*100;
+        ctx.beginPath();ctx.moveTo(sx,sy);
+        for(let s=0;s<4;s++){
+            const dir=Math.floor(Math.random()*4);
+            const len=20+Math.random()*40;
+            if(dir===0)ctx.lineTo(sx+len,sy);else if(dir===1)ctx.lineTo(sx,sy+len);
+            else if(dir===2)ctx.lineTo(sx-len,sy);else ctx.lineTo(sx,sy-len);
+        }
+        ctx.stroke();
+    }
 
     // ── NODES ───────────────────────────────────────────────────
     VAULT_WEB_NODES.forEach((node,i)=>{
