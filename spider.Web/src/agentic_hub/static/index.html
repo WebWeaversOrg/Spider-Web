@@ -1385,40 +1385,40 @@ function resizeCanvas(){
 }
 
 function renderLoop(){
-    if(!_ctx)return;
+    if(!_ctx||!_cw||!_ch)return requestAnimationFrame(renderLoop);
     _animFrame++;
-    _ctx.clearRect(0,0,_cw,_ch);
-    // Background grid
-    drawBackground();
-    // Connection lines
-    drawConnections();
-    // Rooms
-    const gap=8,pad=12;
-    const cols=3,rows=3;
-    const rw=(_cw-pad*2-gap*(cols-1))/cols;
-    const rh=(_ch-pad*2-gap*(rows-1))/rows;
-    for(const[id,row,col]of ROOM_GRID_POS){
-        const x=pad+col*(rw+gap), y=pad+row*(rh+gap);
-        _roomRects[id]={x,y,w:rw,h:rh};
-        drawRoom(id,x,y,rw,rh);
-    }
+    try{
+        _ctx.clearRect(0,0,_cw,_ch);
+        drawBackground();
+        drawConnections();
+        const gap=10,pad=14;
+        const cols=3,rows=3;
+        const rw=Math.max(50,(_cw-pad*2-gap*(cols-1))/cols);
+        const rh=Math.max(50,(_ch-pad*2-gap*(rows-1))/rows);
+        for(const[id,row,col]of ROOM_GRID_POS){
+            const x=pad+col*(rw+gap), y=pad+row*(rh+gap);
+            _roomRects[id]={x,y,w:rw,h:rh};
+            drawRoom(id,x,y,rw,rh);
+        }
+    }catch(e){console.error('renderLoop:',e.message,e.stack?.split('\n')[1])}
     requestAnimationFrame(renderLoop);
 }
 
 function drawBackground(){
-    // Subtle grid
-    _ctx.strokeStyle='rgba(196,30,58,0.04)';
-    _ctx.lineWidth=0.5;
-    for(let x=0;x<_cw;x+=30){_ctx.beginPath();_ctx.moveTo(x,0);_ctx.lineTo(x,_ch);_ctx.stroke()}
-    for(let y=0;y<_ch;y+=30){_ctx.beginPath();_ctx.moveTo(0,y);_ctx.lineTo(_cw,y);_ctx.stroke()}
-    // Floating particles
-    const t=_animFrame*0.02;
-    for(let i=0;i<40;i++){
-        const px=(Math.sin(t+i*1.7)*0.5+0.5)*_cw;
-        const py=(Math.cos(t*0.7+i*2.3)*0.5+0.5)*_ch;
-        const alpha=0.1+Math.sin(t+i)*0.1;
-        _ctx.fillStyle=i%2===0?`rgba(196,30,58,${alpha})`:`rgba(45,212,191,${alpha})`;
-        _ctx.beginPath();_ctx.arc(px,py,1.5,0,Math.PI*2);_ctx.fill();
+    const t=_animFrame*0.015;
+    // Very subtle grid — cyberspace feel
+    _ctx.strokeStyle='rgba(196,30,58,0.025)';_ctx.lineWidth=0.5;
+    for(let x=0;x<_cw;x+=40){_ctx.beginPath();_ctx.moveTo(x,0);_ctx.lineTo(x,_ch);_ctx.stroke()}
+    for(let y=0;y<_ch;y+=40){_ctx.beginPath();_ctx.moveTo(0,y);_ctx.lineTo(_cw,y);_ctx.stroke()}
+    // Floating data particles — depth layers
+    for(let i=0;i<60;i++){
+        const speed=0.3+i*0.05;
+        const px=(Math.sin(t*speed+i*1.7)*0.45+0.5)*_cw;
+        const py=(Math.cos(t*speed*0.6+i*2.3)*0.45+0.5)*_ch;
+        const size=Math.abs(0.8+Math.sin(i*0.8)*0.5);
+        const alpha=0.05+Math.sin(t+i)*0.06;
+        _ctx.fillStyle=i%3===0?`rgba(196,30,58,${alpha})`:i%3===1?`rgba(45,212,191,${alpha})`:`rgba(123,45,139,${alpha})`;
+        _ctx.beginPath();_ctx.arc(px,py,size,0,Math.PI*2);_ctx.fill();
     }
 }
 
@@ -1426,138 +1426,350 @@ function drawConnections(){
     for(const[a,b]of CONNS){
         const ra=_roomRects[a],rb=_roomRects[b];if(!ra||!rb)continue;
         const ax=ra.x+ra.w/2,ay=ra.y+ra.h/2,bx=rb.x+rb.w/2,by=rb.y+rb.h/2;
-        // Glow line
-        _ctx.strokeStyle='rgba(196,30,58,0.06)';_ctx.lineWidth=4;
+        // Glow
+        _ctx.strokeStyle='rgba(196,30,58,0.04)';_ctx.lineWidth=6;
         _ctx.beginPath();_ctx.moveTo(ax,ay);_ctx.lineTo(bx,by);_ctx.stroke();
         // Main line
-        _ctx.strokeStyle='rgba(196,30,58,0.2)';_ctx.lineWidth=1;
+        _ctx.strokeStyle='rgba(196,30,58,0.12)';_ctx.lineWidth=1;
         _ctx.beginPath();_ctx.moveTo(ax,ay);_ctx.lineTo(bx,by);_ctx.stroke();
     }
-    // Flowing particles
+    // Flowing data packets
     for(const p of _particles){
         p.t+=p.speed;if(p.t>1)p.t-=1;
         const ra=_roomRects[p.a],rb=_roomRects[p.b];if(!ra||!rb)continue;
         const px=ra.x+ra.w/2+(rb.x+rb.w/2-ra.x-ra.w/2)*p.t;
         const py=ra.y+ra.h/2+(rb.y+rb.h/2-ra.y-ra.h/2)*p.t;
-        _ctx.fillStyle='rgba(45,212,191,0.7)';
-        _ctx.beginPath();_ctx.arc(px,py,2,0,Math.PI*2);_ctx.fill();
-        _ctx.fillStyle='rgba(45,212,191,0.2)';
-        _ctx.beginPath();_ctx.arc(px,py,4,0,Math.PI*2);_ctx.fill();
+        // Outer glow
+        _ctx.fillStyle='rgba(45,212,191,0.15)';
+        _ctx.beginPath();_ctx.arc(px,py,5,0,Math.PI*2);_ctx.fill();
+        // Core
+        _ctx.fillStyle='rgba(45,212,191,0.8)';
+        _ctx.beginPath();_ctx.arc(px,py,1.5,0,Math.PI*2);_ctx.fill();
     }
 }
+
+// Per-room interior drawing functions
+const ROOM_INTERIORS={
+    cockpit(ctx,x,y,w,h,t){
+        // Radar sweep
+        const cx=x+w*0.75,cy=y+h*0.5;
+        ctx.strokeStyle='rgba(196,30,58,0.08)';ctx.lineWidth=0.5;
+        for(let r=10;r<40;r+=12){ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke()}
+        const angle=t*0.03;
+        ctx.strokeStyle='rgba(196,30,58,0.25)';ctx.lineWidth=1;
+        ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(angle)*35,cy+Math.sin(angle)*35);ctx.stroke();
+    },
+    scholar(ctx,x,y,w,h,t){
+        // Data streams — vertical lines scrolling down
+        ctx.save();ctx.beginPath();roundRect(x,y,w,h,4,false,false);ctx.clip();
+        for(let i=0;i<6;i++){
+            const sx=x+w*0.55+i*14;
+            for(let j=0;j<8;j++){
+                const sy=((t*2+j*20+i*7)%h)+y;
+                const alpha=0.05+Math.sin(t*0.05+i+j)*0.04;
+                ctx.fillStyle=`rgba(45,212,191,${alpha})`;
+                ctx.fillRect(sx,sy,8,3);
+            }
+        }
+        ctx.restore();
+    },
+    oracle(ctx,x,y,w,h,t){
+        // Pulsing orb
+        const cx=x+w*0.7,cy=y+h*0.55;
+        const pulse=Math.sin(t*0.04)*5;
+        const grad=ctx.createRadialGradient(cx,cy,0,cx,cy,20+pulse);
+        grad.addColorStop(0,'rgba(123,45,139,0.2)');grad.addColorStop(1,'rgba(123,45,139,0)');
+        ctx.fillStyle=grad;ctx.beginPath();ctx.arc(cx,cy,25+pulse,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle='rgba(123,45,139,0.3)';ctx.beginPath();ctx.arc(cx,cy,4,0,Math.PI*2);ctx.fill();
+    },
+    code_team(ctx,x,y,w,h,t){
+        // Binary rain columns
+        ctx.save();ctx.beginPath();roundRect(x,y,w,h,4,false,false);ctx.clip();
+        ctx.font='7px "JetBrains Mono",monospace';
+        for(let i=0;i<4;i++){
+            const sx=x+w*0.6+i*16;
+            for(let j=0;j<6;j++){
+                const sy=((t*1.5+j*14+i*11)%h)+y;
+                ctx.fillStyle=`rgba(34,197,94,${0.06+Math.sin(t*0.03+i+j)*0.04})`;
+                ctx.fillText(Math.random()>0.5?'1':'0',sx,sy);
+            }
+        }
+        ctx.restore();
+    },
+    ops(ctx,x,y,w,h,t){
+        // Central web pattern — pulsing rings
+        const cx=x+w*0.5,cy=y+h*0.55;
+        for(let r=8;r<35;r+=10){
+            const alpha=0.04+Math.sin(t*0.03+r*0.1)*0.03;
+            ctx.strokeStyle=`rgba(196,30,58,${alpha})`;ctx.lineWidth=0.5;
+            ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.stroke();
+        }
+        // Radial lines
+        for(let a=0;a<8;a++){
+            const angle=a*Math.PI/4+t*0.005;
+            ctx.strokeStyle='rgba(196,30,58,0.06)';ctx.lineWidth=0.5;
+            ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(angle)*35,cy+Math.sin(angle)*35);ctx.stroke();
+        }
+    },
+    automator(ctx,x,y,w,h,t){
+        // Gear teeth animation
+        const cx=x+w*0.72,cy=y+h*0.5;
+        const teeth=8;const r=15;
+        ctx.strokeStyle='rgba(245,158,11,0.1)';ctx.lineWidth=1;
+        ctx.beginPath();
+        for(let i=0;i<=teeth;i++){
+            const a=(i/teeth)*Math.PI*2+t*0.02;
+            const ir=r-3,or=r+3;
+            const ri=i%2===0?or:ir;
+            ctx.lineTo(cx+Math.cos(a)*ri,cy+Math.sin(a)*ri);
+        }
+        ctx.closePath();ctx.stroke();
+    },
+    warroom(ctx,x,y,w,h,t){
+        // Hex grid pattern
+        ctx.save();ctx.beginPath();roundRect(x,y,w,h,4,false,false);ctx.clip();
+        const hexR=12;const cols=Math.ceil(w/(hexR*1.8)),rows=Math.ceil(h/(hexR*1.6));
+        for(let r=0;r<rows;r++){
+            for(let c=0;c<cols;c++){
+                const hx=x+c*hexR*1.8+(r%2)*hexR*0.9+10;
+                const hy=y+r*hexR*1.6+15;
+                ctx.strokeStyle=`rgba(245,158,11,${0.03+Math.sin(t*0.02+r+c)*0.02})`;ctx.lineWidth=0.5;
+                ctx.beginPath();
+                for(let i=0;i<6;i++){const a=i*Math.PI/3;ctx.lineTo(hx+Math.cos(a)*hexR*0.4,hy+Math.sin(a)*hexR*0.4)}
+                ctx.closePath();ctx.stroke();
+            }
+        }
+        ctx.restore();
+    },
+    money_maker(ctx,x,y,w,h,t){
+        // Gold vault bars — horizontal
+        for(let i=0;i<5;i++){
+            const by=y+h*0.35+i*12;
+            const alpha=0.04+Math.sin(t*0.03+i)*0.03;
+            ctx.fillStyle=`rgba(218,165,32,${alpha})`;
+            ctx.fillRect(x+w*0.55,by,w*0.35,4);
+        }
+    },
+    lab(ctx,x,y,w,h,t){
+        // Bubbling particles
+        for(let i=0;i<8;i++){
+            const bx=x+w*0.55+Math.sin(i*1.3)*w*0.25;
+            const by=y+h-10-((t*0.8+i*15)%(h*0.6));
+            const alpha=0.06+Math.sin(t*0.04+i)*0.04;
+            const size=1.5+Math.sin(i)*1;
+            ctx.fillStyle=`rgba(255,107,107,${alpha})`;
+            ctx.beginPath();ctx.arc(bx,by,size,0,Math.PI*2);ctx.fill();
+        }
+    }
+};
 
 function drawRoom(id,x,y,w,h){
     const color=ROOM_COLORS[id]||'#c41e3a';
     const isSelected=selectedRoom===id;
     const isActive=_spiderStates[id]?.active;
-    // Room background
-    _ctx.fillStyle='rgba(12,12,18,0.95)';
-    roundRect(x,y,w,h,4,true,false);
-    // Floor grid
-    _ctx.strokeStyle=color.replace(')',',0.08)').replace('rgb','rgba').replace('#','');
-    // Simple color parse for floor
-    _ctx.save();_ctx.globalAlpha=0.15;
-    _ctx.fillStyle=color;
-    roundRect(x,y,w,h,4,true,false);
+    const t=_animFrame;
+
+    _ctx.save();
+
+    // Room background — dark base
+    _ctx.fillStyle='#0a0a10';
+    roundRect(x,y,w,h,5,true,false);
+
+    // Subtle color tint — NOT saturated
+    _ctx.save();_ctx.globalAlpha=0.06;_ctx.fillStyle=color;
+    roundRect(x,y,w,h,5,true,false);_ctx.restore();
+
+    // Vignette — darker edges for depth
+    const vg=_ctx.createRadialGradient(x+w/2,y+h/2,Math.min(w,h)*0.2,x+w/2,y+h/2,Math.max(w,h)*0.7);
+    vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,0.4)');
+    _ctx.fillStyle=vg;roundRect(x,y,w,h,5,true,false);
+
+    // Floor grid — very subtle
+    _ctx.save();_ctx.beginPath();roundRect(x,y,w,h,5,false,false);_ctx.clip();
+    _ctx.strokeStyle='rgba(255,255,255,0.02)';_ctx.lineWidth=0.5;
+    for(let gx=x;gx<x+w;gx+=16){_ctx.beginPath();_ctx.moveTo(gx,y);_ctx.lineTo(gx,y+h);_ctx.stroke()}
+    for(let gy=y;gy<y+h;gy+=16){_ctx.beginPath();_ctx.moveTo(x,gy);_ctx.lineTo(x+w,gy);_ctx.stroke()}
+
+    // Room-specific interior
+    if(ROOM_INTERIORS[id])ROOM_INTERIORS[id](_ctx,x,y,w,h,t);
+
     _ctx.restore();
-    // Floor grid lines
-    _ctx.strokeStyle='rgba(255,255,255,0.03)';_ctx.lineWidth=0.5;
-    _ctx.save();_ctx.beginPath();roundRect(x,y,w,h,4,false,false);_ctx.clip();
-    for(let gx=x;gx<x+w;gx+=12){_ctx.beginPath();_ctx.moveTo(gx,y);_ctx.lineTo(gx,y+h);_ctx.stroke()}
-    for(let gy=y;gy<y+h;gy+=12){_ctx.beginPath();_ctx.moveTo(x,gy);_ctx.lineTo(x+w,gy);_ctx.stroke()}
-    _ctx.restore();
+
     // Border
-    _ctx.strokeStyle=isSelected?'rgba(255,255,255,0.4)':isActive?'rgba(34,197,94,0.5)':`${color}40`;
+    const borderAlpha=isSelected?0.5:isActive?0.4:0.15;
+    const borderColor=isSelected?'rgba(255,255,255,'+borderAlpha+')':isActive?'rgba(34,197,94,'+borderAlpha+')':color;
+    _ctx.strokeStyle=isSelected||isActive?borderColor:color+'26';
     _ctx.lineWidth=isSelected?2:1;
-    roundRect(x,y,w,h,4,false,true);
-    // Selection glow
-    if(isSelected){_ctx.shadowColor='rgba(255,255,255,0.15)';_ctx.shadowBlur=12;roundRect(x,y,w,h,4,false,true);_ctx.shadowBlur=0}
-    // Header bar
-    _ctx.fillStyle='rgba(0,0,0,0.5)';
-    _ctx.fillRect(x,y,w,22);
-    // Room name
-    _ctx.fillStyle=color;_ctx.font='bold 10px "Space Grotesk",sans-serif';
-    _ctx.fillText((ROOM_NAMES[id]||id).toUpperCase(),x+8,y+15);
-    // LV badge
-    _ctx.fillStyle='rgba(255,255,255,0.3)';_ctx.font='8px "Space Grotesk",sans-serif';
-    _ctx.fillText('LV.1',x+w-30,y+14);
-    // Status dot
+    roundRect(x,y,w,h,5,false,true);
+
+    // Active glow on border
     if(isActive){
-        _ctx.fillStyle='#22c55e';_ctx.beginPath();_ctx.arc(x+w-8,y+11,3,0,Math.PI*2);_ctx.fill();
-        _ctx.fillStyle='rgba(34,197,94,0.3)';_ctx.beginPath();_ctx.arc(x+w-8,y+11,5,0,Math.PI*2);_ctx.fill();
-    }else{
-        _ctx.fillStyle='#333';_ctx.beginPath();_ctx.arc(x+w-8,y+11,3,0,Math.PI*2);_ctx.fill();
+        _ctx.shadowColor='rgba(34,197,94,0.3)';_ctx.shadowBlur=15;
+        _ctx.strokeStyle='rgba(34,197,94,0.2)';roundRect(x,y,w,h,5,false,true);
+        _ctx.shadowBlur=0;
     }
-    // Spider character
-    if(id!=='warroom'){
-        const sx=x+w*0.35,sy=y+h*0.55;
-        drawSpider(sx,sy,color,id,isActive);
-    }
-    // Model label
-    _ctx.fillStyle='rgba(255,255,255,0.2)';_ctx.font='7px "JetBrains Mono",monospace';
-    const modelText={cockpit:'opus',scholar:'qwen2.5:7b',oracle:'llama3.1:8b',code_team:'opus+codex',ops:'router',automator:'phi3',warroom:'council',money_maker:'deepseek-r1',lab:'deepseek-r1'};
-    _ctx.fillText(modelText[id]||'',x+w-_ctx.measureText(modelText[id]||'').width-6,y+h-6);
-    // Press E hint on selected
     if(isSelected){
-        _ctx.fillStyle='rgba(0,0,0,0.6)';
-        const tw=_ctx.measureText('PRESS E').width+12;
-        _ctx.fillRect(x+w/2-tw/2,y+h/2-8,tw,16);
-        _ctx.fillStyle='rgba(255,255,255,0.7)';_ctx.font='bold 9px "Space Grotesk",sans-serif';
-        _ctx.textAlign='center';_ctx.fillText('PRESS E',x+w/2,y+h/2+4);_ctx.textAlign='left';
+        _ctx.shadowColor='rgba(255,255,255,0.2)';_ctx.shadowBlur=20;
+        roundRect(x,y,w,h,5,false,true);_ctx.shadowBlur=0;
     }
-    // Task counter
-    _ctx.fillStyle='rgba(255,255,255,0.25)';_ctx.font='8px "JetBrains Mono",monospace';
-    _ctx.fillText('⚡0',x+6,y+h-6);
+
+    // Header bar — semi-transparent
+    const hg=_ctx.createLinearGradient(x,y,x,y+24);
+    hg.addColorStop(0,'rgba(0,0,0,0.7)');hg.addColorStop(1,'rgba(0,0,0,0.2)');
+    _ctx.fillStyle=hg;_ctx.fillRect(x+1,y+1,w-2,24);
+
+    // Room name
+    _ctx.fillStyle=color;_ctx.font='bold 11px "Space Grotesk",sans-serif';
+    _ctx.letterSpacing='1px';
+    _ctx.fillText((ROOM_NAMES[id]||id).toUpperCase(),x+10,y+16);
+
+    // LV badge
+    _ctx.fillStyle='rgba(255,255,255,0.25)';_ctx.font='8px "Space Grotesk",sans-serif';
+    _ctx.fillText('LV.1',x+w-32,y+15);
+
+    // Status dot
+    const dotX=x+w-10,dotY=y+12;
+    if(isActive){
+        _ctx.fillStyle='rgba(34,197,94,0.2)';_ctx.beginPath();_ctx.arc(dotX,dotY,6,0,Math.PI*2);_ctx.fill();
+        _ctx.fillStyle='#22c55e';_ctx.beginPath();_ctx.arc(dotX,dotY,3,0,Math.PI*2);_ctx.fill();
+    }else{
+        _ctx.fillStyle='#222';_ctx.beginPath();_ctx.arc(dotX,dotY,3,0,Math.PI*2);_ctx.fill();
+    }
+
+    // Spider character — LARGE, centered
+    const spiderScale=Math.min(w,h)/8;
+    const sx=x+w*0.3,sy=y+h*0.58;
+    drawSpider(sx,sy,color,id,isActive,spiderScale);
+
+    // Model label — bottom right
+    _ctx.fillStyle='rgba(255,255,255,0.15)';_ctx.font='7px "JetBrains Mono",monospace';
+    const modelText={cockpit:'opus',scholar:'qwen2.5:7b',oracle:'llama3.1:8b',code_team:'opus+codex',ops:'router',automator:'phi3',warroom:'council',money_maker:'deepseek-r1',lab:'deepseek-r1'};
+    const mt=modelText[id]||'';
+    _ctx.fillText(mt,x+w-_ctx.measureText(mt).width-8,y+h-8);
+
+    // Task counter — bottom left
+    _ctx.fillStyle='rgba(255,255,255,0.2)';_ctx.font='8px "JetBrains Mono",monospace';
+    _ctx.fillText('⚡ 0',x+8,y+h-8);
+
+    // Press E hint
+    if(isSelected){
+        _ctx.font='bold 10px "Space Grotesk",sans-serif';
+        const hint='PRESS E';const tw=_ctx.measureText(hint).width+16;
+        _ctx.fillStyle='rgba(0,0,0,0.7)';
+        roundRect(x+w/2-tw/2,y+h*0.4-10,tw,20,3,true,false);
+        _ctx.strokeStyle='rgba(255,255,255,0.2)';_ctx.lineWidth=1;
+        roundRect(x+w/2-tw/2,y+h*0.4-10,tw,20,3,false,true);
+        _ctx.fillStyle='rgba(255,255,255,0.8)';
+        _ctx.textAlign='center';_ctx.fillText(hint,x+w/2,y+h*0.4+4);_ctx.textAlign='left';
+    }
+
+    _ctx.restore();
 }
 
-function drawSpider(x,y,color,id,isActive){
-    const phase=_animFrame*0.05;
-    const legSwing=isActive?Math.sin(phase*3)*4:Math.sin(phase)*1.5;
-    const bodySize=8;
-    // Shadow
-    _ctx.fillStyle='rgba(0,0,0,0.3)';
-    _ctx.beginPath();_ctx.ellipse(x,y+bodySize+2,bodySize*1.2,3,0,0,Math.PI*2);_ctx.fill();
-    // Legs — 4 per side
-    _ctx.strokeStyle=color;_ctx.lineWidth=1.5;_ctx.lineCap='round';
-    for(let i=0;i<4;i++){
-        const angle=(i-1.5)*0.4;
-        const len=bodySize+4+i*2;
-        const swing=(i%2===0?legSwing:-legSwing);
-        // Left legs
-        const lx1=x-bodySize*0.5,ly1=y-2+i*3;
-        const lx2=lx1-Math.cos(angle)*len+swing,ly2=ly1+Math.sin(angle)*len*0.5+Math.abs(swing)*0.3;
-        _ctx.beginPath();_ctx.moveTo(lx1,ly1);
-        _ctx.quadraticCurveTo(lx1-len*0.4+swing*0.5,ly1+len*0.2,lx2,ly2);_ctx.stroke();
-        // Right legs
-        const rx1=x+bodySize*0.5,ry1=y-2+i*3;
-        const rx2=rx1+Math.cos(angle)*len-swing,ry2=ry1+Math.sin(angle)*len*0.5+Math.abs(swing)*0.3;
-        _ctx.beginPath();_ctx.moveTo(rx1,ry1);
-        _ctx.quadraticCurveTo(rx1+len*0.4-swing*0.5,ry1+len*0.2,rx2,ry2);_ctx.stroke();
-    }
-    // Body — two segments
-    _ctx.fillStyle=color;
-    // Abdomen (back, larger)
-    _ctx.beginPath();_ctx.ellipse(x,y+4,bodySize*0.7,bodySize*0.9,0,0,Math.PI*2);_ctx.fill();
-    // Cephalothorax (front, smaller)
-    _ctx.beginPath();_ctx.ellipse(x,y-3,bodySize*0.5,bodySize*0.6,0,0,Math.PI*2);_ctx.fill();
-    // Eyes — 4 dots (2 big, 2 small)
-    _ctx.fillStyle='rgba(255,255,255,0.9)';
-    _ctx.beginPath();_ctx.arc(x-3,y-6,2,0,Math.PI*2);_ctx.fill();
-    _ctx.beginPath();_ctx.arc(x+3,y-6,2,0,Math.PI*2);_ctx.fill();
-    _ctx.fillStyle='rgba(255,255,255,0.5)';
-    _ctx.beginPath();_ctx.arc(x-5,y-4,1.2,0,Math.PI*2);_ctx.fill();
-    _ctx.beginPath();_ctx.arc(x+5,y-4,1.2,0,Math.PI*2);_ctx.fill();
-    // Active glow
+function drawSpider(x,y,color,id,isActive,scale){
+    scale=scale||10;
+    const s=Math.max(10,Math.min(scale,20)); // clamp spider size
+    const phase=_animFrame*0.04;
+    const legSwing=isActive?Math.sin(phase*4)*s*0.35:Math.sin(phase)*s*0.1;
+    const breathe=Math.abs(Math.sin(phase*1.5)*s*0.02);
+
+    // Shadow on ground
+    _ctx.fillStyle='rgba(0,0,0,0.25)';
+    _ctx.beginPath();_ctx.ellipse(x,y+s*1.3,s*1.5,s*0.25,0,0,Math.PI*2);_ctx.fill();
+
+    // Active aura
     if(isActive){
-        _ctx.fillStyle=color.replace(')',',0.15)').includes('#')?`${color}25`:color;
-        _ctx.globalAlpha=0.15+Math.sin(phase*2)*0.1;
-        _ctx.beginPath();_ctx.arc(x,y,bodySize*2.5,0,Math.PI*2);_ctx.fill();
-        _ctx.globalAlpha=1;
+        _ctx.save();
+        _ctx.globalAlpha=0.08+Math.sin(phase*2)*0.04;
+        const ag=_ctx.createRadialGradient(x,y,0,x,y,s*3);
+        ag.addColorStop(0,color);ag.addColorStop(1,'transparent');
+        _ctx.fillStyle=ag;_ctx.beginPath();_ctx.arc(x,y,s*3,0,Math.PI*2);_ctx.fill();
+        _ctx.restore();
     }
-    // Name tag
+
+    // Legs — 4 per side, with JOINTS (two segments each)
+    _ctx.strokeStyle=color;_ctx.lineWidth=Math.max(1.5,s*0.15);_ctx.lineCap='round';
+    for(let i=0;i<4;i++){
+        const spreadAngle=(i-1.5)*0.45;
+        const totalLen=s*1.4+i*s*0.15;
+        const swing=(i%2===0?1:-1)*legSwing*(1+i*0.15);
+        const jointRatio=0.5;
+
+        // Left leg
+        const lOx=x-s*0.4,lOy=y-s*0.15+i*s*0.3;
+        const lJx=lOx-Math.cos(spreadAngle)*totalLen*jointRatio+swing*0.6;
+        const lJy=lOy+s*0.3+Math.sin(spreadAngle)*totalLen*0.2;
+        const lEx=lJx-Math.cos(spreadAngle+0.3)*totalLen*(1-jointRatio)+swing;
+        const lEy=lJy+totalLen*0.15+Math.abs(swing)*0.15;
+        _ctx.beginPath();_ctx.moveTo(lOx,lOy);_ctx.lineTo(lJx,lJy);_ctx.lineTo(lEx,lEy);_ctx.stroke();
+        // Foot dot
+        _ctx.fillStyle=color;_ctx.beginPath();_ctx.arc(lEx,lEy,s*0.06,0,Math.PI*2);_ctx.fill();
+
+        // Right leg
+        const rOx=x+s*0.4,rOy=y-s*0.15+i*s*0.3;
+        const rJx=rOx+Math.cos(spreadAngle)*totalLen*jointRatio-swing*0.6;
+        const rJy=rOy+s*0.3+Math.sin(spreadAngle)*totalLen*0.2;
+        const rEx=rJx+Math.cos(spreadAngle+0.3)*totalLen*(1-jointRatio)-swing;
+        const rEy=rJy+totalLen*0.15+Math.abs(swing)*0.15;
+        _ctx.beginPath();_ctx.moveTo(rOx,rOy);_ctx.lineTo(rJx,rJy);_ctx.lineTo(rEx,rEy);_ctx.stroke();
+        _ctx.fillStyle=color;_ctx.beginPath();_ctx.arc(rEx,rEy,s*0.06,0,Math.PI*2);_ctx.fill();
+    }
+
+    // Abdomen (back segment — larger, with markings)
+    const abdR=Math.abs(s*0.65+breathe);
+    const abdGrad=_ctx.createRadialGradient(x-s*0.1,y+s*0.2,0,x,y+s*0.4,abdR);
+    abdGrad.addColorStop(0,color);abdGrad.addColorStop(0.7,color);abdGrad.addColorStop(1,'#000');
+    _ctx.fillStyle=abdGrad;
+    _ctx.beginPath();_ctx.ellipse(x,y+s*0.35,abdR*0.85,abdR,0,0,Math.PI*2);_ctx.fill();
+    // Abdomen markings
+    _ctx.strokeStyle='rgba(0,0,0,0.2)';_ctx.lineWidth=0.5;
+    _ctx.beginPath();_ctx.ellipse(x,y+s*0.25,abdR*0.4,abdR*0.3,0,0,Math.PI*2);_ctx.stroke();
+
+    // Cephalothorax (front segment — smaller)
+    const cephR=Math.abs(s*0.4+breathe);
+    const cephGrad=_ctx.createRadialGradient(x,y-s*0.2,0,x,y-s*0.15,cephR);
+    cephGrad.addColorStop(0,color);cephGrad.addColorStop(1,'#000');
+    _ctx.fillStyle=cephGrad;
+    _ctx.beginPath();_ctx.ellipse(x,y-s*0.2,cephR*0.8,cephR,0,0,Math.PI*2);_ctx.fill();
+
+    // Chelicerae (fangs)
+    _ctx.strokeStyle=color;_ctx.lineWidth=Math.max(1,s*0.08);
+    _ctx.beginPath();_ctx.moveTo(x-s*0.1,y-s*0.55);_ctx.lineTo(x-s*0.15,y-s*0.7);_ctx.stroke();
+    _ctx.beginPath();_ctx.moveTo(x+s*0.1,y-s*0.55);_ctx.lineTo(x+s*0.15,y-s*0.7);_ctx.stroke();
+
+    // Eyes — 2 main (large, bright) + 4 secondary (smaller)
+    const eyeY=y-s*0.4;
+    // Main eyes — glowing
+    _ctx.fillStyle='rgba(255,255,255,0.95)';
+    _ctx.beginPath();_ctx.arc(x-s*0.15,eyeY,s*0.12,0,Math.PI*2);_ctx.fill();
+    _ctx.beginPath();_ctx.arc(x+s*0.15,eyeY,s*0.12,0,Math.PI*2);_ctx.fill();
+    // Pupils
+    _ctx.fillStyle='rgba(0,0,0,0.7)';
+    _ctx.beginPath();_ctx.arc(x-s*0.14,eyeY,s*0.06,0,Math.PI*2);_ctx.fill();
+    _ctx.beginPath();_ctx.arc(x+s*0.14,eyeY,s*0.06,0,Math.PI*2);_ctx.fill();
+    // Secondary eyes
+    _ctx.fillStyle='rgba(255,255,255,0.4)';
+    _ctx.beginPath();_ctx.arc(x-s*0.3,eyeY+s*0.08,s*0.06,0,Math.PI*2);_ctx.fill();
+    _ctx.beginPath();_ctx.arc(x+s*0.3,eyeY+s*0.08,s*0.06,0,Math.PI*2);_ctx.fill();
+    _ctx.fillStyle='rgba(255,255,255,0.25)';
+    _ctx.beginPath();_ctx.arc(x-s*0.35,eyeY+s*0.2,s*0.04,0,Math.PI*2);_ctx.fill();
+    _ctx.beginPath();_ctx.arc(x+s*0.35,eyeY+s*0.2,s*0.04,0,Math.PI*2);_ctx.fill();
+
+    // Eye glow when active
+    if(isActive){
+        _ctx.fillStyle='rgba(255,255,255,0.15)';
+        _ctx.beginPath();_ctx.arc(x-s*0.15,eyeY,s*0.25,0,Math.PI*2);_ctx.fill();
+        _ctx.beginPath();_ctx.arc(x+s*0.15,eyeY,s*0.25,0,Math.PI*2);_ctx.fill();
+    }
+
+    // Name tag with background
     const name=SPIDER_NAMES[id]||id;
-    _ctx.fillStyle='rgba(255,255,255,0.6)';_ctx.font='bold 8px "Space Grotesk",sans-serif';
-    _ctx.textAlign='center';_ctx.fillText(name,x,y+bodySize+14);_ctx.textAlign='left';
+    _ctx.font=`bold ${Math.max(8,s*0.7)}px "Space Grotesk",sans-serif`;
+    const tw=_ctx.measureText(name).width;
+    _ctx.fillStyle='rgba(0,0,0,0.5)';
+    _ctx.fillRect(x-tw/2-4,y+s*1.4,tw+8,Math.max(12,s*0.8));
+    _ctx.fillStyle='rgba(255,255,255,0.7)';
+    _ctx.textAlign='center';_ctx.fillText(name,x,y+s*1.4+Math.max(10,s*0.65));_ctx.textAlign='left';
 }
 
 function roundRect(x,y,w,h,r,fill,stroke){
