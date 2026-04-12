@@ -52,66 +52,94 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 .n-stats .streak{color:var(--amber);font-size:0.75rem;font-weight:600}
 
 /* === LAYOUT === */
-.view{display:none;height:calc(100vh - 44px)}.view.active{display:flex;flex-direction:column}
+.view{display:none;height:calc(100vh - 76px)}.view.active{display:flex;flex-direction:column}
 #v-settings.active{display:block}
 
-/* === METRICS BAR (Factory-style counters) === */
-.metrics-bar{display:flex;align-items:center;gap:1.5rem;padding:0.5rem 1.2rem;background:rgba(4,4,6,0.98);border-bottom:1px solid var(--border);font-family:var(--font-heading);font-size:0.65rem;letter-spacing:1px;text-transform:uppercase;z-index:50;position:relative}
-.metrics-bar::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px;background:linear-gradient(90deg,transparent,var(--red),transparent)}
-.metric{display:flex;align-items:center;gap:0.4rem}
-.metric .m-icon{font-size:0.8rem}
-.metric .m-label{color:var(--dim);font-size:0.5rem}
-.metric .m-val{color:var(--bone);font-weight:700;font-size:0.75rem;font-family:var(--font-heading)}
-.metric .m-val.revenue{color:var(--green);font-size:0.85rem;text-shadow:0 0 8px rgba(34,197,94,0.3)}
-.metric .m-val.active{color:var(--teal)}
-.metric .m-val.trades{color:var(--amber)}
-.metric-sep{width:1px;height:20px;background:var(--border)}
+/* === TOP BAR (Inspo-style status bar) === */
+.top-bar{display:flex;align-items:center;gap:0;padding:0 1rem;height:32px;background:rgba(4,4,6,0.98);border-bottom:1px solid var(--border);font-family:var(--font-heading);font-size:0.6rem;letter-spacing:1px;text-transform:uppercase;z-index:50;position:relative}
+.top-bar::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px;background:linear-gradient(90deg,transparent,var(--red),transparent)}
+.tb-section{display:flex;align-items:center;gap:0.6rem;padding:0 0.8rem}
+.tb-section:not(:last-child){border-right:1px solid var(--border)}
+.tb-day{color:var(--bone);font-weight:600;font-size:0.65rem;white-space:nowrap}
+.tb-day .tb-emoji{font-size:0.7rem;margin-left:0.3rem}
+.tb-speed{display:flex;gap:2px}
+.tb-speed button{background:none;border:1px solid var(--dim2);color:var(--dim);padding:1px 6px;font-size:0.5rem;font-family:var(--font-heading);cursor:pointer;letter-spacing:1px;transition:all 0.2s}
+.tb-speed button:hover{border-color:var(--red);color:var(--bone)}
+.tb-speed button.active{border-color:var(--red);color:var(--red);background:var(--red-dim)}
+.tb-stat{display:flex;align-items:center;gap:0.35rem;white-space:nowrap}
+.tb-stat .tb-icon{font-size:0.7rem}
+.tb-stat .tb-label{color:var(--dim);font-size:0.5rem}
+.tb-stat .tb-val{color:var(--bone);font-weight:700;font-size:0.7rem}
+.tb-stat .tb-val.spiders{color:var(--teal)}
+.tb-stat .tb-val.tasks{color:var(--amber)}
+.tb-stat .tb-val.queries{color:var(--purple);text-shadow:0 0 6px rgba(123,45,139,0.3)}
+.tb-stat .tb-val.revenue{color:var(--green);font-size:0.8rem;text-shadow:0 0 8px rgba(34,197,94,0.3)}
+.tb-stat .tb-val.trades{color:var(--amber)}
+.tb-stat .tb-val.mm-status{color:var(--green)}
 
-/* === BRIDGE (Full-screen command center — no chat) === */
+/* === BACKBONE (Full-screen command center — dark network topology) === */
 #v-bridge.active{display:flex;flex-direction:row}
-.ship-panel{
+
+/* Network topology background */
+.net-panel{
     flex:1;position:relative;overflow:hidden;
-    background:radial-gradient(ellipse at 50% 50%,#0c0c0c,#040404);
+    background:#060608;
 }
-.ship-panel .stars{position:absolute;inset:0}
-.star{position:absolute;width:1.5px;height:1.5px;background:rgba(255,255,255,0.4);border-radius:50%;animation:tw 4s ease-in-out infinite alternate}
-@keyframes tw{0%{opacity:0.1}100%{opacity:0.6}}
+.net-panel .net-grid{position:absolute;inset:0;opacity:0.04;
+    background-size:40px 40px;
+    background-image:linear-gradient(rgba(196,30,58,0.5) 1px,transparent 1px),linear-gradient(90deg,rgba(196,30,58,0.5) 1px,transparent 1px)}
+.net-particle{position:absolute;width:2px;height:2px;background:rgba(196,30,58,0.3);border-radius:50%;animation:netFloat 8s ease-in-out infinite alternate}
+@keyframes netFloat{0%{opacity:0.1;transform:translateY(0)}100%{opacity:0.4;transform:translateY(-20px)}}
 
-/* Ship hull */
-.hull{position:absolute;top:50%;left:45%;transform:translate(-50%,-50%) scale(1.5);width:720px;height:320px}
-.hull-bg{position:absolute;inset:0;background:transparent}
-/* SVG silk strands */
-.corr-svg{position:absolute;inset:0;pointer-events:none;z-index:1}
-.corr-glow{stroke:rgba(196,30,58,0.08);stroke-width:8;stroke-linecap:round;fill:none}
-.corr-main{stroke:rgba(196,30,58,0.5);stroke-width:1.5;fill:none}
-.corr-wall{stroke:rgba(196,30,58,0.15);stroke-width:0.5;fill:none}
-.web-ring{fill:none;stroke:rgba(196,30,58,0.18);stroke-width:0.8}
-.web-radial{stroke:rgba(196,30,58,0.12);stroke-width:0.5;fill:none}
-
-/* Ship rooms */
-.s-room{
-    position:absolute;border:2px solid rgba(196,30,58,0.2);
-    background:rgba(15,15,18,0.85);z-index:2;transition:all 0.3s;overflow:hidden;
+/* 3x3 Room Grid */
+.room-grid{
+    display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);
+    gap:10px;padding:16px;
+    position:relative;z-index:2;width:100%;height:100%;
 }
-.s-room:hover{border-color:rgba(196,30,58,0.4)}
-.s-room.active{border-color:rgba(34,197,94,0.5);box-shadow:0 0 20px rgba(34,197,94,0.05)}
-/* Floor tiles per room */
-.s-room .floor{position:absolute;inset:0;opacity:0.12;pointer-events:none;
-    background-size:16px 16px;
-    background-image:linear-gradient(rgba(255,255,255,0.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.05) 1px,transparent 1px)}
-.s-room.fl-teal .floor{background-color:rgba(45,212,191,0.15)}
-.s-room.fl-purple .floor{background-color:rgba(123,45,139,0.15)}
-.s-room.fl-amber .floor{background-color:rgba(245,158,11,0.15)}
-.s-room.fl-red .floor{background-color:rgba(196,30,58,0.15)}
-.s-room.fl-green .floor{background-color:rgba(34,197,94,0.12)}
-/* Furniture items */
-.furn{position:absolute;font-size:0.65rem;opacity:0.5;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.5))}
-.furn.big{font-size:0.85rem}
-/* Conveyor belt — data flowing between rooms */
-.conveyor{position:absolute;height:3px;background:linear-gradient(90deg,transparent,var(--red),transparent);z-index:3;opacity:0.3;overflow:hidden}
-.conveyor::after{content:'';position:absolute;top:0;left:-20px;width:20px;height:100%;background:var(--red);border-radius:50%;animation:conveyorFlow 2s linear infinite;box-shadow:0 0 6px var(--red)}
-@keyframes conveyorFlow{0%{left:-20px}100%{left:calc(100% + 20px)}}
-.conveyor.active{opacity:0.8}
+
+/* Room tiles */
+.room-tile{
+    position:relative;border:2px solid rgba(196,30,58,0.15);border-radius:6px;
+    background:rgba(12,12,16,0.9);overflow:hidden;transition:all 0.3s;cursor:pointer;
+    min-height:0;
+}
+.room-tile:hover{border-color:rgba(196,30,58,0.35);background:rgba(16,16,22,0.95)}
+.room-tile.selected{border-color:rgba(255,255,255,0.3);box-shadow:0 0 15px rgba(255,255,255,0.05);transform:scale(1.01)}
+.room-tile.active{border-color:rgba(34,197,94,0.4)}
+
+/* Room floor tiles (grid pattern per color) */
+.room-tile .floor{position:absolute;inset:0;opacity:0.1;pointer-events:none;
+    background-size:14px 14px;
+    background-image:linear-gradient(rgba(255,255,255,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,0.04) 1px,transparent 1px)}
+.room-tile.fl-red .floor{background-color:rgba(196,30,58,0.12)}
+.room-tile.fl-teal .floor{background-color:rgba(45,212,191,0.12)}
+.room-tile.fl-purple .floor{background-color:rgba(123,45,139,0.12)}
+.room-tile.fl-amber .floor{background-color:rgba(245,158,11,0.12)}
+.room-tile.fl-green .floor{background-color:rgba(34,197,94,0.1)}
+
+/* Room header: name + LV badge + status dot */
+.room-tile .rt-header{display:flex;align-items:center;gap:0.4rem;padding:4px 8px;position:relative;z-index:3}
+.room-tile .rt-name{font-family:var(--font-heading);font-size:0.6rem;font-weight:700;letter-spacing:2px;text-transform:uppercase}
+.room-tile .rt-lv{font-size:0.45rem;padding:1px 4px;border:1px solid var(--dim2);border-radius:2px;color:var(--dim);font-family:var(--font-heading);letter-spacing:1px}
+.room-tile .rt-dot{width:5px;height:5px;border-radius:50%;background:var(--dim2);margin-left:auto}
+.room-tile.active .rt-dot{background:var(--green);box-shadow:0 0 4px var(--green);animation:vdot 1.5s infinite}
+@keyframes vdot{0%,100%{opacity:1}50%{opacity:0.4}}
+
+/* Room model label */
+.room-tile .rt-model{position:absolute;bottom:4px;right:6px;font-size:0.4rem;color:var(--dim);font-family:var(--font-code);letter-spacing:0.5px;z-index:3}
+
+/* Furniture items inside rooms */
+.furn{position:absolute;font-size:0.6rem;opacity:0.4;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.5));z-index:2}
+.furn.big{font-size:0.8rem}
+
+/* SVG network connections between rooms */
+.net-svg{position:absolute;inset:0;pointer-events:none;z-index:1}
+.net-line{stroke:rgba(196,30,58,0.15);stroke-width:1;fill:none}
+.net-line-glow{stroke:rgba(196,30,58,0.05);stroke-width:4;stroke-linecap:round;fill:none}
+.net-dot{fill:var(--teal);r:2;opacity:0}
+.net-dot.flowing{animation:netDotFlow 3s linear infinite;opacity:0.8}
+@keyframes netDotFlow{0%{offset-distance:0%}100%{offset-distance:100%}}
 /* Data packet flowing on conveyor */
 .data-packet{position:absolute;width:4px;height:4px;background:var(--teal);border-radius:50%;box-shadow:0 0 4px var(--teal);animation:packetFlow 3s linear infinite}
 @keyframes packetFlow{0%{left:0}100%{left:100%}}
@@ -404,7 +432,7 @@ body.mm-mode .mm-exit{display:block}
 .btn-g{background:none;border:1px solid var(--border2);color:var(--dim);padding:0.4rem 0.8rem;cursor:pointer;font-family:'JetBrains Mono';font-size:0.72rem}
 .btn-p{background:var(--red);border:none;color:#fff;padding:0.4rem 1rem;cursor:pointer;font-family:'Space Grotesk';font-weight:700;font-size:0.72rem}
 
-@media(max-width:768px){.hull{transform:translate(-50%,-50%) scale(0.5)}.st-grid{grid-template-columns:repeat(2,1fr)}.n-stats{display:none}.ship-panel{height:220px}}
+@media(max-width:768px){.room-grid{grid-template-columns:repeat(2,1fr)}.st-grid{grid-template-columns:repeat(2,1fr)}.n-stats{display:none}.top-bar{flex-wrap:wrap;height:auto}}
 /* === THE VAULT (Gold Money Spider Web) === */
 #v-vault.active{display:flex;flex-direction:row;height:calc(100vh - 44px)}
 .vault-web{flex:1;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 50%,#0c0a06,#040302)}
@@ -491,7 +519,7 @@ body.mm-mode .mm-exit{display:block}
     <div class="n-brand" onclick="go('bridge')">🕸 spider.Web</div>
     <div class="n-jp">スパイダーウェブ</div>
     <div class="n-tabs">
-        <div class="n-tab active" data-t="bridge" onclick="go('bridge')">Bridge</div>
+        <div class="n-tab active" data-t="bridge" onclick="go('bridge')">Backbone</div>
         <div class="n-tab" data-t="vault" onclick="go('vault')">The Vault</div>
         <div class="n-tab" data-t="workflows" onclick="go('workflows')">Workflows</div>
         <div class="n-tab" data-t="settings" onclick="go('settings')">Settings</div>
@@ -499,7 +527,7 @@ body.mm-mode .mm-exit{display:block}
     <button class="n-team-btn" id="team-btn" onclick="toggleTeamPanel()" title="Toggle team communications panel">🕷 Team</button>
     <div class="n-stats">
         <span class="streak" id="n-streak">🔥 0</span>
-        <span class="lv" id="n-lv">Lv 0</span>
+        <span class="lv" id="n-lv" onclick="showCommander()" style="cursor:pointer" title="Commander Profile">Lv 0</span>
         <div class="xp-wrap">
             <span class="xp-text" id="n-xp">0 XP</span>
             <div class="xp-bar"><div class="xp-fill" id="n-xp-bar" style="width:0%"></div></div>
@@ -507,64 +535,119 @@ body.mm-mode .mm-exit{display:block}
     </div>
 </nav>
 
-<!-- ===== BRIDGE ===== -->
-<div class="view active" id="v-bridge">
-    <div class="metrics-bar">
-        <div class="metric"><span class="m-icon">🕷</span><span class="m-label">Agents</span><span class="m-val active" id="m-agents">0/5</span></div>
-        <div class="metric-sep"></div>
-        <div class="metric"><span class="m-icon">⏱️</span><span class="m-label">Uptime</span><span class="m-val" id="m-uptime">0h</span></div>
-        <div class="metric-sep"></div>
-        <div class="metric"><span class="m-icon">🔧</span><span class="m-label">Tools</span><span class="m-val">25</span></div>
-        <div class="metric-sep"></div>
-        <div class="metric"><span class="m-icon">🧠</span><span class="m-label">RAG</span><span class="m-val">23.6K</span></div>
+<!-- ===== TOP BAR (global — swaps content per view) ===== -->
+<div class="top-bar" id="top-bar">
+    <div class="tb-section">
+        <span class="tb-day" id="tb-day">Day 1 — 00:00</span><span class="tb-day tb-emoji" id="tb-time-emoji">🌙</span>
     </div>
-    <div class="ship-panel">
-        <div class="stars" id="stars"></div>
-        <div class="ship-bar">
-            <button class="s-btn" id="edit-btn" onclick="toggleEdit()">🔧 Edit</button>
-            <button class="s-btn" id="reset-btn" onclick="resetShip()" style="display:none">↺ Reset</button>
+    <div class="tb-section">
+        <div class="tb-speed">
+            <button class="active" data-speed="1" onclick="setSpeed(1)">1x</button>
+            <button data-speed="2" onclick="setSpeed(2)">2x</button>
+            <button data-speed="5" onclick="setSpeed(5)">5x</button>
         </div>
-        <div class="hull" id="hull">
-            <div class="hull-bg"></div>
-            <div class="edit-grid"></div>
-            <svg class="corr-svg" id="corr-svg" width="720" height="320"></svg>
+    </div>
+    <!-- Bridge stats (default) -->
+    <div class="tb-section" id="tb-bridge-stats">
+        <div class="tb-stat"><span class="tb-icon">🕷</span><span class="tb-label">Spiders</span><span class="tb-val spiders" id="tb-spiders">0/9</span></div>
+    </div>
+    <div class="tb-section" id="tb-bridge-stats2">
+        <div class="tb-stat"><span class="tb-icon">⚡</span><span class="tb-label">Tasks</span><span class="tb-val tasks" id="tb-tasks">0</span></div>
+    </div>
+    <div class="tb-section" id="tb-bridge-stats3">
+        <div class="tb-stat"><span class="tb-icon">🧠</span><span class="tb-label">Queries</span><span class="tb-val queries" id="tb-queries">0</span></div>
+    </div>
+    <div class="tb-section" id="tb-bridge-stats4">
+        <div class="tb-stat"><span class="tb-icon">⏱️</span><span class="tb-label">Uptime</span><span class="tb-val" id="tb-uptime">0h</span></div>
+    </div>
+    <!-- Vault stats (hidden by default) -->
+    <div class="tb-section" id="tb-vault-stats" style="display:none">
+        <div class="tb-stat"><span class="tb-icon">💰</span><span class="tb-label">Revenue</span><span class="tb-val revenue" id="tb-revenue">$0.00</span></div>
+    </div>
+    <div class="tb-section" id="tb-vault-stats2" style="display:none">
+        <div class="tb-stat"><span class="tb-icon">📊</span><span class="tb-label">Trades</span><span class="tb-val trades" id="tb-trades">0</span></div>
+    </div>
+    <div class="tb-section" id="tb-vault-stats3" style="display:none">
+        <div class="tb-stat"><span class="tb-icon">⚡</span><span class="tb-label">Strategies</span><span class="tb-val" id="tb-strategies">0 live</span></div>
+    </div>
+    <div class="tb-section" id="tb-vault-stats4" style="display:none">
+        <div class="tb-stat"><span class="tb-icon">🐺</span><span class="tb-label">Wolf</span><span class="tb-val mm-status" id="tb-mm-status">IDLE</span></div>
+    </div>
+</div>
 
-            <div class="s-room fl-red" id="room-cockpit"><div class="floor"></div><div class="r-name" style="color:var(--red)">Cockpit</div><div class="r-jp">操縦室</div><div class="r-model">opus · captain</div><div class="r-pips"><div class="pip on"></div><div class="pip on"></div><div class="pip on"></div></div>
-                <div class="furn big" style="top:18px;right:8px">🖥️</div><div class="furn sm" style="bottom:18px;right:12px">📡</div><div class="furn sm" style="top:40px;right:28px">🎛️</div>
-                <div class="crew working cr-opus" style="top:30px;left:40px"><div class="bubble">routing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Opus</div></div>
+<!-- ===== BACKBONE (3x3 Room Grid — Dark Network Topology) ===== -->
+<div class="view active" id="v-bridge">
+    <div class="net-panel">
+        <div class="net-grid"></div>
+        <svg class="net-svg" id="net-svg"></svg>
+
+        <div class="room-grid" id="room-grid">
+            <!-- Row 1: ROOT NODE | DATA MINE | DEEP WEB -->
+            <div class="room-tile fl-red" id="room-cockpit" onclick="selectRoom('cockpit')">
+                <div class="floor"></div>
+                <div class="rt-header"><span class="rt-name" style="color:var(--red)">Root Node</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
+                <div class="furn big" style="top:30%;right:8px">🖥️</div><div class="furn" style="bottom:20%;right:15%">📡</div><div class="furn" style="top:50%;right:30%">🎛️</div>
+                <div class="crew working cr-opus" id="crew-cockpit" style="top:35%;left:25%"><div class="bubble">routing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Root</div></div>
+                <div class="rt-model">opus · orchestrator</div>
             </div>
-            <div class="s-room fl-teal" id="room-scholar"><div class="floor"></div><div class="r-name" style="color:var(--teal)">Sensors</div><div class="r-jp">書斎</div><div class="r-model" id="rm-scholar">qwen2.5:7b</div><div class="r-pips" id="rp-scholar"></div>
-                <div class="furn" style="top:18px;right:8px">📚</div><div class="furn" style="bottom:20px;right:10px">📜</div><div class="furn sm" style="top:40px;right:30px">🔬</div><div class="furn big" style="bottom:22px;left:8px">🖥️</div><div class="furn sm" style="top:20px;left:35px">🌿</div>
-                <div class="crew idle cr-scholar" id="crew-scholar" style="top:35px;left:50px"><div class="bubble">📚 researching...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Scholar</div></div>
+            <div class="room-tile fl-teal" id="room-scholar" onclick="selectRoom('scholar')">
+                <div class="floor"></div>
+                <div class="rt-header"><span class="rt-name" style="color:var(--teal)">Data Mine</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
+                <div class="furn" style="top:30%;right:8px">📚</div><div class="furn" style="bottom:25%;right:12%">📜</div><div class="furn" style="top:50%;right:30%">🔬</div><div class="furn big" style="bottom:25%;left:8px">🖥️</div>
+                <div class="crew idle cr-scholar" id="crew-scholar" style="top:40%;left:30%"><div class="bubble">scraping...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Scraper</div></div>
+                <div class="rt-model" id="rm-scholar">qwen2.5:7b</div>
             </div>
-            <div class="s-room fl-purple" id="room-oracle"><div class="floor"></div><div class="r-name" style="color:var(--purple)">Bridge</div><div class="r-jp">茶室</div><div class="r-model" id="rm-oracle">llama3.1:8b</div><div class="r-pips" id="rp-oracle"></div>
-                <div class="furn" style="top:20px;right:10px">🍵</div><div class="furn sm" style="top:38px;right:28px">🕯️</div><div class="furn big" style="bottom:20px;right:8px">💻</div><div class="furn sm" style="bottom:22px;left:10px">🪷</div><div class="furn sm" style="top:18px;left:30px">🌸</div>
-                <div class="crew idle cr-oracle" id="crew-oracle" style="top:35px;left:50px"><div class="bubble">🍵 thinking...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Oracle</div></div>
+            <div class="room-tile fl-purple" id="room-oracle" onclick="selectRoom('oracle')">
+                <div class="floor"></div>
+                <div class="rt-header"><span class="rt-name" style="color:var(--purple)">Deep Web</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
+                <div class="furn" style="top:30%;right:10px">🌐</div><div class="furn" style="top:50%;right:25%">🔮</div><div class="furn big" style="bottom:25%;right:8px">💻</div>
+                <div class="crew idle cr-oracle" id="crew-oracle" style="top:40%;left:30%"><div class="bubble">analyzing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Proxy</div></div>
+                <div class="rt-model" id="rm-oracle">llama3.1:8b</div>
             </div>
-            <div class="s-room fl-red" id="room-ops" style="border-color:rgba(196,30,58,0.25)"><div class="floor"></div><div class="r-name" style="color:var(--red)">Ops Center</div><div class="r-jp">作業室</div><div class="r-model" style="color:var(--dim)">workstation</div><div class="r-pips"><div class="pip on"></div><div class="pip on"></div><div class="pip on"></div><div class="pip on"></div></div>
-                <div class="furn big" style="top:18px;left:10px">🖥️</div><div class="furn big" style="top:18px;right:10px">🖥️</div><div class="furn" style="bottom:20px;left:50%;transform:translateX(-50%)">📊</div><div class="furn sm" style="top:50px;left:50%;transform:translateX(-50%)">☕</div><div class="furn sm" style="bottom:18px;left:10px">🌿</div><div class="furn sm" style="bottom:18px;right:10px">🌿</div></div>
-            <div class="s-room fl-amber" id="room-automator"><div class="floor"></div><div class="r-name" style="color:var(--amber)">Engines</div><div class="r-jp">工房</div><div class="r-model" id="rm-automator">phi3</div><div class="r-pips" id="rp-automator"></div>
-                <div class="furn big" style="top:20px;right:8px">⚙️</div><div class="furn" style="bottom:22px;right:12px">🔧</div><div class="furn sm" style="top:42px;left:10px">🔩</div><div class="furn big" style="bottom:20px;left:8px">💻</div><div class="furn sm" style="top:18px;left:30px">📟</div>
-                <div class="crew idle cr-auto" id="crew-automator" style="top:38px;left:50px"><div class="bubble">⚙️ executing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Auto</div></div>
+
+            <!-- Row 2: COMPILER | BACKBONE | BOT NET -->
+            <div class="room-tile fl-green" id="room-code_team" onclick="selectRoom('code_team')">
+                <div class="floor"></div>
+                <div class="rt-header"><span class="rt-name" style="color:var(--green)">Compiler</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
+                <div class="furn big" style="top:30%;right:8px">🖥️</div><div class="furn big" style="bottom:25%;right:8px">🖥️</div><div class="furn" style="top:50%;left:8px">⚡</div>
+                <div class="crew idle cr-opus" id="crew-code_opus" style="top:30%;left:20%"><div class="bubble">compiling...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Payload</div></div>
+                <div class="rt-model">opus + codex</div>
             </div>
-            <div class="s-room fl-green" id="room-code_team"><div class="floor"></div><div class="r-name" style="color:var(--red)">Weapons</div><div class="r-jp">作戦室</div><div class="r-model">opus + codex</div><div class="r-pips"><div class="pip on"></div><div class="pip on"></div></div>
-                <div class="furn big" style="top:16px;right:8px">🖥️</div><div class="furn big" style="bottom:16px;right:8px">🖥️</div><div class="furn sm" style="top:50%;left:8px;transform:translateY(-50%)">⚡</div><div class="furn sm" style="top:18px;left:30px">📋</div><div class="furn sm" style="bottom:18px;left:30px">📋</div>
-                <div class="crew idle cr-opus" style="top:30px;left:25px"><div class="bubble">🗡️ debating...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Opus</div></div>
-                <div class="crew idle cr-codex" style="top:70px;left:65px"><div class="bubble">💻 coding...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Codex</div></div>
+            <div class="room-tile fl-red" id="room-ops" onclick="selectRoom('ops')" style="border-color:rgba(196,30,58,0.25)">
+                <div class="floor"></div>
+                <div class="rt-header"><span class="rt-name" style="color:var(--red)">Backbone</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
+                <div class="furn big" style="top:25%;left:10px">🖥️</div><div class="furn big" style="top:25%;right:10px">🖥️</div><div class="furn" style="bottom:25%;left:50%;transform:translateX(-50%)">📊</div>
+                <div class="crew idle cr-router" id="crew-router" style="top:40%;left:35%"><div class="bubble">routing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Router</div></div>
+                <div class="rt-model" style="color:var(--dim)">hub · router</div>
             </div>
-            <!-- MONEY MAKER — Isolated Vault (click to enter Money Maker mode) -->
-            <div class="s-room vault" id="room-money_maker" onclick="enterMoneyMakerMode()" style="cursor:pointer"><div class="floor" style="background-color:rgba(34,197,94,0.1)"></div><div class="r-name" style="color:var(--green)">Vault</div><div class="r-jp">金庫</div><div class="r-model" id="rm-money_maker">deepseek-r1:7b</div><div class="r-pips" id="rp-money_maker"></div>
-                <div class="furn big" style="top:18px;right:8px">💰</div><div class="furn" style="bottom:20px;left:10px">📈</div><div class="furn sm" style="top:40px;left:30px">💎</div><div class="furn sm" style="bottom:18px;right:12px">🎰</div>
-                <div class="crew idle cr-money" id="crew-money_maker" style="top:30px;left:40px"><div class="bubble">💰 analyzing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Money</div></div>
+            <div class="room-tile fl-amber" id="room-automator" onclick="selectRoom('automator')">
+                <div class="floor"></div>
+                <div class="rt-header"><span class="rt-name" style="color:var(--amber)">Bot Net</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
+                <div class="furn big" style="top:30%;right:8px">⚙️</div><div class="furn" style="bottom:25%;right:12%">🔧</div><div class="furn big" style="bottom:25%;left:8px">💻</div>
+                <div class="crew idle cr-auto" id="crew-automator" style="top:40%;left:30%"><div class="bubble">executing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Cron</div></div>
+                <div class="rt-model" id="rm-automator">phi3</div>
             </div>
-            <!-- WAR ROOM — Council Chamber -->
-            <div class="s-room warroom" id="room-warroom"><div class="floor"></div><div class="r-name" style="color:var(--amber)">War Room</div><div class="r-jp">作戦会議室</div><div class="r-model" style="color:var(--dim)">all spiders</div><div class="r-pips" id="rp-warroom"></div>
-                <div class="furn big" style="top:50%;left:50%;transform:translate(-50%,-50%)">🕸️</div><div class="furn sm" style="top:16px;left:10px">🗡️</div><div class="furn sm" style="top:16px;right:10px">🛡️</div><div class="furn sm" style="bottom:16px;left:10px">📋</div><div class="furn sm" style="bottom:16px;right:10px">⚔️</div>
+
+            <!-- Row 3: DARK ROOM | THE VAULT | ZERO DAY -->
+            <div class="room-tile fl-amber" id="room-warroom" onclick="selectRoom('warroom')" style="border-color:rgba(245,158,11,0.2)">
+                <div class="floor"></div>
+                <div class="rt-header"><span class="rt-name" style="color:var(--amber)">Dark Room</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
+                <div class="furn big" style="top:50%;left:50%;transform:translate(-50%,-50%)">🕸️</div><div class="furn" style="top:25%;left:10px">🗡️</div><div class="furn" style="top:25%;right:10px">🛡️</div><div class="furn" style="bottom:20%;left:10px">📋</div><div class="furn" style="bottom:20%;right:10px">⚔️</div>
+                <div class="rt-model" style="color:var(--dim)">all spiders · council</div>
             </div>
-            <!-- LAB — DeepSeek R1 / Fallback Brain -->
-            <div class="s-room fl-red" id="room-lab"><div class="floor"></div><div class="r-name" style="color:#ff6b6b">Lab</div><div class="r-jp">研究所</div><div class="r-model" id="rm-lab">deepseek-r1:7b</div><div class="r-pips" id="rp-lab"></div>
-                <div class="furn sm" style="top:18px;right:8px">🧪</div><div class="furn sm" style="bottom:18px;left:8px">🔬</div><div class="furn sm" style="top:40px;left:30px">📊</div>
-                <div class="crew idle cr-opus" id="crew-lab" style="top:30px;left:40px"><div class="bubble">🧠 reasoning...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">R1</div></div>
+            <div class="room-tile fl-green" id="room-money_maker" onclick="selectRoom('money_maker');go('vault')" style="cursor:pointer;border-color:rgba(34,197,94,0.2)">
+                <div class="floor" style="background-color:rgba(34,197,94,0.08)"></div>
+                <div class="rt-header"><span class="rt-name" style="color:var(--green)">The Vault</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
+                <div class="furn big" style="top:30%;right:8px">💰</div><div class="furn" style="bottom:25%;left:10px">📈</div><div class="furn" style="top:50%;left:30%">💎</div>
+                <div class="crew idle cr-money" id="crew-money_maker" style="top:35%;left:25%"><div class="bubble">analyzing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Wolf 🐺</div></div>
+                <div class="rt-model" id="rm-money_maker">deepseek-r1:7b</div>
+            </div>
+            <div class="room-tile fl-red" id="room-lab" onclick="selectRoom('lab')" style="border-color:rgba(255,107,107,0.2)">
+                <div class="floor"></div>
+                <div class="rt-header"><span class="rt-name" style="color:#ff6b6b">Zero Day</span><span class="rt-lv">LV.1</span><span class="rt-dot"></span></div>
+                <div class="furn" style="top:30%;right:8px">🧪</div><div class="furn" style="bottom:25%;left:8px">🔬</div><div class="furn" style="top:50%;left:30%">📊</div>
+                <div class="crew idle cr-opus" id="crew-lab" style="top:40%;left:30%"><div class="bubble">testing...</div><div class="c-body"><div class="head"></div><div class="eyes"><div class="eye"></div><div class="eye"></div><div class="eye"></div><div class="eye"></div></div><div class="torso"></div><div class="spider-legs"><div class="s-leg l1"></div><div class="s-leg l2"></div><div class="s-leg l3"></div><div class="s-leg l4"></div><div class="s-leg r1"></div><div class="s-leg r2"></div><div class="s-leg r3"></div><div class="s-leg r4"></div></div></div><div class="c-shadow"></div><div class="c-tag">Zero</div></div>
+                <div class="rt-model" id="rm-lab">deepseek-r1:7b</div>
             </div>
         </div>
         <div class="hud" id="hud">
@@ -594,7 +677,7 @@ body.mm-mode .mm-exit{display:block}
                 <div class="hc-list" id="convo-list"></div>
             </div>
         </div>
-        <div class="ship-name">🕸 <b>spider.Web</b> // 蜘蛛の巣</div>
+        <div class="ship-name" style="position:absolute;bottom:4px;left:50%;transform:translateX(-50%);font-size:0.5rem;color:var(--dim);z-index:3;letter-spacing:2px;font-family:var(--font-heading)">🕸 <b>spider.Web</b> // サイバークローラー</div>
     </div>
 
     <!-- Team Consultation Panel -->
@@ -1052,6 +1135,7 @@ const RANKS=[[0,'見習い — Apprentice'],[5,'糸紡ぎ — Thread Spinner'],[
 function rank(l){let r=RANKS[0][1];for(const[v,n]of RANKS)if(l>=v)r=n;return r}
 
 // Nav
+let currentView='bridge';
 function go(t){
     document.querySelectorAll('.view,.page').forEach(e=>e.classList.remove('active'));
     document.querySelectorAll('.n-tab').forEach(e=>e.classList.remove('active'));
@@ -1060,60 +1144,93 @@ function go(t){
     if(t==='models')loadModels();if(t==='settings')loadPrefs();
     if(t==='workflows')wfLoadList();
     if(t==='vault')loadVault();
+    currentView=t;
+    swapTopBar(t);
+}
+function swapTopBar(view){
+    const bIds=['tb-bridge-stats','tb-bridge-stats2','tb-bridge-stats3','tb-bridge-stats4'];
+    const vIds=['tb-vault-stats','tb-vault-stats2','tb-vault-stats3','tb-vault-stats4'];
+    if(view==='vault'){
+        bIds.forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none'});
+        vIds.forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='flex'});
+    }else{
+        bIds.forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='flex'});
+        vIds.forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none'});
+    }
 }
 
-// Ship layout
-const DL={cockpit:{x:10,y:120,w:90,h:80},scholar:{x:140,y:10,w:120,h:85},oracle:{x:140,y:225,w:120,h:85},warroom:{x:300,y:95,w:120,h:120},automator:{x:460,y:10,w:110,h:85},code_team:{x:460,y:225,w:110,h:85},lab:{x:600,y:120,w:100,h:80},money_maker:{x:600,y:0,w:110,h:80}};
-const CONNS=[['cockpit','scholar'],['cockpit','oracle'],['scholar','warroom'],['oracle','warroom'],['warroom','automator'],['warroom','code_team'],['warroom','lab'],['lab','automator'],['lab','code_team']];
-let SL={};let editing=false;
+// Room grid layout — replaces old hull positioning
+const ROOM_ORDER=['cockpit','scholar','oracle','code_team','ops','automator','warroom','money_maker','lab'];
+const ROOM_NAMES={cockpit:'Root Node',scholar:'Data Mine',oracle:'Deep Web',code_team:'Compiler',ops:'Backbone',automator:'Bot Net',warroom:'Dark Room',money_maker:'The Vault',lab:'Zero Day'};
+const SPIDER_NAMES={cockpit:'Root',scholar:'Scraper',oracle:'Proxy',code_team:'Payload',ops:'Router',automator:'Cron',money_maker:'Wolf',warroom:'Exploit',lab:'Zero'};
+const CONNS=[['cockpit','scholar'],['cockpit','code_team'],['scholar','oracle'],['scholar','ops'],['oracle','ops'],['code_team','ops'],['ops','automator'],['ops','warroom'],['ops','money_maker'],['warroom','money_maker'],['automator','lab'],['money_maker','lab']];
+let selectedRoom=null;
 
-function loadSL(){const s=localStorage.getItem('sw-layout');if(s)try{SL=JSON.parse(s);return}catch(e){}SL=JSON.parse(JSON.stringify(DL))}
-function saveSL(){localStorage.setItem('sw-layout',JSON.stringify(SL))}
-function applySL(){for(const[id,p]of Object.entries(SL)){const e=document.getElementById('room-'+id);if(!e)continue;e.style.cssText=`position:absolute;left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px`}drawCorr()}
-function drawCorr(){
-    const svg=document.getElementById('corr-svg');if(!svg)return;
-    let h='';
-    // Find web center (ops center or average of all rooms)
-    const ops=SL.ops;
-    const cx=ops?ops.x+ops.w/2:360, cy=ops?ops.y+ops.h/2:160;
+function selectRoom(id){
+    document.querySelectorAll('.room-tile').forEach(t=>t.classList.remove('selected'));
+    const el=document.getElementById('room-'+id);
+    if(el){el.classList.add('selected');selectedRoom=id}
+}
 
-    // Draw concentric web rings
-    for(let r=60;r<=200;r+=45){
-        h+=`<circle class="web-ring" cx="${cx}" cy="${cy}" r="${r}"/>`;
-    }
-
-    // Draw radial lines from center to every room
-    for(const[id,rm] of Object.entries(SL)){
-        if(!rm)continue;
-        const rx=rm.x+rm.w/2, ry=rm.y+rm.h/2;
-        h+=`<line class="web-radial" x1="${cx}" y1="${cy}" x2="${rx}" y2="${ry}"/>`;
-    }
-
-    // Draw silk strands between connected rooms
+// No-op stubs for removed hull functions
+function loadSL(){}
+function saveSL(){}
+function applySL(){drawNetLines()}
+// Network topology — draw connection lines between adjacent rooms via DOM
+function drawNetLines(){
+    const svg=document.getElementById('net-svg');if(!svg)return;
+    const grid=document.getElementById('room-grid');if(!grid)return;
+    const gr=grid.getBoundingClientRect();
+    svg.setAttribute('width',gr.width);
+    svg.setAttribute('height',gr.height);
+    while(svg.firstChild)svg.removeChild(svg.firstChild);
     for(const[a,b]of CONNS){
-        const ra=SL[a],rb=SL[b];if(!ra||!rb)continue;
-        const ax=ra.x+ra.w/2,ay=ra.y+ra.h/2,bx=rb.x+rb.w/2,by=rb.y+rb.h/2;
-        // Slight curve for organic web feel
-        const mx=(ax+bx)/2+(Math.random()-0.5)*10, my=(ay+by)/2+(Math.random()-0.5)*10;
-        h+=`<path class="corr-glow" d="M${ax},${ay} Q${mx},${my} ${bx},${by}"/>`;
-        h+=`<path class="corr-main" d="M${ax},${ay} Q${mx},${my} ${bx},${by}"/>`;
+        const ea=document.getElementById('room-'+a),eb=document.getElementById('room-'+b);
+        if(!ea||!eb)continue;
+        const ra=ea.getBoundingClientRect(),rb=eb.getBoundingClientRect();
+        const ax=ra.left-gr.left+ra.width/2,ay=ra.top-gr.top+ra.height/2;
+        const bx=rb.left-gr.left+rb.width/2,by=rb.top-gr.top+rb.height/2;
+        const glow=document.createElementNS('http://www.w3.org/2000/svg','line');
+        glow.setAttribute('class','net-line-glow');glow.setAttribute('x1',ax);glow.setAttribute('y1',ay);glow.setAttribute('x2',bx);glow.setAttribute('y2',by);
+        svg.appendChild(glow);
+        const ln=document.createElementNS('http://www.w3.org/2000/svg','line');
+        ln.setAttribute('class','net-line');ln.setAttribute('x1',ax);ln.setAttribute('y1',ay);ln.setAttribute('x2',bx);ln.setAttribute('y2',by);
+        svg.appendChild(ln);
     }
-
-    svg.innerHTML=h;
 }
-function toggleEdit(){editing=!editing;const h=document.getElementById('hull');h.classList.toggle('edit-on',editing);document.getElementById('edit-btn').classList.toggle('on',editing);document.getElementById('edit-btn').textContent=editing?'✓ Done':'🔧 Edit';document.getElementById('reset-btn').style.display=editing?'inline':'none';document.querySelectorAll('.s-room').forEach(r=>r.classList.toggle('draggable',editing))}
-function resetShip(){if(!confirm('Reset layout?'))return;SL=JSON.parse(JSON.stringify(DL));saveSL();applySL()}
-function initDrag(){const h=document.getElementById('hull');if(!h)return;h.addEventListener('pointerdown',e=>{if(!editing)return;const rm=e.target.closest('.s-room');if(!rm)return;e.preventDefault();rm.setPointerCapture(e.pointerId);const k=rm.id.replace('room-','');if(!SL[k])return;const rc=h.getBoundingClientRect();const ox=e.clientX-rc.left-SL[k].x,oy=e.clientY-rc.top-SL[k].y;rm.classList.add('dragging');const mv=ev=>{let nx=Math.round((ev.clientX-rc.left-ox)/10)*10,ny=Math.round((ev.clientY-rc.top-oy)/10)*10;nx=Math.max(0,Math.min(720-SL[k].w,nx));ny=Math.max(0,Math.min(320-SL[k].h,ny));SL[k].x=nx;SL[k].y=ny;rm.style.left=nx+'px';rm.style.top=ny+'px';drawCorr()};const up=()=>{rm.classList.remove('dragging');rm.removeEventListener('pointermove',mv);rm.removeEventListener('pointerup',up);saveSL()};rm.addEventListener('pointermove',mv);rm.addEventListener('pointerup',up)})}
 
-// Stars
-function initStars(){const el=document.getElementById('stars');if(!el)return;let h='';for(let i=0;i<60;i++){const x=Math.random()*100,y=Math.random()*100,s=Math.random()+0.5,d=Math.random()*5;h+=`<div class="star" style="left:${x}%;top:${y}%;width:${s}px;height:${s}px;animation-delay:${d}s"></div>`}el.innerHTML=h}
+// Stubs for removed hull functions
+function toggleEdit(){}
+function resetShip(){}
+function initDrag(){}
 
-// Agent walk system
+// Network particles (replaces stars)
+function initNetParticles(){
+    const panel=document.querySelector('.net-panel');if(!panel)return;
+    for(let i=0;i<40;i++){
+        const p=document.createElement('div');p.className='net-particle';
+        p.style.left=Math.random()*100+'%';p.style.top=Math.random()*100+'%';
+        p.style.animationDelay=Math.random()*8+'s';p.style.animationDuration=(6+Math.random()*6)+'s';
+        panel.appendChild(p);
+    }
+}
+function initStars(){initNetParticles();setTimeout(drawNetLines,100);window.addEventListener('resize',drawNetLines)}
+
+// Agent activity — simplified for grid (no walking between rooms)
 const HOME_ROOM={scholar:'scholar',oracle:'oracle',automator:'automator',money_maker:'money_maker'};
-function rc(id){const r=SL[id];return r?{x:r.x+r.w/2,y:r.y+r.h/2}:{x:360,y:160}}
-function bfs(from,to){if(from===to)return[to];const adj={};for(const[a,b]of CONNS){(adj[a]=adj[a]||[]).push(b);(adj[b]=adj[b]||[]).push(a)}const q=[[from,[from]]],vis=new Set([from]);while(q.length){const[n,p]=q.shift();for(const nb of(adj[n]||[])){if(vis.has(nb))continue;const np=[...p,nb];if(nb===to)return np;vis.add(nb);q.push([nb,np])}}return[from,to]}
-function walkTo(el,wps,cb){if(!el||!wps.length)return;el.classList.remove('idle','working');el.classList.add('walking');const hull=document.getElementById('hull');if(el.parentElement!==hull){const hr=hull.getBoundingClientRect(),cr=el.getBoundingClientRect();el.style.position='absolute';el.style.left=(cr.left-hr.left)+'px';el.style.top=(cr.top-hr.top)+'px';hull.appendChild(el)}let wi=0;const SPD=1.8;(function step(){if(wi>=wps.length){el.classList.remove('walking');el.classList.add('working');if(cb)cb();return}const t=wps[wi],cx=parseFloat(el.style.left)||0,cy=parseFloat(el.style.top)||0,dx=t.x-cx,dy=t.y-cy,d=Math.sqrt(dx*dx+dy*dy);if(d<SPD*2){el.style.left=t.x+'px';el.style.top=t.y+'px';wi++;if(Math.random()<0.3){const fp=document.createElement('div');fp.className='footprint';fp.style.left=(t.x+10)+'px';fp.style.top=(t.y+34)+'px';hull.appendChild(fp);setTimeout(()=>fp.remove(),1500)}}else{el.style.left=(cx+dx/d*SPD)+'px';el.style.top=(cy+dy/d*SPD)+'px'}requestAnimationFrame(step)})()}
-function dispatch(agent,task){const el=document.getElementById('crew-'+agent);if(!el)return;const b=el.querySelector('.bubble');if(b)b.textContent=task||'working...';const path=bfs(HOME_ROOM[agent]||agent,'ops');walkTo(el,path.map(r=>rc(r)),()=>{if(b)b.textContent=task;setTimeout(()=>{if(b)b.textContent='☕ done';const hp=bfs('ops',HOME_ROOM[agent]||agent);walkTo(el,hp.map(r=>rc(r)),()=>{el.classList.remove('working','walking');el.classList.add('idle');if(b)b.textContent=''})},10000)})}
+function dispatch(agent,task){
+    const el=document.getElementById('crew-'+agent)||document.getElementById('crew-code_opus');
+    if(!el)return;
+    const b=el.querySelector('.bubble');if(b)b.textContent=task||'working...';
+    el.classList.remove('idle');el.classList.add('working');
+    const room=document.getElementById('room-'+(HOME_ROOM[agent]||agent));
+    if(room)room.classList.add('active');
+    setTimeout(()=>{
+        el.classList.remove('working');el.classList.add('idle');
+        if(b)b.textContent='';
+        if(room)room.classList.remove('active');
+    },10000);
+}
 
 // Team panel toggle
 function toggleTeamPanel(){
@@ -1269,6 +1386,7 @@ async function send(){
     if(!inp||!btn)return;
     const msg=inp.value.trim();if(!msg)return;
     inp.value='';btn.disabled=true;
+    _queryCount++;localStorage.setItem('sw-query-count',_queryCount);
     addM('user',msg);
     const ae=addM('assistant','<span class="typing-dots"><span>.</span><span>.</span><span>.</span></span>');
     const bd=ae.querySelector('.msg-body');
@@ -2368,27 +2486,76 @@ async function pollSpiderActivity(){
 // Poll every 1.5 seconds
 setInterval(pollSpiderActivity,1500);
 
-// ===== FACTORY METRICS BAR =====
+// ===== TOP BAR: METRICS + DAY COUNTER + SPEED =====
+let _pollInterval=3000;
+let _pollTimer=null;
+let _taskCount=parseInt(localStorage.getItem('sw-task-count')||'0');
+let _queryCount=parseInt(localStorage.getItem('sw-query-count')||'0');
+
+// Day counter — persists start date
+function getDayNumber(){
+    let start=localStorage.getItem('sw-start-date');
+    if(!start){start=new Date().toISOString().split('T')[0];localStorage.setItem('sw-start-date',start)}
+    const d0=new Date(start),d1=new Date();
+    return Math.floor((d1-d0)/(1000*60*60*24))+1;
+}
+
+// Clock + emoji
+function updateClock(){
+    const now=new Date();
+    const h=now.getHours(),m=now.getMinutes().toString().padStart(2,'0');
+    const dayEl=document.getElementById('tb-day');
+    const emojiEl=document.getElementById('tb-time-emoji');
+    if(dayEl)dayEl.textContent=`Day ${getDayNumber()} — ${h}:${m}`;
+    if(emojiEl)emojiEl.textContent=(h>=6&&h<18)?'☀️':'🌙';
+}
+setInterval(updateClock,10000);
+updateClock();
+
+// Speed controls
+function setSpeed(s){
+    document.querySelectorAll('.tb-speed button').forEach(b=>{
+        b.classList.toggle('active',parseInt(b.dataset.speed)===s);
+    });
+    _pollInterval=Math.round(3000/s);
+    if(_pollTimer)clearInterval(_pollTimer);
+    _pollTimer=setInterval(pollMetrics,_pollInterval);
+}
+
 async function pollMetrics(){
     try{
         const r=await fetch(`${A}/api/metrics`);
         const m=await r.json();
-        const rev=document.getElementById('m-revenue');
-        if(rev)rev.textContent='$'+m.revenue.toLocaleString('en-US',{minimumFractionDigits:2});
-        const ag=document.getElementById('m-agents');
-        if(ag)ag.textContent=`${m.agents_active}/${m.agents_total}`;
-        const tr=document.getElementById('m-trades');
-        if(tr)tr.textContent=m.trades;
-        const st=document.getElementById('m-strategies');
-        if(st)st.textContent=m.strategies;
-        const up=document.getElementById('m-uptime');
+        // Bridge stats
+        const sp=document.getElementById('tb-spiders');
+        if(sp)sp.textContent=`${m.agents_active}/${m.agents_total||9}`;
+        const tk=document.getElementById('tb-tasks');
+        if(tk){if(m.agents_active>0){_taskCount++;localStorage.setItem('sw-task-count',_taskCount)}tk.textContent=_taskCount}
+        const qr=document.getElementById('tb-queries');
+        if(qr)qr.textContent=_queryCount;
+        const up=document.getElementById('tb-uptime');
         if(up)up.textContent=m.uptime_hours+'h';
-        const gl=document.getElementById('m-goal');
-        if(gl)gl.textContent=`$${m.revenue}/$${m.goal}`;
+        // Vault stats
+        const rev=document.getElementById('tb-revenue');
+        if(rev)rev.textContent='$'+m.revenue.toLocaleString('en-US',{minimumFractionDigits:2});
+        const tr=document.getElementById('tb-trades');
+        if(tr)tr.textContent=m.trades;
+        const st=document.getElementById('tb-strategies');
+        if(st)st.textContent=m.strategies+' live';
+        // Wolf status from spider activity
+        const mm=document.getElementById('tb-mm-status');
+        if(mm){
+            const wolfActive=m.agents_active>0;
+            mm.textContent=wolfActive?'ACTIVE':'IDLE';
+            mm.style.color=wolfActive?'var(--green)':'var(--dim)';
+        }
     }catch(e){}
 }
-setInterval(pollMetrics,3000);
+_pollTimer=setInterval(pollMetrics,3000);
 pollMetrics();
+
+// Commander profile (Phase 5 — placeholder)
+function showCommander(){console.log('Commander overlay — coming soon')}
 
 // Init
 loadSL();applySL();initDrag();initStars();loadStats();loadAgents();loadChat();checkSetup();checkSleepingSpiders();

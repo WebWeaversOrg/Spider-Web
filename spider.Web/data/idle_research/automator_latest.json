@@ -1,12 +1,12 @@
 {
   "action": "system_health",
   "checks": {
-    "disk": " 68%   76G\n 68%   76G",
-    "memory": "total        used        free      shared  buff/cache   available\nMem:            14Gi       4.9Gi       8.4Gi       132Mi       2.0Gi         9Gi",
+    "disk": " 71%   68G\n 71%   68G",
+    "memory": "total        used        free      shared  buff/cache   available\nMem:            14Gi       7.7Gi       2.6Gi       142Mi       5.0Gi       7.2Gi",
     "gpu": "no GPU info",
-    "ollama_loaded": "{\"models\":[]}",
-    "git_status": "D ../app32.exe\n D ../app64.exe\n D ../hello.exe\n M config/Modelfile.qwen-fast\n M config/models.yaml\n M data/idle_research/automator_latest.json\n M data/idle_research/automator_log.jsonl\n M data/market_intel/deep_analysis.json\n M data/market_intel/deep_analysis_history.jsonl\n M data/market_intel/market_data.json\n M data/market_intel/market_data_history.jsonl\n M data/rag.db\n M data/rag.db-journal\n M src/agentic_hub/core/money_maker.py\n D ../yay\n?? ../.cargo/\n?? ../.claude/\n?? ../.config/\n?? ../.oh-"
+    "ollama_loaded": "{\"models\":[{\"name\":\"mxbai-embed-large:latest\",\"model\":\"mxbai-embed-large:latest\",\"size\":769404416,\"digest\":\"468836162de7f81e041c43663fedbbba921dcea9b9fefea135685a39b2d83dd8\",\"details\":{\"parent_model\":\"\",\"format\":\"gguf\",\"family\":\"bert\",\"families\":[\"bert\"],\"parameter_size\":\"334M\",\"quantization_level\":\"F16\"},\"expires_at\":\"2026-04-12T05:35:47.774715903-04:00\",\"size_vram\":769404416,\"context_length\":512}]}",
+    "git_status": "M .idea/vcs.xml\n M data/idle_research/automator_latest.json\n M data/idle_research/automator_log.jsonl\n M data/market_intel/deep_analysis.json\n M data/market_intel/deep_analysis_history.jsonl\n M data/market_intel/market_data.json\n M data/market_intel/market_data_history.jsonl\n M src/agentic_hub/static/index.html\n?? ../.cache/\n?? ../.cargo/\n?? ../.claude/\n?? ../.config/nvm/\n?? ../.oh-my-zsh/\n?? ../.var/\n?? ../Solution1/\n?? ../ai-dotfiles/\n?? ../archive_sentinel_anime/\n?? ../axolotl/\n?? ../project/"
   },
-  "timestamp": "2026-04-11T21:35:50.310978",
+  "timestamp": "2026-04-12T05:30:48.421646",
   "spider": "automator"
 }
