@@ -504,3 +504,86 @@ class GitTool(BaseTool):
         result = await git_cmd(command, args, cwd)
         is_error = result.startswith("Blocked") or result.startswith("Git error") or "not allowed" in result
         return ToolResult(output=result, success=not is_error, error=result if is_error else None)
+
+
+class WebSearchTool(BaseTool):
+    """Search the web using Claude's built-in web search."""
+
+    @property
+    def name(self) -> str:
+        return "web_search"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Search the web for current information using Claude's built-in web search. "
+            "Returns cited results. Use for real-time data, news, prices, documentation."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("query", "string", "Search query", required=True),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        query = kwargs.get("query", "")
+        if not query:
+            return ToolResult(output="", success=False, error="query required")
+        try:
+            from agentic_hub.core.cloud_client import get_cloud_client
+            client = get_cloud_client("anthropic")
+            if not client:
+                return ToolResult(output="", success=False, error="Anthropic not configured")
+            result = await client.web_search(query)
+            return ToolResult(output=result, success=True)
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Web search error: {e}")
+
+
+class CodeExecTool(BaseTool):
+    """Execute Python code in Anthropic's sandboxed environment."""
+
+    @property
+    def name(self) -> str:
+        return "cloud_python"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Execute Python code in Claude's sandboxed cloud environment. "
+            "Has numpy, pandas, matplotlib. Use for data analysis, calculations, "
+            "and generating charts. Results returned as text or images."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("code", "string", "Python code to execute", required=True),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        code = kwargs.get("code", "")
+        if not code:
+            return ToolResult(output="", success=False, error="code required")
+        try:
+            from agentic_hub.core.cloud_client import get_cloud_client
+            client = get_cloud_client("anthropic")
+            if not client:
+                return ToolResult(output="", success=False, error="Anthropic not configured")
+            # Use code execution tool via messages API
+            resp = await client._client.messages.create(
+                model="claude-sonnet-4-6-20250514",
+                max_tokens=4096,
+                tools=[{"type": "code_execution_20250522"}],
+                messages=[{"role": "user", "content": f"Run this Python code and return the output:\n```python\n{code}\n```"}],
+            )
+            parts = []
+            for block in resp.content:
+                if block.type == "text":
+                    parts.append(block.text)
+                elif hasattr(block, "output"):
+                    parts.append(str(block.output))
+            return ToolResult(output="\n".join(parts) or "Code executed", success=True)
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Code exec error: {e}")

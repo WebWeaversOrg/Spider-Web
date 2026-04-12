@@ -119,6 +119,7 @@ def _register_builtins(registry: ToolRegistry) -> None:
         ShellTool, ReadFileTool, WriteFileTool, ListDirectoryTool,
         WebFetchTool, RAGSearchTool, PythonEvalTool, EntitySearchTool,
         EditFileTool, GlobTool, GrepTool, GitTool,
+        WebSearchTool, CodeExecTool,
     )
     # Tools + their default agent permissions
     registry.register(ShellTool(), agents=["automator", "code_team"])
@@ -135,6 +136,8 @@ def _register_builtins(registry: ToolRegistry) -> None:
     registry.register(GlobTool(), agents=["scholar", "automator", "oracle", "code_team"])
     registry.register(GrepTool(), agents=["scholar", "automator", "oracle", "code_team"])
     registry.register(GitTool(), agents=["automator", "code_team"])
+    registry.register(WebSearchTool(), agents=["scholar", "oracle", "money_maker"])
+    registry.register(CodeExecTool(), agents=["scholar", "code_team"])
 
     # Trading tools — Money Maker only (trade, portfolio access restricted)
     try:
