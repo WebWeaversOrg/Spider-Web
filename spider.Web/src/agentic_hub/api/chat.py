@@ -195,12 +195,23 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
             agent_name = "money_maker"
             from agentic_hub.core.money_maker import MoneyMaker
             mm = MoneyMaker()
+            # Publish activity
+            try:
+                from agentic_hub.main import _spider_activity
+                import time as _t
+                _spider_activity["money_maker"] = {"status": "working", "text": "🐺 Money Maker activated", "timestamp": _t.time()}
+            except Exception:
+                pass
             yield {"event": "token", "data": json.dumps({"text": "*[money_maker · local]*\n\n", "session_id": sid})}
             async for chunk in mm.process(message, conversation_history=memory.get_history(last_n=10)):
                 if chunk.startswith("§SPIDER:"):
                     parts = chunk[8:].split(":", 1)
                     if len(parts) == 2:
                         yield {"event": "spider", "data": json.dumps({"spider": parts[0], "text": parts[1], "session_id": sid})}
+                        try:
+                            _spider_activity[parts[0]] = {"status": "working", "text": parts[1], "timestamp": _t.time()}
+                        except Exception:
+                            pass
                     continue
                 full_response.append(chunk)
                 yield {"event": "token", "data": json.dumps({"text": chunk, "session_id": sid})}

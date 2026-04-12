@@ -180,20 +180,35 @@ class MoneyMaker:
             messages.extend(conversation_history[-6:])
         messages.append({"role": "user", "content": user_message})
 
-        # Tool-calling loop — Money Maker can execute multiple tools per turn
+        # Tool-calling loop — use qwen-fast for tool calls (R1 doesn't support tools)
         from agentic_hub.core.tools.registry import get_registry
 
         registry = get_registry()
         tool_schemas = registry.get_schemas_for_agent("money_maker")
 
+        # Two-model approach: qwen-fast does tool calls, R1 does reasoning
+        # This lets Money Maker USE tools even though R1 can't call them directly
+        TOOL_MODELS = {"qwen-fast", "huihui_ai/qwen3.5-abliterated:9b", "huihui_ai/qwen3-coder-abliterated"}
+        tool_model = self.model if self.model in TOOL_MODELS else "qwen-fast"
+
         MAX_ROUNDS = 5
         for _ in range(MAX_ROUNDS + 1):
-            llm_result = await ollama.chat_completion(
-                model=self.model,
-                messages=messages,
-                tools=tool_schemas if tool_schemas else None,
-                keep_alive=settings.model_keep_alive,
-            )
+            # Use tool-capable model for tool calling
+            try:
+                await scheduler.ensure_model(tool_model)
+                llm_result = await ollama.chat_completion(
+                    model=tool_model,
+                    messages=messages,
+                    tools=tool_schemas if tool_schemas else None,
+                    keep_alive=settings.model_keep_alive,
+                )
+            except Exception:
+                # Total fallback — no tools, main model only
+                llm_result = await ollama.chat_completion(
+                    model=self.model,
+                    messages=messages,
+                    keep_alive=settings.model_keep_alive,
+                )
 
             if llm_result.has_tool_calls:
                 messages.append({"role": "assistant", "content": llm_result.text or ""})
