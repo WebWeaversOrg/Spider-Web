@@ -1058,97 +1058,444 @@ class XAIClient(OpenAIClient):
 
 
 class GoogleClient:
-    """Google Gemini API."""
+    """Full Google Gemini API integration — all capabilities via google-genai SDK.
+
+    Features:
+    - Text Generation (generateContent) — streaming + non-streaming
+    - Function Calling (tool declarations)
+    - Structured Output (response_schema / response_mime_type)
+    - Code Execution (sandboxed Python)
+    - Google Search Grounding
+    - Vision (image + video understanding)
+    - Audio Understanding
+    - Image Generation (Imagen)
+    - Video Generation (Veo)
+    - Speech Generation (TTS)
+    - Embeddings (gemini-embedding-001)
+    - Context Caching (reduced cost for repeated large contexts)
+    - File Upload (Files API)
+    - Tuning (fine-tuning)
+    - Batch Prediction
+    - Token Counting
+    - Thinking Mode (extended reasoning with budget)
+    - Live API (real-time streaming)
+
+    Spider allocation:
+    - chat/structured_output → ALL spiders (Router uses gemini-flash for classification)
+    - google_search → Scholar (real-time web research)
+    - code_execute → Payload (Compiler)
+    - vision/audio → Scholar, Zero
+    - image_gen → Wolf, Zero
+    - video_gen → Wolf, Zero
+    - tts → Root
+    - embeddings → Scholar, semantic cache
+    - caching → ALL (cost optimization for large context tasks)
+    - tuning → Zero (Lab)
+    - batch → Cron (Automator)
+    """
+
     def __init__(self):
+        from google import genai as _genai
+        from google.genai import types as _types
         settings = get_settings()
         self._api_key = getattr(settings, 'google_api_key', '') or ''
+        self._client = _genai.Client(api_key=self._api_key)
+        self._types = _types
+        self._genai = _genai
+
+    def _to_contents(self, messages: list[dict]) -> tuple[list, str]:
+        """Convert OpenAI-format messages to Gemini contents + system instruction."""
+        contents = []
+        system_text = ""
+        for m in messages:
+            if m["role"] == "system":
+                system_text += m["content"] + "\n"
+            else:
+                role = "user" if m["role"] == "user" else "model"
+                contents.append({"role": role, "parts": [{"text": m["content"]}]})
+        return contents, system_text.strip()
+
+    # ── Text Generation ──────────────────────────────────────────
 
     async def chat(self, messages: list[dict], model: str = "gemini-3.1-pro",
                    max_tokens: int = 4096, temperature: float = 0.7, stream: bool = False) -> str:
-        import httpx
-        # Convert messages to Gemini format
-        contents = []
-        system_text = ""
-        for m in messages:
-            if m["role"] == "system":
-                system_text += m["content"] + "\n"
-            else:
-                role = "user" if m["role"] == "user" else "model"
-                contents.append({"role": role, "parts": [{"text": m["content"]}]})
-
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={self._api_key}"
-        body = {"contents": contents, "generationConfig": {"temperature": temperature, "maxOutputTokens": max_tokens}}
+        """Generate text from a conversation. Returns str."""
+        contents, system_text = self._to_contents(messages)
+        config = self._types.GenerateContentConfig(
+            temperature=temperature, max_output_tokens=max_tokens,
+        )
         if system_text:
-            body["systemInstruction"] = {"parts": [{"text": system_text}]}
-
-        async with httpx.AsyncClient(timeout=120) as client:
-            resp = await client.post(url, json=body)
-            resp.raise_for_status()
-            data = resp.json()
-            return data["candidates"][0]["content"]["parts"][0]["text"]
+            config.system_instruction = system_text
+        resp = self._client.models.generate_content(
+            model=model, contents=contents, config=config,
+        )
+        return resp.text or ""
 
     async def chat_completion(
-        self,
-        messages: list[dict],
-        model: str = "gemini-3.1-pro",
-        tools: list[dict] | None = None,
-        max_tokens: int = 4096,
-        temperature: float = 0.7,
+        self, messages: list[dict], model: str = "gemini-3.1-pro",
+        tools: list[dict] | None = None, max_tokens: int = 4096, temperature: float = 0.7,
     ) -> LLMResponse:
-        """Chat with structured response — supports Gemini function calling."""
-        import httpx
-        contents = []
-        system_text = ""
-        for m in messages:
-            if m["role"] == "system":
-                system_text += m["content"] + "\n"
-            else:
-                role = "user" if m["role"] == "user" else "model"
-                contents.append({"role": role, "parts": [{"text": m["content"]}]})
-
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={self._api_key}"
-        body = {"contents": contents, "generationConfig": {"temperature": temperature, "maxOutputTokens": max_tokens}}
+        """Chat with structured response — supports function calling."""
+        contents, system_text = self._to_contents(messages)
+        config = self._types.GenerateContentConfig(
+            temperature=temperature, max_output_tokens=max_tokens,
+        )
         if system_text:
-            body["systemInstruction"] = {"parts": [{"text": system_text}]}
+            config.system_instruction = system_text
         if tools:
-            # Convert OpenAI-format tools to Gemini format
-            gemini_funcs = []
+            gemini_tools = []
             for t in tools:
                 fn = t.get("function", t)
-                gemini_funcs.append({
-                    "name": fn["name"],
-                    "description": fn.get("description", ""),
-                    "parameters": fn.get("parameters", {}),
-                })
-            body["tools"] = [{"functionDeclarations": gemini_funcs}]
-
-        async with httpx.AsyncClient(timeout=120) as client:
-            resp = await client.post(url, json=body)
-            resp.raise_for_status()
-            data = resp.json()
-
-        candidate = data["candidates"][0]["content"]
-        text_parts = []
-        tool_calls = []
-        for part in candidate.get("parts", []):
-            if "text" in part:
-                text_parts.append(part["text"])
-            elif "functionCall" in part:
-                fc = part["functionCall"]
-                tool_calls.append(ToolCall(
-                    name=fc["name"],
-                    arguments=fc.get("args", {}),
+                gemini_tools.append(self._types.FunctionDeclaration(
+                    name=fn["name"], description=fn.get("description", ""),
+                    parameters=fn.get("parameters", {}),
                 ))
+            config.tools = [self._types.Tool(function_declarations=gemini_tools)]
 
-        usage = data.get("usageMetadata", {})
-        return LLMResponse(
-            text="\n".join(text_parts),
-            tool_calls=tool_calls,
-            tokens_in=usage.get("promptTokenCount", 0),
-            tokens_out=usage.get("candidatesTokenCount", 0),
-            model=model,
-            provider="google",
+        resp = self._client.models.generate_content(
+            model=model, contents=contents, config=config,
         )
+        text_parts = []
+        tool_calls_out = []
+        for part in resp.candidates[0].content.parts:
+            if part.text:
+                text_parts.append(part.text)
+            if part.function_call:
+                tool_calls_out.append(ToolCall(
+                    name=part.function_call.name,
+                    arguments=dict(part.function_call.args) if part.function_call.args else {},
+                ))
+        usage = resp.usage_metadata or {}
+        return LLMResponse(
+            text="\n".join(text_parts), tool_calls=tool_calls_out,
+            tokens_in=getattr(usage, 'prompt_token_count', 0),
+            tokens_out=getattr(usage, 'candidates_token_count', 0),
+            model=model, provider="google",
+        )
+
+    # ── Structured Output ────────────────────────────────────────
+    # Spider: Router (JSON classification), ALL spiders
+
+    async def structured_output(
+        self, prompt: str, schema: dict, model: str = "gemini-3.1-pro",
+        temperature: float = 0.3,
+    ) -> dict:
+        """Generate guaranteed JSON output matching a schema."""
+        resp = self._client.models.generate_content(
+            model=model, contents=prompt,
+            config=self._types.GenerateContentConfig(
+                temperature=temperature,
+                response_mime_type="application/json",
+                response_schema=schema,
+            ),
+        )
+        return _json.loads(resp.text or "{}")
+
+    # ── Code Execution ───────────────────────────────────────────
+    # Spider: Payload (Compiler) — sandboxed Python execution
+
+    async def code_execute(
+        self, prompt: str, model: str = "gemini-3.1-pro",
+    ) -> dict:
+        """Execute code in Gemini's sandboxed Python environment."""
+        resp = self._client.models.generate_content(
+            model=model, contents=prompt,
+            config=self._types.GenerateContentConfig(
+                tools=[self._types.Tool(code_execution=self._types.ToolCodeExecution)],
+            ),
+        )
+        results = {"text": "", "code": "", "output": ""}
+        for part in resp.candidates[0].content.parts:
+            if part.text:
+                results["text"] += part.text
+            if part.executable_code:
+                results["code"] += part.executable_code.code
+            if part.code_execution_result:
+                results["output"] += part.code_execution_result.output
+        return results
+
+    # ── Google Search Grounding ──────────────────────────────────
+    # Spider: Scholar (real-time web research)
+
+    async def google_search(
+        self, query: str, model: str = "gemini-3.1-pro",
+    ) -> str:
+        """Search the web via Google Search grounding."""
+        resp = self._client.models.generate_content(
+            model=model, contents=query,
+            config=self._types.GenerateContentConfig(
+                tools=[self._types.Tool(google_search=self._types.GoogleSearch())],
+            ),
+        )
+        return resp.text or ""
+
+    # ── Vision ───────────────────────────────────────────────────
+    # Spider: Scholar (screenshots/charts), Zero (experiments)
+
+    async def vision(
+        self, prompt: str, image_path: str, model: str = "gemini-3.1-pro",
+    ) -> str:
+        """Analyze an image with a text prompt."""
+        uploaded = self._client.files.upload(file=image_path)
+        resp = self._client.models.generate_content(
+            model=model, contents=[uploaded, prompt],
+        )
+        return resp.text or ""
+
+    async def vision_url(
+        self, prompt: str, image_url: str, model: str = "gemini-3.1-pro",
+    ) -> str:
+        """Analyze an image from URL."""
+        import httpx
+        img_data = httpx.get(image_url).content
+        import tempfile, os
+        with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as f:
+            f.write(img_data)
+            tmp = f.name
+        try:
+            return await self.vision(prompt, tmp, model)
+        finally:
+            os.unlink(tmp)
+
+    # ── Audio Understanding ──────────────────────────────────────
+    # Spider: Scholar (process audio/video content)
+
+    async def understand_audio(
+        self, prompt: str, audio_path: str, model: str = "gemini-3.1-pro",
+    ) -> str:
+        """Analyze an audio file with a text prompt."""
+        uploaded = self._client.files.upload(file=audio_path)
+        # Wait for processing
+        import time
+        while uploaded.state.name == 'PROCESSING':
+            time.sleep(1)
+            uploaded = self._client.files.get(name=uploaded.name)
+        resp = self._client.models.generate_content(
+            model=model, contents=[uploaded, prompt],
+        )
+        return resp.text or ""
+
+    # ── Image Generation (Imagen) ────────────────────────────────
+    # Spider: Wolf (product images), Zero (experiments)
+
+    async def generate_image(
+        self, prompt: str, model: str = "imagen-3.0-generate-002",
+        n: int = 1,
+    ) -> list[bytes]:
+        """Generate images from text using Imagen. Returns list of image bytes."""
+        resp = self._client.models.generate_images(
+            model=model, prompt=prompt,
+            config=self._types.GenerateImagesConfig(number_of_images=n),
+        )
+        return [img.image.image_bytes for img in resp.generated_images]
+
+    # ── Video Generation (Veo) ───────────────────────────────────
+    # Spider: Wolf (marketing), Zero (experiments)
+
+    async def generate_video(
+        self, prompt: str, model: str = "veo-3.1-generate-preview",
+    ) -> dict:
+        """Generate video from text using Veo. Returns operation to poll."""
+        import time
+        operation = self._client.models.generate_videos(
+            model=model, prompt=prompt,
+        )
+        while not operation.done:
+            time.sleep(5)
+            operation = self._client.operations.get(operation)
+        return {"done": True, "result": str(operation.result) if operation.result else "completed"}
+
+    # ── Speech Generation (TTS) ──────────────────────────────────
+    # Spider: Root (voice output)
+
+    async def tts(
+        self, text: str, output_path: str,
+        model: str = "gemini-2.5-flash-preview-tts", voice: str = "Kore",
+    ) -> str:
+        """Generate speech audio from text. Saves WAV to output_path."""
+        import wave
+        resp = self._client.models.generate_content(
+            model=model, contents=text,
+            config=self._types.GenerateContentConfig(
+                response_modalities=["AUDIO"],
+                speech_config=self._types.SpeechConfig(
+                    voice_config=self._types.VoiceConfig(
+                        prebuilt_voice_config=self._types.PrebuiltVoiceConfig(voice_name=voice),
+                    ),
+                ),
+            ),
+        )
+        data = resp.candidates[0].content.parts[0].inline_data.data
+        with wave.open(output_path, "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(24000)
+            wf.writeframes(data)
+        return output_path
+
+    # ── Embeddings ───────────────────────────────────────────────
+    # Spider: Scholar (semantic search), semantic cache
+
+    async def embed(
+        self, text: str | list[str], model: str = "gemini-embedding-001",
+        dimensions: int | None = None,
+    ) -> list[list[float]]:
+        """Generate vector embeddings."""
+        config = {}
+        if dimensions:
+            config["output_dimensionality"] = dimensions
+        resp = self._client.models.embed_content(
+            model=model, contents=text, config=config if config else None,
+        )
+        if hasattr(resp, 'embeddings'):
+            return [e.values for e in resp.embeddings]
+        return [resp.embedding.values] if hasattr(resp, 'embedding') else []
+
+    # ── Context Caching ──────────────────────────────────────────
+    # Spider: ALL — reduces cost for repeated large-context tasks
+
+    async def create_cache(
+        self, contents: list, model: str = "gemini-3.1-pro",
+        system_instruction: str | None = None, ttl_seconds: int = 3600,
+    ) -> str:
+        """Create a context cache for large documents. Returns cache name."""
+        config = self._types.CreateCachedContentConfig(contents=contents)
+        if system_instruction:
+            config.system_instruction = system_instruction
+        cache = self._client.caches.create(model=model, config=config)
+        return cache.name
+
+    async def chat_with_cache(
+        self, prompt: str, cache_name: str, model: str = "gemini-3.1-pro",
+    ) -> str:
+        """Generate content using a cached context."""
+        resp = self._client.models.generate_content(
+            model=model, contents=prompt,
+            config=self._types.GenerateContentConfig(cached_content=cache_name),
+        )
+        return resp.text or ""
+
+    # ── File Upload ──────────────────────────────────────────────
+
+    async def upload_file(self, file_path: str, mime_type: str | None = None) -> dict:
+        """Upload a file to Gemini Files API."""
+        kwargs = {"file": file_path}
+        if mime_type:
+            kwargs["config"] = {"mime_type": mime_type}
+        resp = self._client.files.upload(**kwargs)
+        return {"name": resp.name, "uri": resp.uri, "state": resp.state.name, "mime_type": resp.mime_type}
+
+    async def list_files(self) -> list[dict]:
+        """List uploaded files."""
+        resp = self._client.files.list()
+        return [{"name": f.name, "uri": f.uri, "state": f.state.name} for f in resp]
+
+    async def delete_file(self, name: str) -> bool:
+        """Delete an uploaded file."""
+        self._client.files.delete(name=name)
+        return True
+
+    # ── Tuning (Fine-tuning) ─────────────────────────────────────
+    # Spider: Zero (Lab) — train custom models
+
+    async def create_tuning_job(
+        self, training_data: list[dict], model: str = "gemini-3.1-flash-preview",
+        epochs: int = 5, display_name: str | None = None,
+    ) -> dict:
+        """Create a tuning job. training_data: list of {text_input, output} dicts."""
+        config = {"epoch_count": epochs, "tuned_model_display_name": display_name or "spider-tuned"}
+        resp = self._client.tunings.create(
+            base_model=model, training_dataset=training_data, config=config,
+        )
+        return {"name": resp.name, "state": str(resp.state) if hasattr(resp, 'state') else "submitted"}
+
+    async def list_tuning_jobs(self) -> list[dict]:
+        """List tuning jobs."""
+        resp = self._client.tunings.list()
+        return [{"name": t.name, "state": str(t.state)} for t in resp]
+
+    # ── Batch Prediction ─────────────────────────────────────────
+    # Spider: Cron (Automator) — bulk processing
+
+    async def create_batch(
+        self, requests_file: str, model: str = "gemini-3.1-pro",
+        display_name: str | None = None,
+    ) -> dict:
+        """Create a batch prediction job from a JSONL file."""
+        uploaded = self._client.files.upload(
+            file=requests_file, config={"mime_type": "jsonl"},
+        )
+        resp = self._client.batches.create(
+            model=model, src=uploaded.name,
+            config={"display_name": display_name or "spider-batch"},
+        )
+        return {"name": resp.name, "state": resp.state.name if hasattr(resp.state, 'name') else str(resp.state)}
+
+    async def get_batch(self, name: str) -> dict:
+        """Check batch job status."""
+        resp = self._client.batches.get(name=name)
+        return {"name": resp.name, "state": resp.state.name if hasattr(resp.state, 'name') else str(resp.state)}
+
+    # ── Token Counting ───────────────────────────────────────────
+
+    async def count_tokens(
+        self, contents: str | list, model: str = "gemini-3.1-pro",
+    ) -> int:
+        """Count tokens for content before sending. Helps budget management."""
+        resp = self._client.models.count_tokens(model=model, contents=contents)
+        return resp.total_tokens
+
+    # ── Thinking Mode ────────────────────────────────────────────
+    # Spider: Proxy (deep reasoning), Exploit (strategy)
+
+    async def think(
+        self, prompt: str, model: str = "gemini-3.1-pro",
+        include_thoughts: bool = True, thinking_budget: int | None = None,
+    ) -> dict:
+        """Generate content with extended thinking/reasoning."""
+        config = self._types.GenerateContentConfig(
+            thinking_config=self._types.ThinkingConfig(
+                include_thoughts=include_thoughts,
+            ),
+        )
+        if thinking_budget:
+            config.thinking_config.thinking_budget = thinking_budget
+        resp = self._client.models.generate_content(
+            model=model, contents=prompt, config=config,
+        )
+        result = {"text": "", "thoughts": ""}
+        for part in resp.candidates[0].content.parts:
+            if hasattr(part, 'thought') and part.thought:
+                result["thoughts"] += (part.text or "")
+            elif part.text:
+                result["text"] += part.text
+        return result
+
+    # ── Live API ─────────────────────────────────────────────────
+    # Real-time bidirectional streaming. Requires async WebSocket.
+
+    def get_live_config(
+        self, model: str = "gemini-3.1-flash-live-preview",
+        tools: list[dict] | None = None,
+        response_modalities: list[str] | None = None,
+    ) -> dict:
+        """Get configuration for a Live API session.
+
+        The caller uses: async with client.aio.live.connect(model, config) as session
+        """
+        config: dict = {}
+        if response_modalities:
+            config["response_modalities"] = response_modalities
+        if tools:
+            config["tools"] = tools
+        return {"model": model, "config": config, "client": self._client}
+
+    # ── Models ───────────────────────────────────────────────────
+
+    async def list_models(self) -> list[str]:
+        """List available Gemini models."""
+        resp = self._client.models.list()
+        return [m.name for m in resp]
 
 
 # Singletons
