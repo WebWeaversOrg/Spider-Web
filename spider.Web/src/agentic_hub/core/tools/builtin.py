@@ -1645,3 +1645,612 @@ class HFQATool(BaseTool):
             return ToolResult(output=output, success=True, metadata={"provider": "huggingface"})
         except Exception as e:
             return ToolResult(output="", success=False, error=f"QA error: {e}")
+
+
+# ── Admin / Management Tools ─────────────────────────────────────────
+# Batch jobs, fine-tuning, file management, vector stores, model management
+
+
+class BatchJobTool(BaseTool):
+    """Create and check batch processing jobs (50% cost discount)."""
+
+    @property
+    def name(self) -> str:
+        return "batch_job"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Create or check a batch processing job for bulk requests at 50% cost. "
+            "Provide 'create' action with requests, or 'check' action with a batch_id."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("action", "string", "Action to perform", required=True,
+                          enum=["create", "check"]),
+            ToolParameter("batch_id", "string", "Batch ID to check (for 'check' action)", required=False),
+            ToolParameter("requests_json", "string", "JSON array of requests (for 'create' action)", required=False),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        action = kwargs.get("action", "")
+        settings = _get_settings()
+        try:
+            if action == "check":
+                batch_id = kwargs.get("batch_id", "")
+                if not batch_id:
+                    return ToolResult(output="", success=False, error="batch_id required for check")
+                if settings.anthropic_api_key:
+                    from agentic_hub.core.cloud_client import get_anthropic
+                    result = await get_anthropic().get_batch(batch_id)
+                elif settings.openai_api_key:
+                    from agentic_hub.core.cloud_client import get_openai
+                    result = await get_openai().get_batch(batch_id)
+                else:
+                    return ToolResult(output="", success=False, error="No API key configured")
+                import json as _json
+                return ToolResult(output=_json.dumps(result, indent=2), success=True)
+            elif action == "create":
+                requests_json = kwargs.get("requests_json", "")
+                if not requests_json:
+                    return ToolResult(output="", success=False, error="requests_json required for create")
+                import json as _json
+                requests = _json.loads(requests_json)
+                if settings.anthropic_api_key:
+                    from agentic_hub.core.cloud_client import get_anthropic
+                    result = await get_anthropic().create_batch(requests)
+                elif settings.openai_api_key:
+                    from agentic_hub.core.cloud_client import get_openai
+                    result = await get_openai().create_batch(requests)
+                else:
+                    return ToolResult(output="", success=False, error="No API key configured")
+                return ToolResult(output=_json.dumps(result, indent=2), success=True, metadata={"provider": "batch"})
+            else:
+                return ToolResult(output="", success=False, error="action must be 'create' or 'check'")
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Batch error: {e}")
+
+
+class FileManagerTool(BaseTool):
+    """Upload, list, and delete files on cloud providers."""
+
+    @property
+    def name(self) -> str:
+        return "file_manager"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Manage files on cloud providers — upload for use in conversations, "
+            "list uploaded files, or delete files. Files persist across requests."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("action", "string", "Action to perform", required=True,
+                          enum=["upload", "list", "delete"]),
+            ToolParameter("file_path", "string", "Local path to upload (for 'upload')", required=False),
+            ToolParameter("file_id", "string", "File ID to delete (for 'delete')", required=False),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        action = kwargs.get("action", "")
+        settings = _get_settings()
+        try:
+            import json as _json
+            if action == "upload":
+                fp = kwargs.get("file_path", "")
+                if not fp or not Path(fp).exists():
+                    return ToolResult(output="", success=False, error="valid file_path required")
+                if settings.anthropic_api_key:
+                    from agentic_hub.core.cloud_client import get_anthropic
+                    fid = await get_anthropic().upload_file(fp)
+                    return ToolResult(output=f"Uploaded: {fid}", success=True, metadata={"file_id": fid, "provider": "anthropic"})
+                elif settings.openai_api_key:
+                    from agentic_hub.core.cloud_client import get_openai
+                    result = await get_openai().upload_file(fp)
+                    return ToolResult(output=f"Uploaded: {result}", success=True, metadata={"provider": "openai"})
+                return ToolResult(output="", success=False, error="No API key configured")
+            elif action == "list":
+                files = []
+                if settings.anthropic_api_key:
+                    from agentic_hub.core.cloud_client import get_anthropic
+                    files = await get_anthropic().list_files()
+                elif settings.openai_api_key:
+                    from agentic_hub.core.cloud_client import get_openai
+                    files = await get_openai().list_files()
+                return ToolResult(output=_json.dumps(files, indent=2, default=str), success=True)
+            elif action == "delete":
+                fid = kwargs.get("file_id", "")
+                if not fid:
+                    return ToolResult(output="", success=False, error="file_id required")
+                if settings.anthropic_api_key:
+                    from agentic_hub.core.cloud_client import get_anthropic
+                    await get_anthropic().delete_file(fid)
+                elif settings.openai_api_key:
+                    from agentic_hub.core.cloud_client import get_openai
+                    await get_openai().delete_file(fid)
+                return ToolResult(output=f"Deleted: {fid}", success=True)
+            return ToolResult(output="", success=False, error="action must be upload/list/delete")
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"File manager error: {e}")
+
+
+class FineTuneTool(BaseTool):
+    """Create and manage fine-tuning jobs (OpenAI, Google)."""
+
+    @property
+    def name(self) -> str:
+        return "fine_tune"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Create, check, or list fine-tuning jobs. Train custom models on your data. "
+            "Requires a training file uploaded via file_manager first."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("action", "string", "Action to perform", required=True,
+                          enum=["create", "check", "list", "cancel"]),
+            ToolParameter("training_file", "string", "Training file ID (for 'create')", required=False),
+            ToolParameter("model", "string", "Base model to fine-tune (for 'create')", required=False, default="gpt-4o-mini-2024-07-18"),
+            ToolParameter("job_id", "string", "Job ID (for 'check'/'cancel')", required=False),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        action = kwargs.get("action", "")
+        settings = _get_settings()
+        if not settings.openai_api_key:
+            return ToolResult(output="", success=False, error="OpenAI API key required for fine-tuning")
+        try:
+            import json as _json
+            from agentic_hub.core.cloud_client import get_openai
+            oai = get_openai()
+            if action == "create":
+                tf = kwargs.get("training_file", "")
+                model = kwargs.get("model", "gpt-4o-mini-2024-07-18")
+                if not tf:
+                    return ToolResult(output="", success=False, error="training_file required")
+                result = await oai.create_fine_tune(training_file=tf, model=model)
+                return ToolResult(output=_json.dumps(result, indent=2, default=str), success=True)
+            elif action == "check":
+                jid = kwargs.get("job_id", "")
+                if not jid:
+                    return ToolResult(output="", success=False, error="job_id required")
+                result = await oai.get_fine_tune(jid)
+                return ToolResult(output=_json.dumps(result, indent=2, default=str), success=True)
+            elif action == "list":
+                result = await oai.list_fine_tunes()
+                return ToolResult(output=_json.dumps(result, indent=2, default=str), success=True)
+            elif action == "cancel":
+                jid = kwargs.get("job_id", "")
+                if not jid:
+                    return ToolResult(output="", success=False, error="job_id required")
+                result = await oai.cancel_fine_tune(jid)
+                return ToolResult(output=_json.dumps(result, indent=2, default=str), success=True)
+            return ToolResult(output="", success=False, error="action must be create/check/list/cancel")
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Fine-tune error: {e}")
+
+
+class VectorStoreTool(BaseTool):
+    """Create vector stores and search documents (OpenAI)."""
+
+    @property
+    def name(self) -> str:
+        return "vector_store"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Create vector stores, add files, and search across documents using embeddings. "
+            "Powered by OpenAI's vector store API for RAG workflows."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("action", "string", "Action to perform", required=True,
+                          enum=["create", "add_file", "search"]),
+            ToolParameter("name", "string", "Store name (for 'create')", required=False),
+            ToolParameter("store_id", "string", "Vector store ID (for 'add_file'/'search')", required=False),
+            ToolParameter("file_id", "string", "File ID to add (for 'add_file')", required=False),
+            ToolParameter("query", "string", "Search query (for 'search')", required=False),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        action = kwargs.get("action", "")
+        settings = _get_settings()
+        if not settings.openai_api_key:
+            return ToolResult(output="", success=False, error="OpenAI API key required")
+        try:
+            import json as _json
+            from agentic_hub.core.cloud_client import get_openai
+            oai = get_openai()
+            if action == "create":
+                name = kwargs.get("name", "spider-web-store")
+                result = await oai.create_vector_store(name=name)
+                return ToolResult(output=_json.dumps(result, indent=2, default=str), success=True)
+            elif action == "add_file":
+                sid = kwargs.get("store_id", "")
+                fid = kwargs.get("file_id", "")
+                if not sid or not fid:
+                    return ToolResult(output="", success=False, error="store_id and file_id required")
+                result = await oai.add_file_to_vector_store(store_id=sid, file_id=fid)
+                return ToolResult(output=_json.dumps(result, indent=2, default=str), success=True)
+            elif action == "search":
+                sid = kwargs.get("store_id", "")
+                q = kwargs.get("query", "")
+                if not sid or not q:
+                    return ToolResult(output="", success=False, error="store_id and query required")
+                result = await oai.file_search(query=q, vector_store_ids=[sid])
+                return ToolResult(output=str(result)[:3000], success=True)
+            return ToolResult(output="", success=False, error="action must be create/add_file/search")
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Vector store error: {e}")
+
+
+class ModelManagerTool(BaseTool):
+    """List, pull, and manage models (Ollama + HuggingFace + Cloud)."""
+
+    @property
+    def name(self) -> str:
+        return "model_manager"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Manage AI models — list available models, pull new ones from Ollama, "
+            "search HuggingFace Hub, or list cloud provider models."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("action", "string", "Action to perform", required=True,
+                          enum=["list_local", "list_cloud", "pull", "delete", "info"]),
+            ToolParameter("model", "string", "Model name (for pull/delete/info)", required=False),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        action = kwargs.get("action", "")
+        model = kwargs.get("model", "")
+        try:
+            import json as _json
+            if action == "list_local":
+                from agentic_hub.core.ollama_client import get_ollama
+                models = await get_ollama().list_models()
+                output = f"Local models ({len(models)}):\n"
+                for m in models:
+                    name = m.get("name", m.get("model", "?"))
+                    size = m.get("size", 0)
+                    output += f"  {name} ({size/(1024**3):.1f}GB)\n"
+                return ToolResult(output=output, success=True)
+            elif action == "list_cloud":
+                results = []
+                settings = _get_settings()
+                if settings.anthropic_api_key:
+                    from agentic_hub.core.cloud_client import get_anthropic
+                    models = await get_anthropic().list_models()
+                    results.extend([f"  [anthropic] {m['id']}" for m in models[:5]])
+                if settings.openai_api_key:
+                    from agentic_hub.core.cloud_client import get_openai
+                    models = await get_openai().list_models()
+                    results.extend([f"  [openai] {m}" for m in models[:10]])
+                return ToolResult(output=f"Cloud models:\n" + "\n".join(results), success=True)
+            elif action == "pull":
+                if not model:
+                    return ToolResult(output="", success=False, error="model name required")
+                from agentic_hub.core.ollama_client import get_ollama
+                await get_ollama().pull_model(model)
+                return ToolResult(output=f"Pulling {model}...", success=True)
+            elif action == "delete":
+                if not model:
+                    return ToolResult(output="", success=False, error="model name required")
+                from agentic_hub.core.ollama_client import get_ollama
+                await get_ollama().delete_model(model)
+                return ToolResult(output=f"Deleted {model}", success=True)
+            elif action == "info":
+                if not model:
+                    return ToolResult(output="", success=False, error="model name required")
+                try:
+                    from agentic_hub.core.ollama_client import get_ollama
+                    info = await get_ollama().show_model(model)
+                    return ToolResult(output=str(info)[:2000], success=True, metadata={"provider": "ollama"})
+                except Exception:
+                    from agentic_hub.core.hf_client import get_huggingface
+                    info = get_huggingface().model_info(model)
+                    return ToolResult(output=_json.dumps(info, indent=2, default=str), success=True, metadata={"provider": "huggingface"})
+            return ToolResult(output="", success=False, error="action must be list_local/list_cloud/pull/delete/info")
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Model manager error: {e}")
+
+
+class TokenCountTool(BaseTool):
+    """Count tokens before sending a request (Anthropic, Google)."""
+
+    @property
+    def name(self) -> str:
+        return "count_tokens"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Count how many tokens a message would use before sending it. "
+            "Useful for estimating costs and staying within context limits."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("text", "string", "Text to count tokens for", required=True),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        text = kwargs.get("text", "")
+        if not text:
+            return ToolResult(output="", success=False, error="text required")
+        settings = _get_settings()
+        try:
+            if settings.anthropic_api_key:
+                from agentic_hub.core.cloud_client import get_anthropic
+                count = await get_anthropic().count_tokens(messages=[{"role": "user", "content": text}])
+                return ToolResult(output=f"{count} tokens (Anthropic)", success=True, metadata={"tokens": count})
+            if getattr(settings, "google_api_key", ""):
+                from agentic_hub.core.cloud_client import get_google
+                count = await get_google().count_tokens(contents=text)
+                return ToolResult(output=f"{count} tokens (Google)", success=True, metadata={"tokens": count})
+            # Rough estimate fallback
+            est = len(text.split()) * 1.3
+            return ToolResult(output=f"~{int(est)} tokens (estimate)", success=True)
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Token count error: {e}")
+
+
+class ImageEditTool(BaseTool):
+    """Edit an existing image with a text prompt (OpenAI)."""
+
+    @property
+    def name(self) -> str:
+        return "edit_image"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Edit an existing image based on a text prompt. Modify, extend, or transform "
+            "images using AI. Provide the path to the image and describe what to change."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("image_path", "string", "Path to the image to edit", required=True),
+            ToolParameter("prompt", "string", "Description of the edit to make", required=True),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        image_path = kwargs.get("image_path", "")
+        prompt = kwargs.get("prompt", "")
+        if not image_path or not prompt:
+            return ToolResult(output="", success=False, error="image_path and prompt required")
+        if not Path(image_path).exists():
+            return ToolResult(output="", success=False, error=f"File not found: {image_path}")
+        settings = _get_settings()
+        if not settings.openai_api_key:
+            return ToolResult(output="", success=False, error="OpenAI API key required")
+        try:
+            from agentic_hub.core.cloud_client import get_openai
+            urls = await get_openai().edit_image(image_path=image_path, prompt=prompt)
+            if urls:
+                return ToolResult(output=f"Edited image: {urls[0]}", success=True, metadata={"url": urls[0]})
+            return ToolResult(output="", success=False, error="No result returned")
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Image edit error: {e}")
+
+
+class VideoGenTool(BaseTool):
+    """Generate video from text (OpenAI Sora, Google Veo)."""
+
+    @property
+    def name(self) -> str:
+        return "generate_video"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Generate a video from a text description. Creates short video clips "
+            "using AI video generation models."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("prompt", "string", "Description of the video to generate", required=True),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        prompt = kwargs.get("prompt", "")
+        if not prompt:
+            return ToolResult(output="", success=False, error="prompt required")
+        settings = _get_settings()
+        try:
+            if settings.openai_api_key:
+                from agentic_hub.core.cloud_client import get_openai
+                result = await get_openai().generate_video(prompt=prompt)
+                return ToolResult(output=f"Video generated: {result}", success=True, metadata={"provider": "openai"})
+            if getattr(settings, "google_api_key", ""):
+                from agentic_hub.core.cloud_client import get_google
+                result = await get_google().generate_video(prompt=prompt)
+                return ToolResult(output=f"Video generated: {result}", success=True, metadata={"provider": "google"})
+            return ToolResult(output="", success=False, error="No video generation provider available")
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Video gen error: {e}")
+
+
+class ComputerUseTool(BaseTool):
+    """Autonomous computer control — mouse, keyboard, screen (Anthropic)."""
+
+    @property
+    def name(self) -> str:
+        return "computer_use"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Control a computer autonomously — click, type, screenshot, scroll. "
+            "Claude can see the screen and interact with any application. "
+            "Use for browser automation, GUI testing, desktop tasks."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("prompt", "string", "What to do on the computer", required=True),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        prompt = kwargs.get("prompt", "")
+        if not prompt:
+            return ToolResult(output="", success=False, error="prompt required")
+        settings = _get_settings()
+        if not settings.anthropic_api_key:
+            return ToolResult(output="", success=False, error="Anthropic API key required")
+        try:
+            from agentic_hub.core.cloud_client import get_anthropic
+            result = await get_anthropic().computer_use(prompt=prompt)
+            import json as _json
+            return ToolResult(output=_json.dumps(result, indent=2, default=str)[:3000], success=True)
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Computer use error: {e}")
+
+
+class FuzzySearchTool(BaseTool):
+    """Fuzzy entity name matching (PostgreSQL pg_trgm)."""
+
+    @property
+    def name(self) -> str:
+        return "fuzzy_search"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Find entities even with typos or partial names using fuzzy matching. "
+            "Powered by PostgreSQL trigram similarity."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("name", "string", "Entity name to search (can be misspelled)", required=True),
+            ToolParameter("limit", "integer", "Max results", required=False, default=5),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        name = kwargs.get("name", "")
+        limit = kwargs.get("limit", 5)
+        if not name:
+            return ToolResult(output="", success=False, error="name required")
+        try:
+            from agentic_hub.core.pg_service import get_pg_service
+            pg = await get_pg_service()
+            if not pg.connected:
+                return ToolResult(output="", success=False, error="PostgreSQL not connected")
+            results = await pg.fuzzy_match_entity(name, limit=limit)
+            if not results:
+                return ToolResult(output=f"No fuzzy matches for '{name}'", success=True)
+            import json as _json
+            output = f"Fuzzy matches for '{name}':\n"
+            for r in results:
+                output += f"  {_json.dumps(r, default=str)[:150]}\n"
+            return ToolResult(output=output, success=True, metadata={"count": len(results)})
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Fuzzy search error: {e}")
+
+
+class CacheTool(BaseTool):
+    """Redis caching — store and retrieve cached values."""
+
+    @property
+    def name(self) -> str:
+        return "cache"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Store or retrieve cached values in Redis. Use for caching API responses, "
+            "computed results, or any data that should persist briefly."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("action", "string", "Action to perform", required=True,
+                          enum=["set", "get", "delete"]),
+            ToolParameter("key", "string", "Cache key", required=True),
+            ToolParameter("value", "string", "Value to store (for 'set')", required=False),
+            ToolParameter("ttl", "integer", "Time-to-live in seconds (for 'set')", required=False, default=3600),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        action = kwargs.get("action", "")
+        key = kwargs.get("key", "")
+        if not key:
+            return ToolResult(output="", success=False, error="key required")
+        try:
+            from agentic_hub.core.redis_service import get_redis_service
+            redis = await get_redis_service()
+            if not redis.connected:
+                return ToolResult(output="", success=False, error="Redis not connected")
+            if action == "set":
+                value = kwargs.get("value", "")
+                ttl = kwargs.get("ttl", 3600)
+                await redis.cache_set(key, value, ttl=ttl)
+                return ToolResult(output=f"Cached '{key}' (TTL: {ttl}s)", success=True)
+            elif action == "get":
+                value = await redis.cache_get(key)
+                if value is None:
+                    return ToolResult(output=f"Cache miss: '{key}'", success=True)
+                return ToolResult(output=str(value), success=True)
+            elif action == "delete":
+                await redis.cache_delete(key)
+                return ToolResult(output=f"Deleted cache key '{key}'", success=True)
+            return ToolResult(output="", success=False, error="action must be set/get/delete")
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Cache error: {e}")
+
+
+class BalanceCheckTool(BaseTool):
+    """Check API credit balances (DeepSeek)."""
+
+    @property
+    def name(self) -> str:
+        return "check_balance"
+
+    @property
+    def description(self) -> str:
+        return "Check remaining API credit balance for cloud providers."
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return []
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        settings = _get_settings()
+        results = []
+        if getattr(settings, "deepseek_api_key", ""):
+            try:
+                from agentic_hub.core.cloud_client import get_deepseek
+                balance = await get_deepseek().get_balance()
+                import json as _json
+                results.append(f"DeepSeek: {_json.dumps(balance)}")
+            except Exception as e:
+                results.append(f"DeepSeek: error — {e}")
+        if not results:
+            return ToolResult(output="No balance-check providers configured", success=True)
+        return ToolResult(output="\n".join(results), success=True)

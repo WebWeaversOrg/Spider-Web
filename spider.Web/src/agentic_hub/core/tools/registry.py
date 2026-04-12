@@ -125,6 +125,9 @@ def _register_builtins(registry: ToolRegistry) -> None:
         EmbedTool, XSearchTool, CodeFillTool, DBSearchTool, LeaderboardTool,
         HFSearchModelsTool, HFSummarizeTool, HFTranslateTool,
         HFClassifyTool, HFNERTool, HFQATool,
+        BatchJobTool, FileManagerTool, FineTuneTool, VectorStoreTool,
+        ModelManagerTool, TokenCountTool, ImageEditTool, VideoGenTool,
+        ComputerUseTool, FuzzySearchTool, CacheTool, BalanceCheckTool,
     )
     # Tools + their default agent permissions
     registry.register(ShellTool(), agents=["automator", "code_team"])
@@ -172,6 +175,23 @@ def _register_builtins(registry: ToolRegistry) -> None:
         registry.register(HFQATool(), agents=["scholar", "oracle", "code_team"])
     except Exception as e:
         logger.warning(f"HF tools registration failed (non-fatal): {e}")
+
+    # Admin / management tools — batch, files, fine-tuning, vector stores, models
+    try:
+        registry.register(BatchJobTool(), agents=["automator", "code_team"])
+        registry.register(FileManagerTool(), agents=["scholar", "automator", "code_team"])
+        registry.register(FineTuneTool(), agents=["code_team"])
+        registry.register(VectorStoreTool(), agents=["scholar", "code_team"])
+        registry.register(ModelManagerTool(), agents=["automator", "oracle", "scholar", "code_team"])
+        registry.register(TokenCountTool(), agents=["scholar", "oracle", "code_team"])
+        registry.register(ImageEditTool(), agents=["scholar", "oracle"])
+        registry.register(VideoGenTool(), agents=["scholar", "oracle"])
+        registry.register(ComputerUseTool(), agents=["automator"])
+        registry.register(FuzzySearchTool(), agents=["scholar", "oracle", "automator", "code_team"])
+        registry.register(CacheTool(), agents=["automator", "code_team"])
+        registry.register(BalanceCheckTool(), agents=["oracle", "automator"])
+    except Exception as e:
+        logger.warning(f"Admin tools registration failed (non-fatal): {e}")
 
     # Trading tools — Money Maker only (trade, portfolio access restricted)
     try:
