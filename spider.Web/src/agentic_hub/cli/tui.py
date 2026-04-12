@@ -38,26 +38,37 @@ SPIDER_ART = {
 }
 
 WEB_HEADER = r"""[red]
-         .              .              .
-    .         .    [bold] 🕸  SPIDER WEB [/bold]   .         .
-         .        [dim]蜘蛛の巣[/dim]         .
-    \       |      /          \      |       /
-     \      |     /            \     |      /
-      \     |    /              \    |     /
-  ─────[cyan]SCHOLAR[/cyan]────[yellow]OPS CENTER[/yellow]────[purple]ORACLE[/purple]─────
-      /     |    \              /    |     \
-     /      |     \            /     |      \
-    /       |      \          /      |       \
-         [amber]AUTOMATOR[/amber]          [red]CODE TEAM[/red]
-         .              .              .
-    ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─[/red]"""
+        ·         ·         ·
+         \       / \       /
+          \     /   \     /
+    ·──────[cyan]●[/cyan]─────[bold red]●[/bold red]─────[purple]●[/purple]──────·
+          / \   [dim]spider.Web[/dim]  / \
+         /   \ [dim]スパイダーウェブ[/dim]/   \
+    ·──[yellow]●[/yellow]─────[red]●[/red]─────[green]●[/green]─────[#ff6b6b]●[/#ff6b6b]──·
+         \   /         \   /
+          \ /           \ /
+        ·         ·         ·
+    [dim]SCH    AUTO   CODE   VAULT   ORC    LAB[/dim][/red]"""
 
 MINI_SPIDER = {
     "scholar": "[cyan]🕷 Scholar[/cyan]",
     "oracle": "[purple]🕷 Oracle[/purple]",
-    "automator": "[yellow]🕷 Auto[/yellow]",
-    "code_team": "[red]🕷 Code[/red]",
+    "automator": "[yellow]🕷 Automator[/yellow]",
+    "code_team": "[red]🕷 Code Team[/red]",
     "cockpit": "[bold red]🕷 Opus[/bold red]",
+    "money_maker": "[green]🐺 Money Maker[/green]",
+    "manager": "[bold red]🧠 Manager[/bold red]",
+    "pipeline": "[yellow]🔗 Pipeline[/yellow]",
+    "dag": "[yellow]🕸️ DAG[/yellow]",
+    "warroom": "[red]⚔️ War Room[/red]",
+}
+
+SPIDER_WORKING = {
+    "scholar": "🕷 ···researching···",
+    "oracle": "🕷 ···thinking···",
+    "automator": "🕷 ···executing···",
+    "code_team": "🕷 ···coding···",
+    "money_maker": "🐺 ···analyzing···",
 }
 
 
@@ -97,13 +108,15 @@ async def tui_chat():
     # Print persistent header
     console.print(WEB_HEADER)
     console.print(f"  {build_status_bar(stats)}")
-    console.print("[dim]  Type a message. /quit to exit. /new for fresh conversation.[/dim]\n")
+    console.print("[dim]  Commands: /vault (Money Maker) · /council (War Room) · /new · /quit[/dim]\n")
 
     session_id = None
+    force_agent = None
 
     while True:
         try:
-            user_input = console.input("[bold red]you >[/bold red] ").strip()
+            prompt_label = "[green]vault >[/green] " if force_agent == "money_maker" else "[bold red]you >[/bold red] "
+            user_input = console.input(prompt_label).strip()
         except (EOFError, KeyboardInterrupt):
             console.print("\n[dim]🕸 Goodbye.[/dim]")
             break
@@ -118,13 +131,51 @@ async def tui_chat():
                 async with httpx.AsyncClient() as c:
                     await c.delete(f"{HUB_BASE}/api/chat/{session_id}")
             session_id = None
+            force_agent = None
             console.print("[dim]New conversation.[/dim]\n")
             continue
+        if user_input.lower() in ("/vault", "/money", "/mm"):
+            force_agent = "money_maker"
+            console.print("[green]🐺 Entered The Vault — Money Maker mode. /exit_vault to leave.[/green]\n")
+            continue
+        if user_input.lower() in ("/exit_vault", "/ev"):
+            force_agent = None
+            console.print("[dim]Left The Vault — normal routing.[/dim]\n")
+            continue
+        if user_input.lower() in ("/council", "/warroom", "/war"):
+            user_input = "/council " + (user_input.split(None, 1)[1] if " " in user_input else "What should we focus on?")
+            force_agent = "warroom"
+        if user_input.lower() == "/status":
+            try:
+                async with httpx.AsyncClient(timeout=5) as c:
+                    r = await c.get(f"{HUB_BASE}/api/config")
+                    cfg = r.json()
+                    r2 = await c.get(f"{HUB_BASE}/api/game/stats")
+                    st = r2.json()
+                console.print(f"  Mode: {cfg.get('mode', '?')} | Spiders: {sum(1 for v in cfg.values() if v is True)}/5 cloud")
+                console.print(f"  {build_status_bar(st)}\n")
+            except Exception:
+                console.print("[dim]Could not fetch status.[/dim]\n")
+            continue
+        if user_input.lower() == "/help":
+            console.print("[dim]Commands:[/dim]")
+            console.print("  /vault       Enter Money Maker mode (The Vault)")
+            console.print("  /council     War Room — all spiders debate")
+            console.print("  /status      Show system status")
+            console.print("  /new         New conversation")
+            console.print("  /quit        Exit\n")
+            continue
+
+        # Show spider activity
+        if force_agent and force_agent in SPIDER_WORKING:
+            console.print(f"  [dim]{SPIDER_WORKING[force_agent]}[/dim]")
 
         # Stream response
         params = {"message": user_input}
         if session_id:
             params["session_id"] = session_id
+        if force_agent:
+            params["force_agent"] = force_agent
 
         agent = ""
         try:
