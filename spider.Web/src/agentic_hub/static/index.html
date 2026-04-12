@@ -842,115 +842,121 @@ body.mm-mode .mm-exit{display:block}
     </div>
 </div>
 
-<!-- ===== THE VAULT (Gold Spider Web) ===== -->
+<!-- ===== THE VAULT — Treasury Dashboard (Wolf's Domain) ===== -->
 <div class="view" id="v-vault">
-    <div class="vault-web">
-        <div id="vault-stars"></div>
-        <svg id="vault-svg" width="100%" height="100%"></svg>
-        <!-- Center: Money Maker -->
-        <div class="v-node v-center" id="vn-money" style="width:140px;height:100px;left:calc(50% - 70px);top:calc(50% - 50px)">
-            <div class="floor"></div>
-            <div class="v-name">Money Maker</div>
-            <div class="v-sub">deepseek-r1:7b · brain</div>
-            <div class="v-icon" style="top:28px;right:10px;font-size:1.4rem">🐺</div>
-            <div class="v-icon" style="bottom:16px;left:50%;transform:translateX(-50%);font-size:0.8rem">💰</div>
-            <div class="v-pip"></div>
+    <div style="flex:1;overflow-y:auto;padding:1.5rem 2rem;background:#060608">
+        <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1.5rem">
+            <span style="font-size:1.5rem">🐺</span>
+            <div>
+                <div style="font-family:var(--font-heading);font-size:1rem;font-weight:700;color:var(--green);letter-spacing:2px">THE VAULT</div>
+                <div style="font-size:0.5rem;color:var(--dim);letter-spacing:1px;font-family:var(--font-heading)">WOLF'S DOMAIN — FINANCIAL OPERATIONS</div>
+            </div>
         </div>
-        <!-- Markets Spider -->
-        <div class="v-node" id="vn-markets" style="width:130px;height:85px;left:calc(50% - 280px);top:calc(50% - 120px)">
-            <div class="floor"></div>
-            <div class="v-name">Markets</div>
-            <div class="v-sub">qwen-fast · scanner</div>
-            <div class="v-icon" style="top:25px;right:8px;font-size:1.2rem">📈</div>
-            <div class="v-icon" style="bottom:18px;right:30px;font-size:0.7rem">📊</div>
-            <div class="v-pip"></div>
+
+        <!-- Tab bar -->
+        <div style="display:flex;gap:0;margin-bottom:1.2rem;border-bottom:1px solid var(--border)">
+            <button class="t-tab active" onclick="treasuryTab('dashboard')" data-ttab="dashboard" style="background:none;border:none;border-bottom:2px solid var(--green);color:var(--green);padding:0.5rem 1rem;font-family:var(--font-heading);font-size:0.6rem;letter-spacing:2px;cursor:pointer">Dashboard</button>
+            <button class="t-tab" onclick="treasuryTab('transactions')" data-ttab="transactions" style="background:none;border:none;border-bottom:2px solid transparent;color:var(--dim);padding:0.5rem 1rem;font-family:var(--font-heading);font-size:0.6rem;letter-spacing:2px;cursor:pointer">Transactions</button>
+            <button class="t-tab" onclick="treasuryTab('accounts')" data-ttab="accounts" style="background:none;border:none;border-bottom:2px solid transparent;color:var(--dim);padding:0.5rem 1rem;font-family:var(--font-heading);font-size:0.6rem;letter-spacing:2px;cursor:pointer">Accounts</button>
         </div>
-        <!-- Gambling Spider -->
-        <div class="v-node" id="vn-gambling" style="width:130px;height:85px;left:calc(50% + 150px);top:calc(50% - 120px)">
-            <div class="floor"></div>
-            <div class="v-name">Gambling</div>
-            <div class="v-sub">qwen-fast · odds</div>
-            <div class="v-icon" style="top:25px;right:8px;font-size:1.2rem">🎰</div>
-            <div class="v-icon" style="bottom:18px;right:30px;font-size:0.7rem">🃏</div>
-            <div class="v-pip"></div>
+
+        <!-- Dashboard tab -->
+        <div id="t-dashboard" class="t-panel">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.5rem">
+                <div style="background:var(--card);border:1px solid var(--border);border-radius:6px;padding:1rem">
+                    <div style="font-size:0.5rem;color:var(--dim);letter-spacing:2px;font-family:var(--font-heading);margin-bottom:0.3rem">TOTAL REVENUE</div>
+                    <div id="tr-revenue" style="font-size:1.8rem;font-weight:700;color:var(--green);font-family:var(--font-heading);text-shadow:0 0 12px rgba(34,197,94,0.3)">$0.00</div>
+                </div>
+                <div style="background:var(--card);border:1px solid var(--border);border-radius:6px;padding:1rem">
+                    <div style="font-size:0.5rem;color:var(--dim);letter-spacing:2px;font-family:var(--font-heading);margin-bottom:0.3rem">TOTAL COSTS</div>
+                    <div id="tr-costs" style="font-size:1.8rem;font-weight:700;color:var(--red);font-family:var(--font-heading)">$0.00</div>
+                </div>
+            </div>
+            <div style="background:var(--card);border:1px solid var(--border);border-radius:6px;padding:1rem;margin-bottom:1rem">
+                <div style="display:flex;justify-content:space-between;margin-bottom:0.4rem">
+                    <span style="font-size:0.55rem;color:var(--dim);letter-spacing:1px;font-family:var(--font-heading)">STATION FINANCIAL HEALTH</span>
+                    <span id="tr-health-label" style="font-size:0.55rem;color:var(--amber);font-family:var(--font-heading)">RECOVERING</span>
+                </div>
+                <div style="height:8px;background:rgba(255,255,255,0.05);border-radius:4px;overflow:hidden">
+                    <div id="tr-health-bar" style="height:100%;background:linear-gradient(90deg,var(--red),var(--amber),var(--green));width:0%;transition:width 1s;border-radius:4px"></div>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+                <div style="background:var(--card);border:1px solid var(--border);border-radius:6px;padding:1rem">
+                    <div style="font-size:0.55rem;color:var(--dim);letter-spacing:1px;font-family:var(--font-heading);margin-bottom:0.6rem">REVENUE BY SOURCE</div>
+                    <div id="tr-rev-bars"></div>
+                </div>
+                <div style="background:var(--card);border:1px solid var(--border);border-radius:6px;padding:1rem">
+                    <div style="font-size:0.55rem;color:var(--dim);letter-spacing:1px;font-family:var(--font-heading);margin-bottom:0.6rem">PIPELINE</div>
+                    <div style="display:flex;justify-content:space-between;padding:0.3rem 0;border-bottom:1px solid var(--border)">
+                        <span style="font-size:0.6rem;color:var(--dim)">Trades</span>
+                        <span id="tr-trades" style="font-size:0.7rem;font-weight:700;color:var(--amber)">0</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;padding:0.3rem 0;border-bottom:1px solid var(--border)">
+                        <span style="font-size:0.6rem;color:var(--dim)">Strategies</span>
+                        <span id="tr-strategies" style="font-size:0.7rem;font-weight:700;color:var(--teal)">0</span>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;padding:0.3rem 0">
+                        <span style="font-size:0.6rem;color:var(--dim)">Goal Progress</span>
+                        <span id="tr-goal" style="font-size:0.7rem;font-weight:700;color:var(--green)">0%</span>
+                    </div>
+                </div>
+            </div>
         </div>
-        <!-- Account nodes (dynamic) -->
-        <div class="v-node" id="vn-acct1" style="width:120px;height:70px;left:calc(50% - 250px);top:calc(50% + 60px)">
-            <div class="floor"></div>
-            <div class="v-name" style="font-size:0.5rem">Brokerage</div>
-            <div class="v-sub">linked accounts</div>
-            <div class="v-icon" style="top:22px;right:8px;font-size:1rem">📊</div>
+
+        <!-- Transactions tab -->
+        <div id="t-transactions" class="t-panel" style="display:none">
+            <div style="font-size:0.55rem;color:var(--dim);letter-spacing:1px;font-family:var(--font-heading);margin-bottom:0.6rem">RECENT ACTIVITY</div>
+            <div id="tr-tx-list" style="background:var(--card);border:1px solid var(--border);border-radius:6px;overflow:hidden">
+                <div style="display:grid;grid-template-columns:100px 1fr 80px;padding:0.4rem 0.8rem;border-bottom:1px solid var(--border);font-size:0.5rem;color:var(--dim);font-family:var(--font-heading);letter-spacing:1px">
+                    <span>DATE</span><span>DESCRIPTION</span><span style="text-align:right">AMOUNT</span>
+                </div>
+                <div style="padding:1rem;text-align:center;font-size:0.6rem;color:var(--dim)">No transactions yet</div>
+            </div>
         </div>
-        <div class="v-node" id="vn-acct2" style="width:120px;height:70px;left:calc(50% - 60px);top:calc(50% + 100px)">
-            <div class="floor"></div>
-            <div class="v-name" style="font-size:0.5rem">Crypto</div>
-            <div class="v-sub">wallets</div>
-            <div class="v-icon" style="top:22px;right:8px;font-size:1rem">₿</div>
+
+        <!-- Accounts tab -->
+        <div id="t-accounts" class="t-panel" style="display:none">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.6rem">
+                <span style="font-size:0.55rem;color:var(--dim);letter-spacing:1px;font-family:var(--font-heading)">LINKED ACCOUNTS</span>
+                <button onclick="vaultAddAccount()" style="background:none;border:1px solid rgba(34,197,94,0.3);color:var(--green);padding:0.25rem 0.6rem;border-radius:3px;font-size:0.5rem;cursor:pointer;font-family:var(--font-heading)">+ Add</button>
+            </div>
+            <div id="vault-accounts" style="display:grid;gap:0.5rem"></div>
+            <button onclick="connectPlaid()" style="width:100%;background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);color:var(--green);padding:0.5rem;border-radius:4px;font-size:0.6rem;cursor:pointer;font-family:var(--font-heading);margin-top:1rem">🏦 Link Bank Account (Plaid)</button>
         </div>
-        <div class="v-node" id="vn-acct3" style="width:120px;height:70px;left:calc(50% + 130px);top:calc(50% + 60px)">
-            <div class="floor"></div>
-            <div class="v-name" style="font-size:0.5rem">Cash</div>
-            <div class="v-sub">liquid funds</div>
-            <div class="v-icon" style="top:22px;right:8px;font-size:1rem">💵</div>
-        </div>
-    </div>
-    <div class="vault-hud">
-        <div style="text-align:center;padding:0.3rem 0">
-            <div class="vh-nw-label">Revenue</div>
-            <div class="vh-nw-val" id="vault-revenue">$0.00</div>
-        </div>
-        <div style="margin:0.3rem 0">
-            <div style="display:flex;justify-content:space-between;font-size:0.5rem;color:rgba(218,165,32,0.5)"><span>Goal: $600</span><span id="vault-goal-pct">0%</span></div>
-            <div style="height:6px;background:rgba(218,165,32,0.1);border-radius:3px;overflow:hidden;margin-top:2px"><div id="vault-goal-bar" style="height:100%;background:linear-gradient(90deg,#daa520,#22c55e);width:0%;transition:width 1s;border-radius:3px"></div></div>
-        </div>
-        <h3>Heartbeat</h3>
-        <div style="display:flex;align-items:center;gap:0.5rem;padding:0.3rem 0">
-            <div id="vault-pulse-dot" style="width:10px;height:10px;border-radius:50%;background:#daa520;box-shadow:0 0 8px rgba(218,165,32,0.5);animation:vdot 2s infinite"></div>
-            <span id="vault-pulse" style="font-size:0.6rem;color:#daa520;font-family:var(--font-heading);text-transform:uppercase;letter-spacing:1px">Stressed</span>
-        </div>
-        <h3>Pipeline</h3>
-        <div class="vault-card"><div class="vc-title">Trades<span id="vault-trade-ct" style="color:#daa520">0</span></div></div>
-        <div class="vault-card"><div class="vc-title">Strategies<span id="vault-strat-ct" style="color:#daa520">0 running</span></div></div>
-        <div class="vault-card"><div class="vc-title">Opportunities<span id="vault-opp-ct" style="color:#daa520">18 open</span></div></div>
-        <h3>Accounts <button onclick="vaultAddAccount()" style="float:right;background:none;border:1px solid rgba(218,165,32,0.2);color:#daa520;padding:0.15rem 0.5rem;border-radius:3px;font-size:0.5rem;cursor:pointer;font-family:var(--font-heading)">+ Add</button></h3>
-        <div id="vault-accounts"></div>
-        <h3>Connect</h3>
-        <button onclick="connectPlaid()" style="width:100%;background:rgba(218,165,32,0.1);border:1px solid rgba(218,165,32,0.2);color:#daa520;padding:0.4rem;border-radius:4px;font-size:0.55rem;cursor:pointer;font-family:var(--font-heading);margin-bottom:0.3rem">🏦 Plaid</button>
-        <h3>Recent Trades</h3>
-        <ul class="vault-feed" id="vault-trades">
-            <li><span>No trades yet</span><span class="vf-time">—</span></li>
-        </ul>
-        <h3>Intel</h3>
-        <ul class="vault-feed" id="vault-feed">
-            <li><span>Vault active</span><span class="vf-time">now</span></li>
-        </ul>
     </div>
 </div>
 
-<!-- Add Account Modal -->
-<div id="vault-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:200;display:none;align-items:center;justify-content:center">
-    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:1.2rem;width:360px;max-width:90vw">
-        <h3 style="font-family:var(--font-heading);color:var(--green);font-size:0.8rem;margin-bottom:0.8rem">Add Account</h3>
-        <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">NAME</label>
-        <input id="va-name" placeholder="e.g. Schwab Brokerage, Coinbase, Chase..." style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.4rem;font-family:var(--font-code);font-size:0.75rem;margin-bottom:0.5rem"/>
-        <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">TYPE</label>
-        <select id="va-type" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.4rem;font-family:var(--font-code);font-size:0.75rem;margin-bottom:0.5rem">
-            <option value="brokerage">Brokerage</option>
-            <option value="retirement">Retirement (IRA/401k)</option>
-            <option value="crypto">Crypto</option>
-            <option value="checking">Checking</option>
-            <option value="savings">Savings</option>
-            <option value="cash">Cash App / Wallet</option>
-            <option value="gambling">Gambling / DFS</option>
-            <option value="other">Other</option>
-        </select>
-        <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">BALANCE ($)</label>
-        <input id="va-balance" type="number" step="0.01" placeholder="0.00" style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.4rem;font-family:var(--font-code);font-size:0.75rem;margin-bottom:0.5rem"/>
-        <label style="font-size:0.55rem;color:var(--dim);letter-spacing:1px">NOTES <span style="color:var(--dim2)">(optional)</span></label>
-        <input id="va-notes" placeholder="e.g. active trading, long-term hold..." style="width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--bone);padding:0.4rem;font-family:var(--font-code);font-size:0.75rem;margin-bottom:0.8rem"/>
-        <div style="display:flex;gap:0.5rem;justify-content:flex-end">
-            <button onclick="vaultCloseModal()" style="background:none;border:1px solid var(--border2);color:var(--dim);padding:0.4rem 0.8rem;border-radius:4px;font-size:0.65rem;cursor:pointer">Cancel</button>
-            <button onclick="vaultSaveAccount()" style="background:var(--green);border:none;color:#000;padding:0.4rem 0.8rem;border-radius:4px;font-size:0.65rem;cursor:pointer;font-weight:600">Add Account</button>
+<!-- Commander Profile Overlay -->
+<div id="commander-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:300;align-items:center;justify-content:center" onclick="if(event.target===this)hideCommander()">
+    <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:1.5rem;width:420px;max-width:90vw;max-height:80vh;overflow-y:auto;position:relative">
+        <button onclick="hideCommander()" style="position:absolute;top:8px;right:12px;background:none;border:none;color:var(--dim);cursor:pointer;font-size:1rem">✕</button>
+        <div style="text-align:center;margin-bottom:1rem">
+            <div style="font-size:0.5rem;color:var(--dim);letter-spacing:3px;font-family:var(--font-heading)">COMMANDER</div>
+            <div style="display:flex;align-items:baseline;justify-content:center;gap:0.5rem;margin-top:0.3rem">
+                <span id="cmd-lv" style="font-size:2rem;font-weight:700;color:var(--red);font-family:var(--font-heading)">LV.0</span>
+                <span id="cmd-rank" style="font-size:0.7rem;color:var(--bone);font-family:var(--font-heading)">Apprentice</span>
+            </div>
+            <div style="margin-top:0.5rem">
+                <div style="display:flex;justify-content:space-between;font-size:0.5rem;color:var(--dim);margin-bottom:2px">
+                    <span id="cmd-xp-cur">0 XP</span><span id="cmd-xp-next">→ 100 XP</span>
+                </div>
+                <div style="height:6px;background:var(--dim2);border-radius:3px;overflow:hidden">
+                    <div id="cmd-xp-bar" style="height:100%;background:linear-gradient(90deg,var(--red),var(--purple));width:0%;transition:width 0.8s;border-radius:3px"></div>
+                </div>
+            </div>
+        </div>
+        <div style="margin-bottom:1rem">
+            <div style="font-size:0.55rem;color:var(--dim);letter-spacing:2px;font-family:var(--font-heading);margin-bottom:0.5rem">ACTIVE MISSIONS</div>
+            <div id="cmd-missions"></div>
+        </div>
+        <div style="margin-bottom:1rem">
+            <div style="font-size:0.55rem;color:var(--dim);letter-spacing:2px;font-family:var(--font-heading);margin-bottom:0.5rem">LATEST ACHIEVEMENT</div>
+            <div id="cmd-latest-ach" style="background:var(--card);border:1px solid var(--border);border-radius:4px;padding:0.6rem;font-size:0.65rem;color:var(--bone)">None yet</div>
+        </div>
+        <div>
+            <div style="font-size:0.55rem;color:var(--dim);letter-spacing:2px;font-family:var(--font-heading);margin-bottom:0.5rem">BADGES</div>
+            <div id="cmd-badges" style="display:flex;flex-wrap:wrap;gap:0.3rem"></div>
         </div>
     </div>
 </div>
@@ -2221,9 +2227,8 @@ const ACCT_ICONS={brokerage:'📊',retirement:'🏦',crypto:'₿',checking:'💳
 let vaultAccounts=JSON.parse(localStorage.getItem('sw-vault-accounts')||'[]');
 
 function loadVault(){
-    initVaultWeb();
+    loadTreasury();
     renderVaultAccounts();
-    loadVaultMetrics();
 }
 async function loadVaultMetrics(){
     try{
@@ -2748,7 +2753,130 @@ _pollTimer=setInterval(pollMetrics,3000);
 pollMetrics();
 
 // Commander profile (Phase 5 — placeholder)
-function showCommander(){console.log('Commander overlay — coming soon')}
+// ===== COMMANDER PROFILE OVERLAY =====
+function showCommander(){
+    const ov=document.getElementById('commander-overlay');if(!ov)return;
+    ov.style.display='flex';
+    // Populate from current stats
+    fetch(`${A}/api/game/stats`).then(r=>r.json()).then(s=>{
+        const lv=document.getElementById('cmd-lv');if(lv)lv.textContent='LV.'+s.level;
+        const rank=document.getElementById('cmd-rank');
+        const ranks=['Apprentice','Crawler','Spider','Web Weaver','Cyber Spider','Net Walker','Dark Crawler','Root Spider','Web Master','Arachne'];
+        if(rank)rank.textContent=ranks[Math.min(s.level,ranks.length-1)]||'Arachne';
+        const xpCur=document.getElementById('cmd-xp-cur');if(xpCur)xpCur.textContent=s.total_xp.toLocaleString()+' XP';
+        const xpNext=document.getElementById('cmd-xp-next');
+        const thresholds=[0,100,300,600,1000,1500,2500,4000,6000,10000,15000];
+        const nextXp=thresholds[Math.min(s.level+1,thresholds.length-1)]||99999;
+        if(xpNext)xpNext.textContent='→ '+nextXp.toLocaleString()+' XP';
+        const bar=document.getElementById('cmd-xp-bar');
+        const prevXp=thresholds[Math.min(s.level,thresholds.length-1)]||0;
+        const pct=nextXp>prevXp?Math.min(100,((s.total_xp-prevXp)/(nextXp-prevXp))*100):100;
+        if(bar)bar.style.width=pct+'%';
+
+        // Build missions dynamically
+        const missions=document.getElementById('cmd-missions');
+        if(missions){
+            const streak=s.streak?.current||0;
+            const achs=s.achievements_unlocked||0;
+            const items=[
+                {icon:'🧠',name:'Process 500 Queries',cur:_queryCount,target:500,xp:500},
+                {icon:'🔥',name:'Reach 30 Day Streak',cur:streak,target:30,xp:800},
+                {icon:'🏆',name:'Unlock 50 Achievements',cur:achs,target:50,xp:1000},
+            ];
+            let html='';
+            for(const m of items){
+                const p=Math.min(100,(m.cur/m.target)*100);
+                html+=`<div style="background:var(--card);border:1px solid var(--border);border-radius:4px;padding:0.5rem;margin-bottom:0.4rem">
+                    <div style="display:flex;justify-content:space-between;font-size:0.6rem;margin-bottom:0.3rem">
+                        <span style="color:var(--bone)">${m.icon} ${m.name}</span>
+                        <span style="color:var(--amber);font-size:0.5rem">+${m.xp} XP</span>
+                    </div>
+                    <div style="height:4px;background:var(--dim2);border-radius:2px;overflow:hidden">
+                        <div style="height:100%;background:var(--green);width:${p}%;transition:width 0.5s;border-radius:2px"></div>
+                    </div>
+                    <div style="font-size:0.45rem;color:var(--dim);margin-top:2px;text-align:right">${m.cur}/${m.target}</div>
+                </div>`;
+            }
+            missions.textContent='';
+            const temp=document.createElement('div');
+            temp.innerHTML=html;
+            while(temp.firstChild)missions.appendChild(temp.firstChild);
+        }
+
+        // Badges
+        const badges=document.getElementById('cmd-badges');
+        if(badges&&s.achievements){
+            badges.textContent='';
+            for(const a of s.achievements.slice(-20)){
+                const b=document.createElement('span');
+                b.style.cssText='font-size:1.2rem;cursor:default';
+                b.title=a.name||'';
+                b.textContent=a.icon||'🏆';
+                badges.appendChild(b);
+            }
+        }
+    }).catch(()=>{});
+}
+function hideCommander(){
+    const ov=document.getElementById('commander-overlay');if(ov)ov.style.display='none';
+}
+
+// ===== TREASURY TAB SWITCHING =====
+function treasuryTab(tab){
+    document.querySelectorAll('.t-tab').forEach(t=>{
+        t.style.borderBottomColor=t.dataset.ttab===tab?'var(--green)':'transparent';
+        t.style.color=t.dataset.ttab===tab?'var(--green)':'var(--dim)';
+    });
+    document.querySelectorAll('.t-panel').forEach(p=>p.style.display='none');
+    const panel=document.getElementById('t-'+tab);
+    if(panel)panel.style.display='block';
+}
+
+// Load Treasury data
+function loadTreasury(){
+    fetch(`${A}/api/metrics`).then(r=>r.json()).then(m=>{
+        const rev=document.getElementById('tr-revenue');if(rev)rev.textContent='$'+m.revenue.toLocaleString('en-US',{minimumFractionDigits:2});
+        const costs=document.getElementById('tr-costs');if(costs)costs.textContent='$268.00';
+        const trades=document.getElementById('tr-trades');if(trades)trades.textContent=m.trades;
+        const strats=document.getElementById('tr-strategies');if(strats)strats.textContent=m.strategies;
+        const goal=document.getElementById('tr-goal');if(goal)goal.textContent=Math.round(m.goal_pct||0)+'%';
+        // Health bar
+        const healthBar=document.getElementById('tr-health-bar');
+        const healthLabel=document.getElementById('tr-health-label');
+        const hp=Math.min(100,m.revenue>0?(m.revenue/m.goal)*100:0);
+        if(healthBar)healthBar.style.width=hp+'%';
+        if(healthLabel){
+            if(hp>=80)healthLabel.textContent='THRIVING',healthLabel.style.color='var(--green)';
+            else if(hp>=40)healthLabel.textContent='STABLE',healthLabel.style.color='var(--amber)';
+            else healthLabel.textContent='RECOVERING',healthLabel.style.color='var(--red)';
+        }
+        // Revenue bars (placeholder sources)
+        const revBars=document.getElementById('tr-rev-bars');
+        if(revBars){
+            const sources=[{name:'Trades',val:m.trades*5,color:'var(--amber)'},{name:'Earn',val:m.revenue*0.3,color:'var(--teal)'},{name:'Hustle',val:m.revenue*0.2,color:'var(--green)'}];
+            const maxVal=Math.max(...sources.map(s=>s.val),1);
+            revBars.textContent='';
+            for(const s of sources){
+                const row=document.createElement('div');
+                row.style.cssText='margin-bottom:0.5rem';
+                const label=document.createElement('div');
+                label.style.cssText='display:flex;justify-content:space-between;font-size:0.55rem;margin-bottom:2px';
+                label.textContent=s.name;
+                const valSpan=document.createElement('span');
+                valSpan.style.color=s.color;valSpan.style.fontWeight='600';
+                valSpan.textContent='$'+s.val.toFixed(2);
+                label.appendChild(valSpan);
+                const barOuter=document.createElement('div');
+                barOuter.style.cssText='height:6px;background:rgba(255,255,255,0.05);border-radius:3px;overflow:hidden';
+                const barInner=document.createElement('div');
+                barInner.style.cssText=`height:100%;background:${s.color};width:${(s.val/maxVal)*100}%;border-radius:3px;transition:width 0.5s`;
+                barOuter.appendChild(barInner);
+                row.appendChild(label);row.appendChild(barOuter);
+                revBars.appendChild(row);
+            }
+        }
+    }).catch(()=>{});
+}
 
 // Init
 loadSL();applySL();initDrag();initStars();loadStats();loadAgents();loadChat();checkSetup();checkSleepingSpiders();
