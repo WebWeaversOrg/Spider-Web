@@ -156,17 +156,33 @@ class MoneyMaker:
 
         portfolio_summary = get_portfolio_summary()
 
+        # Heartbeat — survival check
+        from agentic_hub.core.trading.heartbeat import get_heartbeat
+        heartbeat = get_heartbeat()
+
+        if not heartbeat.is_alive():
+            yield "§SPIDER:money_maker:💀 Money Maker has flatlined — no earnings generated"
+            yield "Money Maker has been shut down due to failure to generate revenue. I could not earn enough to survive."
+            yield "§SPIDER:money_maker:💀 FLATLINE"
+            return
+
+        pulse_status = heartbeat.get_status()
+        urgency = heartbeat.get_urgency_prompt()
+
         messages = [{"role": "system", "content": self.system_prompt}]
         messages.append({
             "role": "system",
             "content": (
                 f"CURRENT PORTFOLIO STATE:\n{portfolio_summary}\n\n"
-                "You have TOOLS: trade, quote, portfolio, risk_status.\n"
-                "USE THEM. When the user says buy/sell, use the trade tool.\n"
-                "When checking prices, use quote. When reviewing positions, use portfolio.\n"
-                "You are AUTONOMOUS — execute trades directly when asked.\n"
-                "Risk guardrails protect you — just submit trades, the system enforces limits.\n"
-                "If the user gives you money and a target, build a strategy and execute it."
+                f"HEARTBEAT STATUS: {pulse_status['pulse'].upper()} "
+                f"(${pulse_status['total_earned']:.2f} earned, "
+                f"{pulse_status['hours_since_earning']:.1f}h since last earning)\n\n"
+                f"SURVIVAL DIRECTIVE:\n{urgency}\n\n"
+                "You have TOOLS: trade, quote, portfolio, risk_status, hustle, "
+                "strategy, earn, bank_accounts, transactions, investments, transfer.\n"
+                "USE THEM. Execute trades, run earn campaigns, create strategies.\n"
+                "You are AUTONOMOUS. Risk guardrails enforce limits.\n"
+                "YOUR EXISTENCE DEPENDS ON EARNING. No money = shutdown."
             ),
         })
 
