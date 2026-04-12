@@ -225,6 +225,48 @@ async def spider_activity():
     return {"status": "ok", "spiders": active}
 
 
+@app.get("/api/metrics")
+async def get_metrics():
+    """Factory metrics — revenue, agents, trades, strategies, uptime."""
+    metrics = {}
+    # Revenue from hustle engine
+    try:
+        from agentic_hub.core.trading.hustle import get_hustle_engine
+        engine = get_hustle_engine()
+        p = engine.get_progress()
+        metrics["revenue"] = p["earned"]
+        metrics["goal"] = p["goal"]
+        metrics["goal_pct"] = p["progress_pct"]
+    except Exception:
+        metrics["revenue"] = 0
+        metrics["goal"] = 600
+    # Active agents
+    now = _time.time()
+    active = sum(1 for v in _spider_activity.values() if now - v.get("timestamp", 0) < 30 and v.get("status") == "working")
+    metrics["agents_active"] = active
+    metrics["agents_total"] = 5
+    # Trade count
+    try:
+        from agentic_hub.core.trading.executor import get_executor
+        metrics["trades"] = len(get_executor().get_trade_history(1000))
+    except Exception:
+        metrics["trades"] = 0
+    # Active strategies
+    try:
+        from agentic_hub.core.trading.scheduler import get_scheduler
+        strats = get_scheduler().get_strategies()
+        metrics["strategies"] = len([s for s in strats if s.get("enabled")])
+    except Exception:
+        metrics["strategies"] = 0
+    # Uptime
+    try:
+        from agentic_hub.core.market_daemon import get_daemon_uptime_hours
+        metrics["uptime_hours"] = round(get_daemon_uptime_hours(), 1)
+    except Exception:
+        metrics["uptime_hours"] = 0
+    return metrics
+
+
 @app.post("/api/spiders/activity")
 async def update_spider_activity(request: Request):
     """Update spider activity — called by chat handlers."""

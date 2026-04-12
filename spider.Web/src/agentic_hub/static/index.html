@@ -55,6 +55,18 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 .view{display:none;height:calc(100vh - 44px)}.view.active{display:flex;flex-direction:column}
 #v-settings.active{display:block}
 
+/* === METRICS BAR (Factory-style counters) === */
+.metrics-bar{display:flex;align-items:center;gap:1.5rem;padding:0.4rem 1rem;background:rgba(4,4,6,0.95);border-bottom:1px solid var(--border);font-family:var(--font-heading);font-size:0.6rem;letter-spacing:1px;text-transform:uppercase;z-index:50}
+.metrics-bar::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px;background:linear-gradient(90deg,transparent,var(--red),transparent)}
+.metric{display:flex;align-items:center;gap:0.4rem}
+.metric .m-icon{font-size:0.8rem}
+.metric .m-label{color:var(--dim);font-size:0.5rem}
+.metric .m-val{color:var(--bone);font-weight:700;font-size:0.75rem;font-family:var(--font-heading)}
+.metric .m-val.revenue{color:var(--green);font-size:0.85rem;text-shadow:0 0 8px rgba(34,197,94,0.3)}
+.metric .m-val.active{color:var(--teal)}
+.metric .m-val.trades{color:var(--amber)}
+.metric-sep{width:1px;height:20px;background:var(--border)}
+
 /* === BRIDGE (Full-screen command center — no chat) === */
 #v-bridge.active{display:flex;flex-direction:row}
 .ship-panel{
@@ -485,6 +497,15 @@ body.mm-mode .mm-exit{display:block}
 
 <!-- ===== BRIDGE ===== -->
 <div class="view active" id="v-bridge">
+    <div class="metrics-bar">
+        <div class="metric"><span class="m-icon">🕷</span><span class="m-label">Agents</span><span class="m-val active" id="m-agents">0/5</span></div>
+        <div class="metric-sep"></div>
+        <div class="metric"><span class="m-icon">⏱️</span><span class="m-label">Uptime</span><span class="m-val" id="m-uptime">0h</span></div>
+        <div class="metric-sep"></div>
+        <div class="metric"><span class="m-icon">🔧</span><span class="m-label">Tools</span><span class="m-val">25</span></div>
+        <div class="metric-sep"></div>
+        <div class="metric"><span class="m-icon">🧠</span><span class="m-label">RAG</span><span class="m-val">23.6K</span></div>
+    </div>
     <div class="ship-panel">
         <div class="stars" id="stars"></div>
         <div class="ship-bar">
@@ -2291,6 +2312,28 @@ async function pollSpiderActivity(){
 }
 // Poll every 1.5 seconds
 setInterval(pollSpiderActivity,1500);
+
+// ===== FACTORY METRICS BAR =====
+async function pollMetrics(){
+    try{
+        const r=await fetch(`${A}/api/metrics`);
+        const m=await r.json();
+        const rev=document.getElementById('m-revenue');
+        if(rev)rev.textContent='$'+m.revenue.toLocaleString('en-US',{minimumFractionDigits:2});
+        const ag=document.getElementById('m-agents');
+        if(ag)ag.textContent=`${m.agents_active}/${m.agents_total}`;
+        const tr=document.getElementById('m-trades');
+        if(tr)tr.textContent=m.trades;
+        const st=document.getElementById('m-strategies');
+        if(st)st.textContent=m.strategies;
+        const up=document.getElementById('m-uptime');
+        if(up)up.textContent=m.uptime_hours+'h';
+        const gl=document.getElementById('m-goal');
+        if(gl)gl.textContent=`$${m.revenue}/$${m.goal}`;
+    }catch(e){}
+}
+setInterval(pollMetrics,3000);
+pollMetrics();
 
 // Init
 loadSL();applySL();initDrag();initStars();loadStats();loadAgents();loadChat();checkSetup();checkSleepingSpiders();
