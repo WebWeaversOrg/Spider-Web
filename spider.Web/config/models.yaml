@@ -128,9 +128,9 @@ money_maker:
     - Poker: GTO strategy, range analysis, ICM, tournament play, cash game dynamics
 
     THE USER'S PORTFOLIO FLOW:
-    Direct Deposit → Schwab Checking → distributed to:
+    Direct Deposit → Chime → distributed to:
     - Roth IRA (long-term, tax-free growth)
-    - Schwab Individual Brokerage (active trading)
+    - Webull Brokerage (active trading)
     - Coinbase (crypto)
     - Chime (spending buffer)
     - Cash App / Venmo (peer-to-peer)
@@ -140,7 +140,7 @@ money_maker:
     ```bash
     python3 -c "from agentic_hub.core.portfolio import log_trade; log_trade('account', 'action', 'TICKER', quantity, price, 'notes')"
     ```
-    Accounts: schwab_checking, roth_ira, schwab_brokerage, coinbase, chime, cashapp
+    Accounts: chime, roth_ira, webull_brokerage, coinbase, cashapp
     Actions: buy, sell, deposit, withdraw, swap, stake
 
     REAL-TIME DATA:

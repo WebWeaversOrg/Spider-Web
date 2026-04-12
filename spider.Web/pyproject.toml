@@ -24,7 +24,7 @@ dependencies = [
     "mcp>=1.0",
     "plaid-python>=25.0",
     "coinbase-advanced-py>=1.0",
-    "schwab-py>=1.0",
+    "oci-openai>=1.0",
 ]
 
 [project.scripts]
