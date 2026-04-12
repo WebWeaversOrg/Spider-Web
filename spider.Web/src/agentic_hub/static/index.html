@@ -141,16 +141,19 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 .ticker-item{color:var(--dim);display:flex;gap:0.3rem;align-items:center}
 .ticker-item .ti-icon{font-size:0.5rem}
 
-/* Network topology background */
+/* Network topology background — dark cyberspace */
 .net-panel{
     position:relative;overflow:hidden;
     background:#060608;
+    background-image:radial-gradient(ellipse at 50% 50%,rgba(196,30,58,0.03) 0%,transparent 70%);
 }
-.net-panel .net-grid{position:absolute;inset:0;opacity:0.04;
+.net-panel .net-grid{position:absolute;inset:0;opacity:0.03;
     background-size:40px 40px;
-    background-image:linear-gradient(rgba(196,30,58,0.5) 1px,transparent 1px),linear-gradient(90deg,rgba(196,30,58,0.5) 1px,transparent 1px)}
-.net-particle{position:absolute;width:2px;height:2px;background:rgba(196,30,58,0.3);border-radius:50%;animation:netFloat 8s ease-in-out infinite alternate}
-@keyframes netFloat{0%{opacity:0.1;transform:translateY(0)}100%{opacity:0.4;transform:translateY(-20px)}}
+    background-image:linear-gradient(rgba(196,30,58,0.4) 1px,transparent 1px),linear-gradient(90deg,rgba(196,30,58,0.4) 1px,transparent 1px)}
+.net-particle{position:absolute;width:2px;height:2px;border-radius:50%;animation:netFloat 8s ease-in-out infinite alternate}
+.net-particle:nth-child(odd){background:rgba(196,30,58,0.25)}
+.net-particle:nth-child(even){background:rgba(45,212,191,0.2)}
+@keyframes netFloat{0%{opacity:0.1;transform:translateY(0) scale(1)}100%{opacity:0.5;transform:translateY(-15px) scale(1.5)}}
 
 /* 3x3 Room Grid */
 .room-grid{
@@ -193,6 +196,19 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:1px
 /* Furniture items inside rooms */
 .furn{position:absolute;font-size:0.6rem;opacity:0.4;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.5));z-index:2}
 .furn.big{font-size:0.8rem}
+
+/* Room interior themes — cyber identity per room */
+#room-cockpit::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 70% 40%,rgba(196,30,58,0.06) 0%,transparent 60%);pointer-events:none;z-index:1}
+#room-scholar::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 8px,rgba(45,212,191,0.02) 8px,rgba(45,212,191,0.02) 9px);pointer-events:none;z-index:1;animation:scanLines 4s linear infinite}
+@keyframes scanLines{0%{transform:translateY(0)}100%{transform:translateY(9px)}}
+#room-oracle::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(123,45,139,0.08) 0%,transparent 50%);pointer-events:none;z-index:1}
+#room-code_team::after{content:'';position:absolute;inset:0;opacity:0.03;background:repeating-linear-gradient(90deg,var(--green) 0px,var(--green) 1px,transparent 1px,transparent 8px);pointer-events:none;z-index:1}
+#room-ops::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,rgba(196,30,58,0.05) 0%,transparent 40%);pointer-events:none;z-index:1}
+#room-automator::after{content:'';position:absolute;inset:0;border:1px solid rgba(245,158,11,0.04);border-radius:4px;pointer-events:none;z-index:1;animation:gearPulse 3s ease-in-out infinite}
+@keyframes gearPulse{0%,100%{box-shadow:inset 0 0 10px rgba(245,158,11,0.02)}50%{box-shadow:inset 0 0 20px rgba(245,158,11,0.05)}}
+#room-warroom::after{content:'';position:absolute;inset:0;opacity:0.03;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(245,158,11,0.3) 0deg,transparent 30deg,transparent 60deg);pointer-events:none;z-index:1}
+#room-money_maker::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 30% 60%,rgba(34,197,94,0.06) 0%,transparent 50%);pointer-events:none;z-index:1}
+#room-lab::after{content:'';position:absolute;inset:0;background:radial-gradient(circle at 60% 30%,rgba(255,107,107,0.05) 0%,transparent 50%);pointer-events:none;z-index:1}
 
 /* SVG network connections between rooms */
 .net-svg{position:absolute;inset:0;pointer-events:none;z-index:1}
@@ -1315,7 +1331,7 @@ function initDrag(){}
 // Network particles (replaces stars)
 function initNetParticles(){
     const panel=document.querySelector('.net-panel');if(!panel)return;
-    for(let i=0;i<40;i++){
+    for(let i=0;i<80;i++){
         const p=document.createElement('div');p.className='net-particle';
         p.style.left=Math.random()*100+'%';p.style.top=Math.random()*100+'%';
         p.style.animationDelay=Math.random()*8+'s';p.style.animationDuration=(6+Math.random()*6)+'s';
