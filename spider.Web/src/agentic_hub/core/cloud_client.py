@@ -15,18 +15,38 @@ logger = logging.getLogger(__name__)
 
 
 class AnthropicClient:
-    """Full Claude API integration — all features from SDK docs.
+    """Full Anthropic Claude API integration — all capabilities (26/26).
 
     Features:
       - Messages: create, stream, tool calling
-      - Extended thinking: Claude reasons internally before responding
-      - Prompt caching: cache system prompts to save tokens
-      - Batches: 50% cost discount for async bulk requests
-      - Web search: built-in web search tool
-      - Web fetch: fetch URLs directly
-      - Token counting: know cost before sending
-      - Model listing: query available models
-      - MCP support: connect to MCP servers via API
+      - Extended thinking + interleaved thinking
+      - Prompt caching with extended TTL
+      - Message batches (50% cost)
+      - Web search + web fetch (server tools)
+      - Code execution (sandboxed)
+      - Computer use + bash tool + text editor tool
+      - Vision (images — base64, URL, file)
+      - PDF document analysis
+      - Citations (source attribution)
+      - Files API (upload, reference)
+      - MCP connectors (external tool servers)
+      - Structured JSON output
+      - Token counting
+      - Model listing
+      - Classification
+      - Context management + 1M context
+      - Fast mode
+
+    Spider allocation:
+      - chat/structured_output → ALL
+      - vision/pdf/citations → Scholar, Zero
+      - code_execution → Payload (Compiler)
+      - computer_use/bash/text_editor → Cron (Automator)
+      - web_search/web_fetch → Scholar
+      - mcp → Root (Orchestrator)
+      - thinking → Proxy, Exploit
+      - batches → Cron
+      - files → ALL
     """
 
     def __init__(self):
@@ -338,6 +358,283 @@ Return ONLY valid JSON, no markdown fences."""
         if text.startswith("```"):
             text = text.split("\n", 1)[1].rsplit("```", 1)[0].strip()
         return json.loads(text)
+
+    # ── Vision (Image Analysis) ───────────────────────────────────
+    # Spider: Scholar (screenshots/charts), Zero (experiments)
+
+    async def vision(
+        self, prompt: str, image_data: str, media_type: str = "image/jpeg",
+        source_type: str = "base64", model: str = "claude-opus-4-6-20250819",
+        max_tokens: int = 1024,
+    ) -> str:
+        """Analyze an image. source_type: 'base64', 'url', or 'file'."""
+        if source_type == "url":
+            source = {"type": "url", "url": image_data}
+        elif source_type == "file":
+            source = {"type": "file", "file_id": image_data}
+        else:
+            source = {"type": "base64", "media_type": media_type, "data": image_data}
+        resp = await self._client.messages.create(
+            model=model, max_tokens=max_tokens,
+            messages=[{"role": "user", "content": [
+                {"type": "image", "source": source},
+                {"type": "text", "text": prompt},
+            ]}],
+        )
+        return resp.content[0].text
+
+    # ── PDF Analysis ──────────────────────────────────────────────
+    # Spider: Scholar (document research), Proxy (reasoning over docs)
+
+    async def analyze_pdf(
+        self, prompt: str, pdf_base64: str,
+        model: str = "claude-opus-4-6-20250819", max_tokens: int = 4096,
+        citations: bool = True,
+    ) -> dict:
+        """Analyze a PDF document with optional citations."""
+        content = [
+            {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": pdf_base64}},
+            {"type": "text", "text": prompt},
+        ]
+        if citations:
+            content[0]["citations"] = {"enabled": True}
+        resp = await self._client.messages.create(
+            model=model, max_tokens=max_tokens,
+            messages=[{"role": "user", "content": content}],
+        )
+        result = {"text": "", "citations": []}
+        for block in resp.content:
+            if block.type == "text":
+                result["text"] += block.text
+                if hasattr(block, 'citations') and block.citations:
+                    result["citations"].extend([vars(c) if hasattr(c, '__dict__') else c for c in block.citations])
+        return result
+
+    # ── Files API ─────────────────────────────────────────────────
+    # Spider: ALL — upload and reference documents
+
+    async def upload_file(self, file_path: str) -> str:
+        """Upload a file to Anthropic. Returns file ID."""
+        with open(file_path, "rb") as f:
+            resp = await self._client.files.create(file=f)
+        return resp.id
+
+    async def list_files(self) -> list[dict]:
+        """List uploaded files."""
+        resp = await self._client.files.list()
+        return [{"id": f.id, "filename": getattr(f, 'filename', ''), "size": getattr(f, 'size_bytes', 0)} for f in resp.data]
+
+    async def delete_file(self, file_id: str) -> bool:
+        """Delete a file."""
+        await self._client.files.delete(file_id)
+        return True
+
+    # ── Code Execution ────────────────────────────────────────────
+    # Spider: Payload (Compiler) — sandboxed code running
+
+    async def code_execute(
+        self, prompt: str, model: str = "claude-opus-4-6-20250819",
+        max_tokens: int = 8192, system: str = "",
+    ) -> dict:
+        """Execute code in Claude's sandboxed environment."""
+        kwargs = {
+            "model": model, "max_tokens": max_tokens,
+            "messages": [{"role": "user", "content": prompt}],
+            "tools": [{"type": "code_execution_20250522"}],
+            "betas": ["code-execution-2025-05-22"],
+        }
+        if system:
+            kwargs["system"] = system
+        resp = await self._client.messages.create(**kwargs)
+        result = {"text": "", "code": "", "output": ""}
+        for block in resp.content:
+            if block.type == "text":
+                result["text"] += block.text
+            elif block.type == "server_tool_use" and getattr(block, 'name', '') == 'code_execution':
+                result["code"] += str(getattr(block, 'input', ''))
+        return result
+
+    # ── Computer Use ──────────────────────────────────────────────
+    # Spider: Cron (Automator) — autonomous computer control
+
+    async def computer_use(
+        self, prompt: str, display_width: int = 1920, display_height: int = 1080,
+        model: str = "claude-opus-4-6-20250819", max_tokens: int = 4096,
+    ) -> dict:
+        """Enable computer use — Claude can control mouse, keyboard, screen."""
+        resp = await self._client.messages.create(
+            model=model, max_tokens=max_tokens,
+            messages=[{"role": "user", "content": prompt}],
+            tools=[
+                {"type": "computer_20250124", "name": "computer", "display_width_px": display_width, "display_height_px": display_height},
+                {"type": "bash_20250124", "name": "bash"},
+                {"type": "text_editor_20250124", "name": "text_editor"},
+            ],
+            betas=["computer-use-2025-01-24"],
+        )
+        actions = []
+        text = ""
+        for block in resp.content:
+            if block.type == "text":
+                text += block.text
+            elif block.type == "tool_use":
+                actions.append({"tool": block.name, "input": block.input, "id": block.id})
+        return {"text": text, "actions": actions}
+
+    # ── Web Fetch ─────────────────────────────────────────────────
+    # Spider: Scholar — fetch and analyze web pages
+
+    async def web_fetch(
+        self, url: str, prompt: str = "Summarize this page.",
+        model: str = "claude-sonnet-4-6-20250514", max_tokens: int = 4096,
+    ) -> str:
+        """Fetch a URL and analyze its content."""
+        resp = await self._client.messages.create(
+            model=model, max_tokens=max_tokens,
+            messages=[{"role": "user", "content": f"{prompt}\n\nURL: {url}"}],
+            tools=[{"type": "web_fetch_20250305"}],
+        )
+        text_parts = []
+        for block in resp.content:
+            if block.type == "text":
+                text_parts.append(block.text)
+        return "\n".join(text_parts) or "No content fetched"
+
+    # ── Structured JSON Output ────────────────────────────────────
+    # Spider: Router (classification), ALL spiders
+
+    async def structured_output(
+        self, messages: list[dict], schema: dict,
+        model: str = "claude-opus-4-6-20250819", system: str = "",
+        max_tokens: int = 4096, temperature: float = 0.3,
+    ) -> dict:
+        """Get guaranteed JSON output matching a schema.
+
+        Uses tool calling with a single tool whose input_schema IS the desired schema.
+        Claude is forced to return structured data matching the schema.
+        """
+        tool_name = "structured_response"
+        resp = await self._client.messages.create(
+            model=model, max_tokens=max_tokens, temperature=temperature,
+            messages=messages,
+            system=system or "Respond using the structured_response tool with the requested data.",
+            tools=[{"name": tool_name, "description": "Return structured data", "input_schema": schema}],
+            tool_choice={"type": "tool", "name": tool_name},
+        )
+        for block in resp.content:
+            if block.type == "tool_use" and block.name == tool_name:
+                return block.input if isinstance(block.input, dict) else {}
+        return {}
+
+    # ── MCP Connectors ────────────────────────────────────────────
+    # Spider: Root (Orchestrator) — connect to external tool servers
+
+    async def with_mcp(
+        self, messages: list[dict], mcp_servers: list[dict],
+        model: str = "claude-opus-4-6-20250819", max_tokens: int = 4096,
+        system: str = "",
+    ) -> LLMResponse:
+        """Send a message with MCP server connections.
+
+        mcp_servers: [{"url": "https://...", "name": "server_name", "tool_configuration": {"allowed_tools": [...]}}]
+        """
+        kwargs = {
+            "model": model, "max_tokens": max_tokens,
+            "messages": messages, "mcp_servers": mcp_servers,
+            "betas": ["mcp-client-2025-04-04"],
+        }
+        if system:
+            kwargs["system"] = system
+        resp = await self._client.messages.create(**kwargs)
+        text_parts = []
+        tool_calls = []
+        for block in resp.content:
+            if block.type == "text":
+                text_parts.append(block.text)
+            elif block.type == "tool_use":
+                tool_calls.append(ToolCall(name=block.name, arguments=block.input if isinstance(block.input, dict) else {}, call_id=block.id))
+        return LLMResponse(
+            text="\n".join(text_parts), tool_calls=tool_calls,
+            tokens_in=resp.usage.input_tokens if resp.usage else 0,
+            tokens_out=resp.usage.output_tokens if resp.usage else 0,
+            model=model, provider="anthropic",
+        )
+
+    # ── Interleaved Thinking ──────────────────────────────────────
+    # Spider: Proxy (Oracle), Exploit — thinking woven into response
+
+    async def interleaved_think(
+        self, messages: list[dict], model: str = "claude-opus-4-6-20250819",
+        system: str = "", max_tokens: int = 16000, thinking_budget: int = 10000,
+    ) -> dict:
+        """Interleaved thinking — thoughts woven throughout the response."""
+        kwargs = {
+            "model": model, "max_tokens": max_tokens, "temperature": 1,
+            "messages": messages,
+            "thinking": {"type": "enabled", "budget_tokens": thinking_budget},
+            "betas": ["interleaved-thinking-2025-05-14"],
+        }
+        if system:
+            kwargs["system"] = system
+        resp = await self._client.messages.create(**kwargs)
+        parts = []
+        for block in resp.content:
+            if block.type == "thinking":
+                parts.append({"type": "thinking", "text": block.thinking})
+            elif block.type == "text":
+                parts.append({"type": "text", "text": block.text})
+        return {"parts": parts, "tokens_in": resp.usage.input_tokens if resp.usage else 0, "tokens_out": resp.usage.output_tokens if resp.usage else 0}
+
+    # ── Extended Cache TTL ────────────────────────────────────────
+
+    async def chat_with_extended_cache(
+        self, messages: list[dict], system: str,
+        model: str = "claude-opus-4-6-20250819", max_tokens: int = 4096,
+        cache_ttl: str = "1h",
+    ) -> str:
+        """Chat with extended prompt cache TTL (up to 1 hour)."""
+        resp = await self._client.messages.create(
+            model=model, max_tokens=max_tokens, temperature=0.7,
+            messages=messages,
+            system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral", "ttl": cache_ttl}}],
+            betas=["extended-cache-ttl-2025-04-11"],
+        )
+        return resp.content[0].text
+
+    # ── Fast Mode ─────────────────────────────────────────────────
+    # Spider: Router — low-latency classification
+
+    async def fast_chat(
+        self, messages: list[dict], model: str = "claude-haiku-4-5-20251001",
+        system: str = "", max_tokens: int = 1024,
+    ) -> str:
+        """Fast mode — optimized for low latency responses."""
+        kwargs = {
+            "model": model, "max_tokens": max_tokens, "temperature": 0.3,
+            "messages": messages,
+            "betas": ["fast-mode-2026-02-01"],
+        }
+        if system:
+            kwargs["system"] = system
+        resp = await self._client.messages.create(**kwargs)
+        return resp.content[0].text
+
+    # ── Context Management ────────────────────────────────────────
+
+    async def chat_1m(
+        self, messages: list[dict], model: str = "claude-opus-4-6-20250819",
+        system: str = "", max_tokens: int = 8192,
+    ) -> str:
+        """Chat with 1M token context window."""
+        kwargs = {
+            "model": model, "max_tokens": max_tokens, "temperature": 0.7,
+            "messages": messages,
+            "betas": ["context-1m-2025-08-07"],
+        }
+        if system:
+            kwargs["system"] = system
+        resp = await self._client.messages.create(**kwargs)
+        return resp.content[0].text
 
 
 class OpenAIClient:
