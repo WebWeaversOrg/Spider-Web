@@ -253,6 +253,234 @@ class OllamaClient:
         # Some models may return error on empty messages, that's ok
         # The keep_alive=0 still triggers unload
 
+    # ── Generate (raw prompt, no chat format) ─────────────────────
+
+    async def generate(
+        self, model: str, prompt: str, system: str = "",
+        stream: bool = False, temperature: float = 0.7,
+        num_ctx: int = 4096, num_predict: int | None = None,
+        images: list[str] | None = None,
+        format_schema: str | dict | None = None,
+    ) -> str | AsyncIterator[str]:
+        """Raw text generation from a prompt (not chat format).
+
+        Supports: images (vision), format (JSON/schema), streaming.
+        """
+        client = await self._get_client()
+        options = {"temperature": temperature, "num_ctx": num_ctx}
+        if num_predict is not None:
+            options["num_predict"] = num_predict
+
+        payload: dict = {
+            "model": model, "prompt": prompt, "stream": stream,
+            "options": options,
+        }
+        if system:
+            payload["system"] = system
+        if images:
+            payload["images"] = images
+        if format_schema:
+            payload["format"] = format_schema
+
+        if not stream:
+            resp = await client.post("/api/generate", json=payload)
+            resp.raise_for_status()
+            return resp.json().get("response", "")
+        return self._stream_generate(client, payload)
+
+    async def _stream_generate(
+        self, client: httpx.AsyncClient, payload: dict,
+    ) -> AsyncIterator[str]:
+        """Stream tokens from /api/generate."""
+        async with client.stream("POST", "/api/generate", json=payload) as resp:
+            resp.raise_for_status()
+            async for line in resp.aiter_lines():
+                if not line:
+                    continue
+                data = json.loads(line)
+                if token := data.get("response", ""):
+                    yield token
+                if data.get("done", False):
+                    return
+
+    # ── Vision / Image Analysis ───────────────────────────────────
+    # Spider: Scholar, Zero — analyze images with local models
+
+    async def vision(
+        self, model: str, prompt: str, images: list[str],
+        temperature: float = 0.3, num_ctx: int = 4096,
+    ) -> str:
+        """Analyze images with a vision-capable model (e.g., gemma3, llava).
+
+        images: list of base64-encoded image strings or file paths.
+        """
+        client = await self._get_client()
+        payload = {
+            "model": model, "stream": False,
+            "messages": [{
+                "role": "user",
+                "content": prompt,
+                "images": images,
+            }],
+            "options": {"temperature": temperature, "num_ctx": num_ctx},
+        }
+        resp = await client.post("/api/chat", json=payload)
+        resp.raise_for_status()
+        return resp.json().get("message", {}).get("content", "")
+
+    # ── Structured Output ─────────────────────────────────────────
+    # Spider: Router (JSON classification), ALL spiders
+
+    async def structured_output(
+        self, model: str, messages: list[dict], schema: dict | str = "json",
+        temperature: float = 0.3, num_ctx: int = 4096,
+    ) -> dict:
+        """Get guaranteed JSON output from a local model.
+
+        schema: "json" for free-form JSON, or a JSON schema dict for strict structure.
+        Pydantic .model_json_schema() works directly.
+        """
+        client = await self._get_client()
+        payload = {
+            "model": model, "messages": messages, "stream": False,
+            "format": schema,
+            "options": {"temperature": temperature, "num_ctx": num_ctx},
+        }
+        resp = await client.post("/api/chat", json=payload)
+        resp.raise_for_status()
+        text = resp.json().get("message", {}).get("content", "{}")
+        return json.loads(text)
+
+    # ── Thinking Mode ─────────────────────────────────────────────
+    # Spider: Proxy (deep reasoning), Exploit (strategy)
+
+    async def think(
+        self, model: str, messages: list[dict],
+        temperature: float = 0.7, num_ctx: int = 8192,
+    ) -> dict:
+        """Chat with thinking mode enabled — model shows chain-of-thought.
+
+        Returns: {"thinking": "...", "content": "...", "tokens_in": N, "tokens_out": N}
+        Compatible with qwen3, qwen3.5, deepseek-r1, and other thinking models.
+        """
+        client = await self._get_client()
+        payload = {
+            "model": model, "messages": messages, "stream": False,
+            "think": True,
+            "options": {"temperature": temperature, "num_ctx": num_ctx},
+        }
+        resp = await client.post("/api/chat", json=payload)
+        resp.raise_for_status()
+        data = resp.json()
+        msg = data.get("message", {})
+        return {
+            "thinking": msg.get("thinking", ""),
+            "content": msg.get("content", ""),
+            "tokens_in": data.get("prompt_eval_count", 0),
+            "tokens_out": data.get("eval_count", 0),
+        }
+
+    # ── Show Model Info ───────────────────────────────────────────
+
+    async def show_model(self, model_name: str) -> dict:
+        """Get detailed model info: parameters, architecture, context length, license."""
+        client = await self._get_client()
+        resp = await client.post("/api/show", json={"name": model_name})
+        resp.raise_for_status()
+        return resp.json()
+
+    # ── Create Model (from Modelfile) ─────────────────────────────
+
+    async def create_model(
+        self, name: str, modelfile: str, stream: bool = False,
+    ) -> str | AsyncIterator[str]:
+        """Create a new model from a Modelfile definition.
+
+        Modelfile example:
+            FROM llama3.2
+            PARAMETER temperature 0.8
+            SYSTEM You are a helpful assistant.
+        """
+        client = await self._get_client()
+        payload = {"name": name, "modelfile": modelfile, "stream": stream}
+        if not stream:
+            resp = await client.post("/api/create", json=payload)
+            resp.raise_for_status()
+            return resp.json().get("status", "success")
+        return self._stream_create(client, payload)
+
+    async def _stream_create(
+        self, client: httpx.AsyncClient, payload: dict,
+    ) -> AsyncIterator[str]:
+        """Stream model creation progress."""
+        async with client.stream("POST", "/api/create", json=payload) as resp:
+            resp.raise_for_status()
+            async for line in resp.aiter_lines():
+                if not line:
+                    continue
+                data = json.loads(line)
+                yield data.get("status", "")
+
+    # ── Copy Model ────────────────────────────────────────────────
+
+    async def copy_model(self, source: str, destination: str) -> bool:
+        """Copy/clone a model to a new name."""
+        client = await self._get_client()
+        resp = await client.post("/api/copy", json={
+            "source": source, "destination": destination,
+        })
+        return resp.status_code == 200
+
+    # ── Delete Model ──────────────────────────────────────────────
+
+    async def delete_model(self, model_name: str) -> bool:
+        """Delete a model from the local system."""
+        client = await self._get_client()
+        resp = await client.request("DELETE", "/api/delete", json={"name": model_name})
+        return resp.status_code == 200
+
+    # ── Push Model ────────────────────────────────────────────────
+
+    async def push_model(self, model_name: str, stream: bool = False) -> str | AsyncIterator[str]:
+        """Push a model to the Ollama registry."""
+        client = await self._get_client()
+        payload = {"name": model_name, "stream": stream}
+        if not stream:
+            resp = await client.post("/api/push", json=payload)
+            resp.raise_for_status()
+            return resp.json().get("status", "success")
+        return self._stream_push(client, payload)
+
+    async def _stream_push(
+        self, client: httpx.AsyncClient, payload: dict,
+    ) -> AsyncIterator[str]:
+        """Stream push progress."""
+        async with client.stream("POST", "/api/push", json=payload) as resp:
+            resp.raise_for_status()
+            async for line in resp.aiter_lines():
+                if not line:
+                    continue
+                data = json.loads(line)
+                status = data.get("status", "")
+                if "completed" in data and "total" in data:
+                    pct = int(data["completed"] / data["total"] * 100) if data["total"] else 0
+                    yield f"{status} {pct}%"
+                else:
+                    yield status
+
+    # ── Batch Embed ───────────────────────────────────────────────
+
+    async def embed_batch(
+        self, texts: list[str], model: str = "mxbai-embed-large",
+    ) -> list[list[float]]:
+        """Get embeddings for multiple texts in one call."""
+        client = await self._get_client()
+        resp = await client.post("/api/embed", json={
+            "model": model, "input": texts,
+        })
+        resp.raise_for_status()
+        return resp.json().get("embeddings", [])
+
 
 # Singleton
 _ollama: OllamaClient | None = None
