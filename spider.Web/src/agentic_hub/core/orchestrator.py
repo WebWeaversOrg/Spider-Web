@@ -23,6 +23,52 @@ from agentic_hub.core.tools.llm_response import LLMResponse
 
 logger = logging.getLogger(__name__)
 
+# ── Redis event publishing (non-critical, never blocks response) ──
+_redis_svc = None
+
+
+async def _get_redis():
+    """Lazy-load Redis service for event publishing."""
+    global _redis_svc
+    if _redis_svc is None:
+        try:
+            from agentic_hub.core.redis_service import get_redis_service
+            _redis_svc = await get_redis_service()
+        except Exception:
+            pass
+    return _redis_svc
+
+
+async def _redis_publish_status(agent: str, status: str, text: str = ""):
+    """Publish spider status + update hash. Fire-and-forget."""
+    try:
+        redis = await _get_redis()
+        if redis and redis.connected:
+            await redis.publish_spider_status(agent, status, text)
+            await redis.update_spider_field(agent, "status", status)
+    except Exception:
+        pass
+
+
+async def _redis_log_event(stream: str, data: dict):
+    """Log event to Redis stream. Fire-and-forget."""
+    try:
+        redis = await _get_redis()
+        if redis and redis.connected:
+            await redis.log_event(stream, data)
+    except Exception:
+        pass
+
+
+async def _redis_increment(board: str, member: str, amount: float = 1):
+    """Increment leaderboard score. Fire-and-forget."""
+    try:
+        redis = await _get_redis()
+        if redis and redis.connected:
+            await redis.increment_score(board, member, amount)
+    except Exception:
+        pass
+
 AGENT_MAP = {
     "code": "code_team",
     "research": "scholar",
@@ -176,6 +222,9 @@ class Orchestrator:
         else:
             mode = "cloud" if self._models_config.get("agents", {}).get(agent_name, {}).get("cloud_model") and self._has_key_for(agent_name) else "local"
         yield f"*[{agent_name} · {mode}]*\n\n"
+
+        # Publish spider activation to Redis (live dashboard updates)
+        await _redis_publish_status(agent_name, "active", user_message[:50])
 
         # Step 2: Route
         # Money Maker — isolated solo operator, bypasses normal flow
@@ -394,6 +443,10 @@ class Orchestrator:
                     yield f"§EXEC:start:{agent_name}:{tc.name}"
 
                     result = await tool.execute(**tc.arguments)
+                    await _redis_log_event("events:spider", {
+                        "spider": agent_name, "action": "tool_call",
+                        "tool": tc.name, "success": str(result.success),
+                    })
 
                     if result.success:
                         yield f"§EXEC:done:{agent_name}:✅ {tc.name}"
@@ -427,6 +480,14 @@ class Orchestrator:
         # Skip legacy bash-block execution if we used structured tool calling
         if used_tool_calling:
             yield full_response or ""
+            # Update leaderboards + set idle
+            xp = self._models_config.get("agents", {}).get(agent_name, {}).get("xp_base", 5)
+            await _redis_publish_status(agent_name, "idle", "Done")
+            await _redis_increment("leaderboard:xp", agent_name, xp)
+            await _redis_increment("leaderboard:tasks", agent_name, 1)
+            if llm_result:
+                await _redis_increment("leaderboard:usage", agent_name,
+                                       llm_result.tokens_in + llm_result.tokens_out)
             # Cache the response for semantic similarity matching
             try:
                 from agentic_hub.core.semantic_cache import get_semantic_cache
@@ -548,6 +609,12 @@ class Orchestrator:
                 # Validation failed entirely — show response without gate
                 yield full_response
                 break
+
+        # Update leaderboards after validation/retry loop completes
+        xp = self._models_config.get("agents", {}).get(agent_name, {}).get("xp_base", 5)
+        await _redis_publish_status(agent_name, "idle", "Done")
+        await _redis_increment("leaderboard:xp", agent_name, xp)
+        await _redis_increment("leaderboard:tasks", agent_name, 1)
 
         # Auto-execute ONLY explicitly labeled shell blocks (no heuristic guessing)
         EXEC_LANGS = r"(?:bash|sh|shell|zsh|fish)"

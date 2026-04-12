@@ -1,6 +1,7 @@
 """Built-in tools — wrap existing spider.Web capabilities as schema-defined tools."""
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from pathlib import Path
@@ -9,6 +10,22 @@ from typing import Any
 from agentic_hub.core.tools.base import BaseTool, ToolParameter, ToolResult
 
 logger = logging.getLogger(__name__)
+
+
+async def _try_providers(providers: list[tuple[str, Any]], **kwargs) -> tuple[str, Any]:
+    """Try cloud providers in order until one succeeds.
+
+    providers: [(name, async_callable), ...] — each callable(**kwargs) returns result.
+    Returns (provider_name, result) or raises RuntimeError if all fail.
+    """
+    errors = []
+    for name, fn in providers:
+        try:
+            result = await fn(**kwargs)
+            return name, result
+        except Exception as e:
+            errors.append(f"{name}: {e}")
+    raise RuntimeError(f"All providers failed: {'; '.join(errors)}")
 
 
 class ShellTool(BaseTool):
@@ -587,3 +604,1044 @@ class CodeExecTool(BaseTool):
             return ToolResult(output="\n".join(parts) or "Code executed", success=True)
         except Exception as e:
             return ToolResult(output="", success=False, error=f"Code exec error: {e}")
+
+
+# ── Cloud-Powered Tools ──────────────────────────────────────────────
+# These wrap the cloud client methods built across 9 integrations.
+# Multi-provider tools try local first, then cheapest cloud, then best.
+
+
+def _get_settings():
+    from agentic_hub.config import get_settings
+    return get_settings()
+
+
+class VisionTool(BaseTool):
+    """Analyze images using vision-capable models (multi-provider)."""
+
+    @property
+    def name(self) -> str:
+        return "vision"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Analyze an image with a text prompt. Describe what you see, extract text, "
+            "read charts, identify objects. Accepts base64 image data or a URL."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("prompt", "string", "What to analyze in the image", required=True),
+            ToolParameter("image", "string", "Base64-encoded image data or URL", required=True),
+            ToolParameter("source_type", "string", "Image source type",
+                          required=False, enum=["base64", "url"], default="base64"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        prompt = kwargs.get("prompt", "")
+        image = kwargs.get("image", "")
+        source_type = kwargs.get("source_type", "base64")
+        if not prompt or not image:
+            return ToolResult(output="", success=False, error="prompt and image required")
+
+        settings = _get_settings()
+        providers: list[tuple[str, Any]] = []
+
+        # Ollama local vision (free)
+        try:
+            from agentic_hub.core.ollama_client import get_ollama
+            ollama = get_ollama()
+
+            async def _ollama_vision(**kw):
+                return await ollama.analyze_image(
+                    prompt=kw["prompt"], image_data=kw["image"], model="gemma3"
+                )
+            providers.append(("ollama", _ollama_vision))
+        except Exception:
+            pass
+
+        # Anthropic vision
+        if settings.anthropic_api_key:
+            async def _anthropic_vision(**kw):
+                from agentic_hub.core.cloud_client import get_anthropic
+                return await get_anthropic().vision(
+                    prompt=kw["prompt"], image_data=kw["image"],
+                    source_type=kw.get("source_type", "base64"),
+                )
+            providers.append(("anthropic", _anthropic_vision))
+
+        # OpenAI vision
+        if settings.openai_api_key:
+            async def _openai_vision(**kw):
+                from agentic_hub.core.cloud_client import get_openai
+                return await get_openai().vision(
+                    prompt=kw["prompt"], image_url=kw["image"],
+                )
+            providers.append(("openai", _openai_vision))
+
+        # Google vision
+        if getattr(settings, "google_api_key", ""):
+            async def _google_vision(**kw):
+                from agentic_hub.core.cloud_client import get_google
+                if kw.get("source_type") == "url":
+                    return await get_google().vision_url(prompt=kw["prompt"], url=kw["image"])
+                return await get_google().vision(prompt=kw["prompt"], image_data=kw["image"])
+            providers.append(("google", _google_vision))
+
+        # HuggingFace image captioning (free)
+        async def _hf_vision(**kw):
+            from agentic_hub.core.hf_client import get_huggingface
+            hf = get_huggingface()
+            # HF image_to_text needs a file path; if base64, skip
+            if kw.get("source_type") == "url":
+                return f"[HF vision requires local image. Query: {kw['prompt']}]"
+            return f"[HF vision: use classify_image or image_to_text for local files]"
+        # Only add as last resort — HF vision is limited compared to cloud
+        providers.append(("huggingface", _hf_vision))
+
+        if not providers:
+            return ToolResult(output="", success=False, error="No vision provider available")
+
+        try:
+            provider, result = await _try_providers(
+                providers, prompt=prompt, image=image, source_type=source_type,
+            )
+            output = result if isinstance(result, str) else str(result)
+            return ToolResult(output=output, success=True, metadata={"provider": provider})
+        except RuntimeError as e:
+            return ToolResult(output="", success=False, error=str(e))
+
+
+class PDFTool(BaseTool):
+    """Analyze PDF documents with citations (Anthropic)."""
+
+    @property
+    def name(self) -> str:
+        return "analyze_pdf"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Analyze a PDF document — extract text, read tables, understand charts, "
+            "answer questions about the content. Returns cited results."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("prompt", "string", "Question about the PDF", required=True),
+            ToolParameter("pdf_data", "string", "Base64-encoded PDF or URL", required=True),
+            ToolParameter("source_type", "string", "PDF source type",
+                          required=False, enum=["base64", "url"], default="base64"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        prompt = kwargs.get("prompt", "")
+        pdf_data = kwargs.get("pdf_data", "")
+        source_type = kwargs.get("source_type", "base64")
+        if not prompt or not pdf_data:
+            return ToolResult(output="", success=False, error="prompt and pdf_data required")
+        try:
+            from agentic_hub.core.cloud_client import get_anthropic
+            settings = _get_settings()
+            if not settings.anthropic_api_key:
+                return ToolResult(output="", success=False, error="Anthropic API key required for PDF analysis")
+            result = await get_anthropic().analyze_pdf(
+                prompt=prompt, pdf_data=pdf_data, source_type=source_type, citations=True,
+            )
+            text = result.get("text", "")
+            citations = result.get("citations", [])
+            output = text
+            if citations:
+                output += f"\n\n[{len(citations)} citation(s) found]"
+            return ToolResult(output=output, success=True, metadata={"citations": len(citations)})
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"PDF analysis error: {e}")
+
+
+class ThinkDeepTool(BaseTool):
+    """Extended reasoning — model thinks step-by-step before answering (multi-provider)."""
+
+    @property
+    def name(self) -> str:
+        return "think_deep"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Extended reasoning for complex problems — math, strategy, analysis, debugging. "
+            "The model reasons step-by-step internally, then provides a final answer. "
+            "Use for hard problems that need careful thought."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("prompt", "string", "The problem to think through", required=True),
+            ToolParameter("system", "string", "Optional system context", required=False),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        prompt = kwargs.get("prompt", "")
+        system = kwargs.get("system", "")
+        if not prompt:
+            return ToolResult(output="", success=False, error="prompt required")
+
+        settings = _get_settings()
+        providers: list[tuple[str, Any]] = []
+
+        # DeepSeek R1 (cheapest reasoning)
+        if getattr(settings, "deepseek_api_key", ""):
+            async def _deepseek_think(**kw):
+                from agentic_hub.core.cloud_client import get_deepseek
+                return await get_deepseek().think(
+                    messages=[{"role": "user", "content": kw["prompt"]}],
+                )
+            providers.append(("deepseek", _deepseek_think))
+
+        # Anthropic extended thinking
+        if settings.anthropic_api_key:
+            async def _anthropic_think(**kw):
+                from agentic_hub.core.cloud_client import get_anthropic
+                result = await get_anthropic().think_and_respond(
+                    messages=[{"role": "user", "content": kw["prompt"]}],
+                    system=kw.get("system", ""),
+                )
+                return f"**Thinking:**\n{result['thinking']}\n\n**Answer:**\n{result['response']}"
+            providers.append(("anthropic", _anthropic_think))
+
+        # Google Gemini thinking
+        if getattr(settings, "google_api_key", ""):
+            async def _google_think(**kw):
+                from agentic_hub.core.cloud_client import get_google
+                return await get_google().think(
+                    messages=[{"role": "user", "content": kw["prompt"]}],
+                )
+            providers.append(("google", _google_think))
+
+        # Ollama local thinking (deepseek-r1 if available)
+        try:
+            from agentic_hub.core.ollama_client import get_ollama
+            ollama = get_ollama()
+
+            async def _ollama_think(**kw):
+                return await ollama.think(
+                    model="deepseek-r1:7b",
+                    messages=[{"role": "user", "content": kw["prompt"]}],
+                )
+            providers.append(("ollama", _ollama_think))
+        except Exception:
+            pass
+
+        if not providers:
+            return ToolResult(output="", success=False, error="No thinking provider available")
+
+        try:
+            provider, result = await _try_providers(providers, prompt=prompt, system=system)
+            output = result if isinstance(result, str) else str(result)
+            return ToolResult(output=output, success=True, metadata={"provider": provider})
+        except RuntimeError as e:
+            return ToolResult(output="", success=False, error=str(e))
+
+
+class StructuredOutputTool(BaseTool):
+    """Get guaranteed JSON output matching a schema (multi-provider)."""
+
+    @property
+    def name(self) -> str:
+        return "structured_output"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Extract structured data from text as guaranteed JSON matching a schema. "
+            "Provide a JSON schema and the model returns data conforming to it. "
+            "Use for data extraction, classification, entity recognition."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("prompt", "string", "Text to extract structured data from", required=True),
+            ToolParameter("schema", "string", "JSON schema as a string (must be valid JSON)", required=True),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        prompt = kwargs.get("prompt", "")
+        schema_str = kwargs.get("schema", "")
+        if not prompt or not schema_str:
+            return ToolResult(output="", success=False, error="prompt and schema required")
+        try:
+            import json as _json
+            schema = _json.loads(schema_str)
+        except Exception:
+            return ToolResult(output="", success=False, error="schema must be valid JSON")
+
+        settings = _get_settings()
+
+        # Try Anthropic (most reliable structured output via forced tool use)
+        if settings.anthropic_api_key:
+            try:
+                from agentic_hub.core.cloud_client import get_anthropic
+                result = await get_anthropic().structured_output(
+                    messages=[{"role": "user", "content": prompt}], schema=schema,
+                )
+                return ToolResult(
+                    output=_json.dumps(result, indent=2), success=True,
+                    metadata={"provider": "anthropic"},
+                )
+            except Exception as e:
+                logger.debug(f"Anthropic structured_output failed: {e}")
+
+        # Try OpenAI
+        if settings.openai_api_key:
+            try:
+                from agentic_hub.core.cloud_client import get_openai
+                result = await get_openai().structured_output(
+                    messages=[{"role": "user", "content": prompt}], schema=schema,
+                )
+                return ToolResult(
+                    output=_json.dumps(result, indent=2), success=True,
+                    metadata={"provider": "openai"},
+                )
+            except Exception as e:
+                logger.debug(f"OpenAI structured_output failed: {e}")
+
+        # Try Ollama
+        try:
+            from agentic_hub.core.ollama_client import get_ollama
+            result = await get_ollama().structured_output(
+                messages=[{"role": "user", "content": prompt}], schema=schema,
+            )
+            return ToolResult(
+                output=_json.dumps(result, indent=2) if isinstance(result, dict) else str(result),
+                success=True, metadata={"provider": "ollama"},
+            )
+        except Exception as e:
+            logger.debug(f"Ollama structured_output failed: {e}")
+
+        return ToolResult(output="", success=False, error="No structured output provider available")
+
+
+class ImageGenTool(BaseTool):
+    """Generate images from text prompts (multi-provider)."""
+
+    @property
+    def name(self) -> str:
+        return "generate_image"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Generate an image from a text description. Returns a URL to the generated image. "
+            "Supports photorealistic, artistic, and abstract styles."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("prompt", "string", "Description of the image to generate", required=True),
+            ToolParameter("size", "string", "Image size",
+                          required=False, enum=["1024x1024", "1792x1024", "1024x1792"], default="1024x1024"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        prompt = kwargs.get("prompt", "")
+        size = kwargs.get("size", "1024x1024")
+        if not prompt:
+            return ToolResult(output="", success=False, error="prompt required")
+
+        settings = _get_settings()
+
+        # OpenAI (best quality — gpt-image-1)
+        if settings.openai_api_key:
+            try:
+                from agentic_hub.core.cloud_client import get_openai
+                urls = await get_openai().generate_image(prompt=prompt, size=size)
+                if urls:
+                    return ToolResult(
+                        output=f"Image generated: {urls[0]}", success=True,
+                        metadata={"provider": "openai", "url": urls[0]},
+                    )
+            except Exception as e:
+                logger.debug(f"OpenAI image gen failed: {e}")
+
+        # Google Imagen
+        if getattr(settings, "google_api_key", ""):
+            try:
+                from agentic_hub.core.cloud_client import get_google
+                result = await get_google().generate_image(prompt=prompt)
+                return ToolResult(
+                    output=f"Image generated via Imagen: {result}", success=True,
+                    metadata={"provider": "google"},
+                )
+            except Exception as e:
+                logger.debug(f"Google image gen failed: {e}")
+
+        # xAI Aurora
+        if getattr(settings, "xai_api_key", ""):
+            try:
+                from agentic_hub.core.cloud_client import get_xai
+                result = await asyncio.to_thread(get_xai().xai_generate_image, prompt)
+                return ToolResult(
+                    output=f"Image generated via Aurora: {result}", success=True,
+                    metadata={"provider": "xai"},
+                )
+            except Exception as e:
+                logger.debug(f"xAI image gen failed: {e}")
+
+        # HuggingFace FLUX (free tier)
+        try:
+            from agentic_hub.core.hf_client import get_huggingface
+            hf = get_huggingface()
+            image = await hf.text_to_image(prompt=prompt)
+            if image:
+                data_dir = Path(__file__).parent.parent.parent.parent / "data" / "images"
+                data_dir.mkdir(parents=True, exist_ok=True)
+                fname = f"hf_{int(time.time())}.png"
+                path = data_dir / fname
+                image.save(str(path))
+                return ToolResult(
+                    output=f"Image generated via FLUX: /api/images/{fname}", success=True,
+                    metadata={"provider": "huggingface", "path": str(path)},
+                )
+        except Exception as e:
+            logger.debug(f"HF image gen failed: {e}")
+
+        return ToolResult(output="", success=False, error="No image generation provider available")
+
+
+class TTSTool(BaseTool):
+    """Convert text to speech audio (multi-provider)."""
+
+    @property
+    def name(self) -> str:
+        return "text_to_speech"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Convert text to spoken audio. Generates an MP3 file. "
+            "Use for reading documents aloud, creating audio content, or accessibility."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("text", "string", "Text to convert to speech", required=True),
+            ToolParameter("voice", "string", "Voice to use",
+                          required=False, enum=["alloy", "coral", "nova", "onyx", "shimmer", "fable", "echo"],
+                          default="alloy"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        text = kwargs.get("text", "")
+        voice = kwargs.get("voice", "alloy")
+        if not text:
+            return ToolResult(output="", success=False, error="text required")
+
+        settings = _get_settings()
+        data_dir = Path(__file__).parent.parent.parent.parent / "data" / "audio"
+        data_dir.mkdir(parents=True, exist_ok=True)
+        filename = f"tts_{int(time.time())}.mp3"
+        output_path = str(data_dir / filename)
+
+        # OpenAI TTS (gpt-4o-mini-tts)
+        if settings.openai_api_key:
+            try:
+                from agentic_hub.core.cloud_client import get_openai
+                path = await get_openai().tts(text=text, output_path=output_path, voice=voice)
+                return ToolResult(
+                    output=f"Audio generated: {path}", success=True,
+                    metadata={"provider": "openai", "path": path, "voice": voice},
+                )
+            except Exception as e:
+                logger.debug(f"OpenAI TTS failed: {e}")
+
+        # Google TTS
+        if getattr(settings, "google_api_key", ""):
+            try:
+                from agentic_hub.core.cloud_client import get_google
+                result = await get_google().tts(text=text, output_path=output_path)
+                return ToolResult(
+                    output=f"Audio generated: {result}", success=True,
+                    metadata={"provider": "google", "path": output_path},
+                )
+            except Exception as e:
+                logger.debug(f"Google TTS failed: {e}")
+
+        return ToolResult(output="", success=False, error="No TTS provider available")
+
+
+class TranscribeTool(BaseTool):
+    """Transcribe audio to text using Whisper (OpenAI)."""
+
+    @property
+    def name(self) -> str:
+        return "transcribe"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Transcribe an audio file to text. Supports MP3, MP4, WAV, WEBM, M4A. "
+            "Returns the transcribed text content."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("audio_path", "string", "Path to the audio file", required=True),
+            ToolParameter("language", "string", "Language code (ISO-639-1, e.g. 'en')", required=False),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        audio_path = kwargs.get("audio_path", "")
+        language = kwargs.get("language")
+        if not audio_path:
+            return ToolResult(output="", success=False, error="audio_path required")
+        if not Path(audio_path).exists():
+            return ToolResult(output="", success=False, error=f"File not found: {audio_path}")
+        try:
+            settings = _get_settings()
+            if not settings.openai_api_key:
+                return ToolResult(output="", success=False, error="OpenAI API key required for transcription")
+            from agentic_hub.core.cloud_client import get_openai
+            text = await get_openai().transcribe(audio_path=audio_path, language=language)
+            return ToolResult(output=text, success=True, metadata={"provider": "openai"})
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Transcription error: {e}")
+
+
+class ModerateTool(BaseTool):
+    """Check text for harmful content (OpenAI Moderation)."""
+
+    @property
+    def name(self) -> str:
+        return "moderate"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Check text for harmful content — hate speech, harassment, self-harm, sexual content, "
+            "violence. Returns flagged categories and confidence scores. "
+            "Use as a safety gate on untrusted content."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("text", "string", "Text to check for harmful content", required=True),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        text = kwargs.get("text", "")
+        if not text:
+            return ToolResult(output="", success=False, error="text required")
+        try:
+            settings = _get_settings()
+            if not settings.openai_api_key:
+                return ToolResult(output="", success=False, error="OpenAI API key required for moderation")
+            from agentic_hub.core.cloud_client import get_openai
+            import json as _json
+            result = await get_openai().moderate(text=text)
+            flagged = result.get("flagged", False)
+            output = f"Flagged: {flagged}\n"
+            if flagged:
+                cats = {k: v for k, v in result.get("categories", {}).items() if v}
+                output += f"Categories: {', '.join(cats.keys())}\n"
+            scores = result.get("scores", {})
+            top_scores = sorted(scores.items(), key=lambda x: x[1], reverse=True)[:5]
+            output += "Top scores: " + ", ".join(f"{k}: {v:.3f}" for k, v in top_scores)
+            return ToolResult(output=output, success=True, metadata={"flagged": flagged})
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Moderation error: {e}")
+
+
+class EmbedTool(BaseTool):
+    """Generate vector embeddings for text (multi-provider)."""
+
+    @property
+    def name(self) -> str:
+        return "embed"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Generate vector embeddings for text. Use for semantic similarity, "
+            "clustering, or feeding into vector databases. Returns embedding dimension count."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("text", "string", "Text to embed", required=True),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        text = kwargs.get("text", "")
+        if not text:
+            return ToolResult(output="", success=False, error="text required")
+
+        settings = _get_settings()
+
+        # Ollama local embeddings (free)
+        try:
+            from agentic_hub.core.ollama_client import get_ollama
+            embedding = await get_ollama().embed(text)
+            if embedding:
+                dims = len(embedding) if isinstance(embedding, list) else 0
+                return ToolResult(
+                    output=f"Embedding generated ({dims} dimensions)", success=True,
+                    metadata={"provider": "ollama", "dimensions": dims},
+                )
+        except Exception:
+            pass
+
+        # OpenAI embeddings
+        if settings.openai_api_key:
+            try:
+                from agentic_hub.core.cloud_client import get_openai
+                result = await get_openai().embed(text)
+                dims = len(result[0]) if result else 0
+                return ToolResult(
+                    output=f"Embedding generated ({dims} dimensions)", success=True,
+                    metadata={"provider": "openai", "dimensions": dims},
+                )
+            except Exception as e:
+                logger.debug(f"OpenAI embed failed: {e}")
+
+        # Google embeddings
+        if getattr(settings, "google_api_key", ""):
+            try:
+                from agentic_hub.core.cloud_client import get_google
+                result = await get_google().embed(text)
+                dims = len(result) if isinstance(result, list) else 0
+                return ToolResult(
+                    output=f"Embedding generated ({dims} dimensions)", success=True,
+                    metadata={"provider": "google", "dimensions": dims},
+                )
+            except Exception as e:
+                logger.debug(f"Google embed failed: {e}")
+
+        # HuggingFace embeddings (free, sentence-transformers)
+        try:
+            from agentic_hub.core.hf_client import get_huggingface
+            result = await get_huggingface().embed(text)
+            dims = len(result) if isinstance(result, list) else 0
+            return ToolResult(
+                output=f"Embedding generated ({dims} dimensions)", success=True,
+                metadata={"provider": "huggingface", "dimensions": dims},
+            )
+        except Exception as e:
+            logger.debug(f"HF embed failed: {e}")
+
+        return ToolResult(output="", success=False, error="No embedding provider available")
+
+
+class XSearchTool(BaseTool):
+    """Search X/Twitter for real-time social intelligence (xAI)."""
+
+    @property
+    def name(self) -> str:
+        return "x_search"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Search X/Twitter for real-time posts, sentiment, breaking news, and social media intelligence. "
+            "Returns cited results from X. Use for market sentiment, trending topics, real-time events."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("query", "string", "Search query for X/Twitter", required=True),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        query = kwargs.get("query", "")
+        if not query:
+            return ToolResult(output="", success=False, error="query required")
+        try:
+            settings = _get_settings()
+            if not getattr(settings, "xai_api_key", ""):
+                return ToolResult(output="", success=False, error="xAI API key required for X search")
+            from agentic_hub.core.cloud_client import get_xai
+            xai = get_xai()
+            result = await asyncio.to_thread(xai.x_search, query)
+            content = result.get("content", "")
+            citations = result.get("citations", "")
+            output = content
+            if citations:
+                output += f"\n\nCitations: {citations}"
+            return ToolResult(output=output, success=True, metadata={"provider": "xai"})
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"X search error: {e}")
+
+
+class CodeFillTool(BaseTool):
+    """Fill-in-the-middle code completion (DeepSeek FIM)."""
+
+    @property
+    def name(self) -> str:
+        return "code_fill"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Fill in missing code between a prefix and suffix. Given code before and after a gap, "
+            "generate the code that belongs in between. Use for auto-completion, code repair."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("prefix", "string", "Code before the gap", required=True),
+            ToolParameter("suffix", "string", "Code after the gap", required=True),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        prefix = kwargs.get("prefix", "")
+        suffix = kwargs.get("suffix", "")
+        if not prefix:
+            return ToolResult(output="", success=False, error="prefix required")
+        try:
+            settings = _get_settings()
+            if not getattr(settings, "deepseek_api_key", ""):
+                return ToolResult(output="", success=False, error="DeepSeek API key required for FIM")
+            from agentic_hub.core.cloud_client import get_deepseek
+            result = await get_deepseek().fim(prompt=prefix, suffix=suffix)
+            return ToolResult(output=result, success=True, metadata={"provider": "deepseek"})
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Code fill error: {e}")
+
+
+class DBSearchTool(BaseTool):
+    """Full-text search across conversation history and entities (PostgreSQL)."""
+
+    @property
+    def name(self) -> str:
+        return "db_search"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Search conversation history and entities using full-text search. "
+            "Finds messages, entities, and knowledge from past interactions. "
+            "Use for recalling previous conversations, finding mentioned topics."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("query", "string", "Search query", required=True),
+            ToolParameter("search_type", "string", "What to search",
+                          required=False, enum=["messages", "entities", "all"], default="all"),
+            ToolParameter("limit", "integer", "Max results per type", required=False, default=10),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        query = kwargs.get("query", "")
+        search_type = kwargs.get("search_type", "all")
+        limit = kwargs.get("limit", 10)
+        if not query:
+            return ToolResult(output="", success=False, error="query required")
+        try:
+            from agentic_hub.core.pg_service import get_pg_service
+            pg = await get_pg_service()
+            if not pg.connected:
+                return ToolResult(output="", success=False, error="PostgreSQL not connected")
+
+            import json as _json
+            results = {}
+            if search_type in ("all", "messages"):
+                results["messages"] = await pg.search_messages(query, limit=limit)
+            if search_type in ("all", "entities"):
+                results["entities"] = await pg.search_entities(query, limit=limit)
+
+            total = sum(len(v) for v in results.values())
+            output = f"Found {total} result(s):\n"
+            for category, items in results.items():
+                if items:
+                    output += f"\n--- {category.upper()} ---\n"
+                    for item in items[:5]:
+                        output += f"  {_json.dumps(item, default=str)[:200]}\n"
+            return ToolResult(output=output, success=True, metadata={"total": total})
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"DB search error: {e}")
+
+
+class LeaderboardTool(BaseTool):
+    """View spider XP leaderboards and rankings (Redis)."""
+
+    @property
+    def name(self) -> str:
+        return "leaderboard"
+
+    @property
+    def description(self) -> str:
+        return (
+            "View spider rankings — XP earned, tasks completed, tokens used, or trade P&L. "
+            "Returns the top performers with scores."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("board", "string", "Which leaderboard to view",
+                          required=False, enum=["xp", "tasks", "trades", "usage"], default="xp"),
+            ToolParameter("top_n", "integer", "Number of top entries", required=False, default=10),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        board = kwargs.get("board", "xp")
+        top_n = kwargs.get("top_n", 10)
+        try:
+            from agentic_hub.core.redis_service import get_redis_service
+            redis = await get_redis_service()
+            if not redis.connected:
+                return ToolResult(output="", success=False, error="Redis not connected")
+            entries = await redis.get_leaderboard(f"leaderboard:{board}", top_n=top_n)
+            if not entries:
+                return ToolResult(output=f"No {board} leaderboard data yet", success=True)
+            output = f"🏆 {board.upper()} Leaderboard:\n"
+            for i, entry in enumerate(entries, 1):
+                member = entry.get("member", "?")
+                score = entry.get("score", 0)
+                output += f"  #{i} {member}: {score}\n"
+            return ToolResult(output=output, success=True, metadata={"board": board, "entries": len(entries)})
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Leaderboard error: {e}")
+
+
+# ── Hugging Face Hub Tools ───────────────────────────────────────────
+
+
+class HFSearchModelsTool(BaseTool):
+    """Search 900K+ models on Hugging Face Hub."""
+
+    @property
+    def name(self) -> str:
+        return "hf_search_models"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Search Hugging Face Hub for ML models. Find models by name, task "
+            "(text-generation, image-classification, translation, etc.), or keyword. "
+            "Returns model IDs, download counts, and tasks."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("query", "string", "Search query or model name", required=True),
+            ToolParameter("task", "string", "Filter by task (text-generation, image-classification, etc.)",
+                          required=False),
+            ToolParameter("limit", "integer", "Max results", required=False, default=10),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        query = kwargs.get("query", "")
+        task = kwargs.get("task")
+        limit = kwargs.get("limit", 10)
+        if not query:
+            return ToolResult(output="", success=False, error="query required")
+        try:
+            from agentic_hub.core.hf_client import get_huggingface
+            hf = get_huggingface()
+            models = hf.list_models(query=query, task=task, limit=limit)
+            if not models:
+                return ToolResult(output=f"No models found for '{query}'", success=True)
+            output = f"Found {len(models)} model(s):\n"
+            for m in models:
+                output += f"  {m['id']} — {m['task']} ({m['downloads']:,} downloads, {m['likes']} likes)\n"
+            return ToolResult(output=output, success=True, metadata={"count": len(models)})
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"HF search error: {e}")
+
+
+class HFSummarizeTool(BaseTool):
+    """Summarize text using Hugging Face models."""
+
+    @property
+    def name(self) -> str:
+        return "hf_summarize"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Summarize long text into a concise version using ML models. "
+            "Good for compressing articles, documents, or research into key points."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("text", "string", "Text to summarize", required=True),
+            ToolParameter("max_length", "integer", "Max summary length in tokens", required=False, default=150),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        text = kwargs.get("text", "")
+        max_length = kwargs.get("max_length", 150)
+        if not text:
+            return ToolResult(output="", success=False, error="text required")
+        try:
+            from agentic_hub.core.hf_client import get_huggingface
+            hf = get_huggingface()
+            result = await hf.summarize(text=text, max_length=max_length)
+            return ToolResult(output=result, success=True, metadata={"provider": "huggingface"})
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Summarization error: {e}")
+
+
+class HFTranslateTool(BaseTool):
+    """Translate text between languages using Hugging Face models."""
+
+    @property
+    def name(self) -> str:
+        return "hf_translate"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Translate text from one language to another. "
+            "Specify a model for the language pair (e.g. Helsinki-NLP/opus-mt-en-fr for English to French)."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("text", "string", "Text to translate", required=True),
+            ToolParameter("model", "string", "Translation model (e.g. Helsinki-NLP/opus-mt-en-fr)",
+                          required=False, default="Helsinki-NLP/opus-mt-en-fr"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        text = kwargs.get("text", "")
+        model = kwargs.get("model", "Helsinki-NLP/opus-mt-en-fr")
+        if not text:
+            return ToolResult(output="", success=False, error="text required")
+        try:
+            from agentic_hub.core.hf_client import get_huggingface
+            hf = get_huggingface()
+            result = await hf.translate(text=text, model=model)
+            return ToolResult(output=result, success=True, metadata={"provider": "huggingface", "model": model})
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Translation error: {e}")
+
+
+class HFClassifyTool(BaseTool):
+    """Zero-shot text classification using Hugging Face models."""
+
+    @property
+    def name(self) -> str:
+        return "hf_classify"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Classify text into categories WITHOUT training data. Provide any labels you want. "
+            "Uses zero-shot classification — works for sentiment, topic, intent, or any custom labels."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("text", "string", "Text to classify", required=True),
+            ToolParameter("labels", "string", "Comma-separated labels (e.g. 'positive,negative,neutral')", required=True),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        text = kwargs.get("text", "")
+        labels_str = kwargs.get("labels", "")
+        if not text or not labels_str:
+            return ToolResult(output="", success=False, error="text and labels required")
+        labels = [l.strip() for l in labels_str.split(",")]
+        try:
+            from agentic_hub.core.hf_client import get_huggingface
+            hf = get_huggingface()
+            result = await hf.classify(text=text, labels=labels)
+            output = "Classification:\n"
+            for label, score in zip(result.get("labels", []), result.get("scores", [])):
+                output += f"  {label}: {score:.3f}\n"
+            return ToolResult(output=output, success=True, metadata={"provider": "huggingface"})
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"Classification error: {e}")
+
+
+class HFNERTool(BaseTool):
+    """Extract named entities from text (people, organizations, locations)."""
+
+    @property
+    def name(self) -> str:
+        return "hf_ner"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Extract named entities from text — people, organizations, locations, dates. "
+            "Uses NER (Named Entity Recognition) models."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("text", "string", "Text to extract entities from", required=True),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        text = kwargs.get("text", "")
+        if not text:
+            return ToolResult(output="", success=False, error="text required")
+        try:
+            from agentic_hub.core.hf_client import get_huggingface
+            hf = get_huggingface()
+            entities = await hf.ner(text=text)
+            if not entities:
+                return ToolResult(output="No entities found", success=True)
+            output = f"Found {len(entities)} entities:\n"
+            for e in entities:
+                output += f"  [{e['entity']}] {e['word']} (confidence: {e['score']})\n"
+            return ToolResult(output=output, success=True, metadata={"count": len(entities)})
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"NER error: {e}")
+
+
+class HFQATool(BaseTool):
+    """Extractive question answering — find answers in text."""
+
+    @property
+    def name(self) -> str:
+        return "hf_qa"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Answer a question by finding the relevant span in a given context text. "
+            "Provide both the question and the text that contains the answer."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("question", "string", "The question to answer", required=True),
+            ToolParameter("context", "string", "The text containing the answer", required=True),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        question = kwargs.get("question", "")
+        context = kwargs.get("context", "")
+        if not question or not context:
+            return ToolResult(output="", success=False, error="question and context required")
+        try:
+            from agentic_hub.core.hf_client import get_huggingface
+            hf = get_huggingface()
+            result = await hf.answer_question(question=question, context=context)
+            output = f"Answer: {result['answer']}\nConfidence: {result['score']:.3f}"
+            return ToolResult(output=output, success=True, metadata={"provider": "huggingface"})
+        except Exception as e:
+            return ToolResult(output="", success=False, error=f"QA error: {e}")

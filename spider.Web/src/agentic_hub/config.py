@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     google_api_key: str = ""
     deepseek_api_key: str = ""
     xai_api_key: str = ""
+    hf_token: str = ""  # Hugging Face Hub token (HF_TOKEN in .env)
 
     # Ollama
     ollama_base_url: str = "http://localhost:11434"

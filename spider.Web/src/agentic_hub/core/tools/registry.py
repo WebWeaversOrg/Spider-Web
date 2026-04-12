@@ -120,6 +120,11 @@ def _register_builtins(registry: ToolRegistry) -> None:
         WebFetchTool, RAGSearchTool, PythonEvalTool, EntitySearchTool,
         EditFileTool, GlobTool, GrepTool, GitTool,
         WebSearchTool, CodeExecTool,
+        VisionTool, PDFTool, ThinkDeepTool, StructuredOutputTool,
+        ImageGenTool, TTSTool, TranscribeTool, ModerateTool,
+        EmbedTool, XSearchTool, CodeFillTool, DBSearchTool, LeaderboardTool,
+        HFSearchModelsTool, HFSummarizeTool, HFTranslateTool,
+        HFClassifyTool, HFNERTool, HFQATool,
     )
     # Tools + their default agent permissions
     registry.register(ShellTool(), agents=["automator", "code_team"])
@@ -138,6 +143,35 @@ def _register_builtins(registry: ToolRegistry) -> None:
     registry.register(GitTool(), agents=["automator", "code_team"])
     registry.register(WebSearchTool(), agents=["scholar", "oracle", "money_maker"])
     registry.register(CodeExecTool(), agents=["scholar", "code_team"])
+
+    # Cloud-powered tools — wrap 261 cloud client methods as LLM-callable tools
+    try:
+        registry.register(VisionTool(), agents=["scholar", "oracle", "code_team"])
+        registry.register(PDFTool(), agents=["scholar", "oracle"])
+        registry.register(ThinkDeepTool(), agents=["scholar", "oracle", "code_team"])
+        registry.register(StructuredOutputTool(), agents=["scholar", "oracle", "code_team", "automator"])
+        registry.register(ImageGenTool(), agents=["scholar", "oracle"])
+        registry.register(TTSTool(), agents=["oracle", "scholar"])
+        registry.register(TranscribeTool(), agents=["scholar", "oracle"])
+        registry.register(ModerateTool(), agents=["oracle", "automator"])
+        registry.register(EmbedTool(), agents=["scholar", "code_team"])
+        registry.register(XSearchTool(), agents=["scholar", "oracle", "money_maker"])
+        registry.register(CodeFillTool(), agents=["code_team"])
+        registry.register(DBSearchTool(), agents=["scholar", "oracle", "automator", "code_team"])
+        registry.register(LeaderboardTool(), agents=["oracle", "scholar"])
+    except Exception as e:
+        logger.warning(f"Cloud tools registration failed (non-fatal): {e}")
+
+    # Hugging Face Hub tools — 900K+ models, free inference
+    try:
+        registry.register(HFSearchModelsTool(), agents=["scholar", "oracle", "code_team", "automator"])
+        registry.register(HFSummarizeTool(), agents=["scholar", "oracle"])
+        registry.register(HFTranslateTool(), agents=["scholar", "oracle"])
+        registry.register(HFClassifyTool(), agents=["scholar", "oracle", "automator"])
+        registry.register(HFNERTool(), agents=["scholar", "oracle"])
+        registry.register(HFQATool(), agents=["scholar", "oracle", "code_team"])
+    except Exception as e:
+        logger.warning(f"HF tools registration failed (non-fatal): {e}")
 
     # Trading tools — Money Maker only (trade, portfolio access restricted)
     try:

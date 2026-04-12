@@ -139,6 +139,21 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.debug(f"PostgreSQL service init skipped (non-fatal): {e}")
 
+    # Periodic materialized view refresh (every 5 minutes)
+    async def _refresh_views():
+        import asyncio as _aio
+        while True:
+            await _aio.sleep(300)
+            try:
+                from agentic_hub.core.pg_service import get_pg_service
+                pg = await get_pg_service()
+                if pg.connected:
+                    await pg.refresh_materialized_views()
+                    logger.debug("Materialized views refreshed")
+            except Exception:
+                pass
+    asyncio.create_task(_refresh_views())
+
     # Start idle research daemon — spiders work while you rest
     try:
         from agentic_hub.core.idle_daemon import start_idle_daemon
@@ -306,6 +321,97 @@ async def get_metrics():
     except Exception:
         metrics["uptime_hours"] = 0
     return metrics
+
+
+# ── Analytics & Search ────────────────────────────────────────────────
+
+
+@app.get("/api/search")
+async def search(q: str = "", search_type: str = "all", limit: int = 20):
+    """Full-text search across messages and entities."""
+    if not q:
+        return {"status": "error", "message": "query parameter 'q' required"}
+    try:
+        from agentic_hub.core.pg_service import get_pg_service
+        pg = await get_pg_service()
+        if not pg.connected:
+            return {"status": "error", "message": "PostgreSQL not connected"}
+        results = {}
+        if search_type in ("all", "messages"):
+            results["messages"] = await pg.search_messages(q, limit=limit)
+        if search_type in ("all", "entities"):
+            results["entities"] = await pg.search_entities(q, limit=limit)
+        return {"status": "ok", **results}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+@app.get("/api/analytics/spiders")
+async def analytics_spiders():
+    """Pre-computed spider stats from materialized views."""
+    try:
+        from agentic_hub.core.pg_service import get_pg_service
+        pg = await get_pg_service()
+        if not pg.connected:
+            return {"status": "error", "message": "PostgreSQL not connected"}
+        stats = await pg.get_spider_stats()
+        response_times = await pg.get_spider_response_times()
+        return {"status": "ok", "stats": stats, "response_times": response_times}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+@app.get("/api/analytics/xp")
+async def analytics_xp(days: int = 30):
+    """XP leaderboard (Redis) + daily trend (PostgreSQL)."""
+    result: dict = {"status": "ok"}
+    try:
+        from agentic_hub.core.redis_service import get_redis_service
+        redis = await get_redis_service()
+        if redis.connected:
+            result["leaderboard"] = await redis.get_leaderboard("leaderboard:xp")
+            result["tasks"] = await redis.get_leaderboard("leaderboard:tasks")
+            result["usage"] = await redis.get_leaderboard("leaderboard:usage")
+    except Exception:
+        result["leaderboard"] = []
+    try:
+        from agentic_hub.core.pg_service import get_pg_service
+        pg = await get_pg_service()
+        if pg.connected:
+            result["daily_xp"] = await pg.get_daily_xp(days)
+            result["xp_trend"] = await pg.get_xp_trend(days=days)
+    except Exception:
+        pass
+    return result
+
+
+@app.get("/api/analytics/activity")
+async def analytics_activity(days: int = 7):
+    """Conversation activity over time."""
+    try:
+        from agentic_hub.core.pg_service import get_pg_service
+        pg = await get_pg_service()
+        if not pg.connected:
+            return {"status": "error", "message": "PostgreSQL not connected"}
+        activity = await pg.get_conversation_activity(days)
+        popular = await pg.get_popular_entities()
+        return {"status": "ok", "activity": activity, "popular_entities": popular}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+
+@app.post("/api/analytics/refresh")
+async def analytics_refresh():
+    """Refresh materialized views on demand."""
+    try:
+        from agentic_hub.core.pg_service import get_pg_service
+        pg = await get_pg_service()
+        if not pg.connected:
+            return {"status": "error", "message": "PostgreSQL not connected"}
+        await pg.refresh_materialized_views()
+        return {"status": "ok", "message": "Materialized views refreshed"}
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
 
 
 @app.post("/api/spiders/activity")
@@ -553,6 +659,7 @@ async def get_config():
         "has_google": bool(s.google_api_key),
         "has_deepseek": bool(s.deepseek_api_key),
         "has_xai": bool(s.xai_api_key),
+        "has_hf": bool(s.hf_token),
         "mode": "full" if s.anthropic_api_key else "local-only",
     }
 
@@ -563,6 +670,7 @@ class KeysRequest(BaseModel):
     google_key: str = ""
     deepseek_key: str = ""
     xai_key: str = ""
+    hf_token: str = ""
 
 
 @app.post("/api/config/keys")
@@ -576,6 +684,7 @@ async def save_keys(req: KeysRequest):
         "GOOGLE_API_KEY": (req.google_key, r"^AIza"),
         "DEEPSEEK_API_KEY": (req.deepseek_key, r"^sk-"),
         "XAI_API_KEY": (req.xai_key, r"^xai-"),
+        "HF_TOKEN": (req.hf_token, r"^hf_"),
     }
     env_path = Path(__file__).parent.parent.parent / ".env"
     try:

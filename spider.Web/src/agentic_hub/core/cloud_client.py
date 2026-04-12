@@ -387,13 +387,23 @@ Return ONLY valid JSON, no markdown fences."""
     # Spider: Scholar (document research), Proxy (reasoning over docs)
 
     async def analyze_pdf(
-        self, prompt: str, pdf_base64: str,
+        self, prompt: str, pdf_data: str,
+        source_type: str = "base64",
         model: str = "claude-opus-4-6-20250819", max_tokens: int = 4096,
         citations: bool = True,
     ) -> dict:
-        """Analyze a PDF document with optional citations."""
+        """Analyze a PDF document with optional citations.
+
+        source_type: 'base64' (raw data), 'url' (web URL), or 'file' (file_id from Files API)
+        """
+        if source_type == "url":
+            source = {"type": "url", "url": pdf_data}
+        elif source_type == "file":
+            source = {"type": "file", "file_id": pdf_data}
+        else:
+            source = {"type": "base64", "media_type": "application/pdf", "data": pdf_data}
         content = [
-            {"type": "document", "source": {"type": "base64", "media_type": "application/pdf", "data": pdf_base64}},
+            {"type": "document", "source": source},
             {"type": "text", "text": prompt},
         ]
         if citations:
@@ -466,11 +476,11 @@ Return ONLY valid JSON, no markdown fences."""
             model=model, max_tokens=max_tokens,
             messages=[{"role": "user", "content": prompt}],
             tools=[
-                {"type": "computer_20250124", "name": "computer", "display_width_px": display_width, "display_height_px": display_height},
+                {"type": "computer_20251124", "name": "computer", "display_width_px": display_width, "display_height_px": display_height},
                 {"type": "bash_20250124", "name": "bash"},
-                {"type": "text_editor_20250124", "name": "text_editor"},
+                {"type": "text_editor_20250728", "name": "str_replace_based_edit_tool"},
             ],
-            betas=["computer-use-2025-01-24"],
+            betas=["computer-use-2025-11-24"],
         )
         actions = []
         text = ""

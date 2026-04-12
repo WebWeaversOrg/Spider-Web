@@ -73,12 +73,46 @@ class MoneyMaker:
     async def _research(
         self, model: str, focus: str, spider_name: str, question: str
     ) -> str:
-        """Run a private research sub-spider."""
+        """Run a private research sub-spider with real market data injection."""
         scheduler = get_gpu_scheduler()
         await scheduler.ensure_model(model)
 
         ollama = get_ollama()
         settings = get_settings()
+
+        # Inject real Webull price data for market-related research
+        market_data = ""
+        if spider_name in ("markets", "general"):
+            try:
+                from agentic_hub.core.trading.webull_client import get_webull
+                import re as _re
+                webull = get_webull()
+                tickers = _re.findall(r'\b([A-Z]{1,5})\b', question)
+                known = {"SPY", "QQQ", "AAPL", "MSFT", "GOOGL", "AMZN", "TSLA", "NVDA", "META",
+                         "BTC", "ETH", "SOL", "DOGE", "XRP"}
+                tickers = [t for t in tickers if t in known][:3]
+                if tickers:
+                    quotes = await webull.get_quotes(tickers)
+                    if quotes:
+                        market_data = "LIVE QUOTES:\n" + "\n".join(
+                            f"  {q.get('symbol','?')}: ${q.get('price',0):.2f} ({q.get('change_pct',0):+.2f}%)"
+                            for q in quotes
+                        ) + "\n"
+            except Exception as e:
+                logger.debug(f"Webull quote fetch for research failed: {e}")
+
+        # Inject X/Twitter sentiment for market topics
+        social_intel = ""
+        try:
+            xai_key = getattr(settings, "xai_api_key", "")
+            if xai_key and spider_name in ("markets", "gambling", "general"):
+                import asyncio as _aio
+                from agentic_hub.core.cloud_client import get_xai
+                xai = get_xai()
+                x_result = await _aio.to_thread(xai.x_search, f"{question[:80]} sentiment")
+                social_intel = f"X/TWITTER SENTIMENT:\n{x_result.get('content', '')[:400]}\n"
+        except Exception as e:
+            logger.debug(f"X search for research failed: {e}")
 
         research_prompt = (
             f"You are a private research spider specializing in: {focus}\n"
@@ -88,11 +122,19 @@ class MoneyMaker:
             "Use ```bash blocks``` to fetch real data if possible (curl, wget)."
         )
 
+        # Prepend real data to the question so the model reasons about actual prices
+        enriched_question = ""
+        if market_data:
+            enriched_question += market_data + "\n"
+        if social_intel:
+            enriched_question += social_intel + "\n"
+        enriched_question += question
+
         response = await ollama.chat(
             model=model,
             messages=[
                 {"role": "system", "content": research_prompt},
-                {"role": "user", "content": question},
+                {"role": "user", "content": enriched_question},
             ],
             stream=False,
             keep_alive=settings.model_keep_alive,
@@ -129,6 +171,16 @@ class MoneyMaker:
         is_trade_report = self._detect_trade(user_message)
 
         yield "§SPIDER:money_maker:💰 Money Maker activated..."
+
+        # Publish activation to Redis
+        try:
+            from agentic_hub.core.redis_service import get_redis_service
+            redis = await get_redis_service()
+            if redis.connected:
+                await redis.publish_spider_status("money_maker", "active", user_message[:50])
+                await redis.update_spider_field("money_maker", "status", "active")
+        except Exception:
+            pass
 
         # Pre-fetched market intel (already gathered by background daemon)
         research_context = get_latest_intel()
@@ -244,6 +296,25 @@ class MoneyMaker:
         for tr in tool_results:
             if tr.get("earned", 0) > 0:
                 heartbeat.record_earning(tr["earned"])
+
+        # Publish completion + leaderboard updates to Redis
+        try:
+            from agentic_hub.core.redis_service import get_redis_service
+            redis = await get_redis_service()
+            if redis.connected:
+                await redis.publish_spider_status("money_maker", "idle", "Done")
+                await redis.update_spider_field("money_maker", "status", "idle")
+                await redis.increment_score("leaderboard:xp", "money_maker", self.xp_base)
+                await redis.increment_score("leaderboard:tasks", "money_maker", 1)
+                for tr in tool_results:
+                    if "trade" in tr.get("tool", ""):
+                        await redis.log_event("events:trade", {
+                            "spider": "money_maker", "tool": tr["tool"],
+                            "output": tr.get("output", "")[:200],
+                        })
+                        await redis.increment_score("leaderboard:trades", "money_maker", 1)
+        except Exception:
+            pass
 
         yield "§SPIDER:money_maker:✅ Done"
 
