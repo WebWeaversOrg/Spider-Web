@@ -2745,7 +2745,8 @@ async function wcSend(){
     _queryCount++;localStorage.setItem('sw-query-count',_queryCount);
     addWebComm('ops','[You] '+msg);
     try{
-        const url=new URL(A+'/api/chat/stream');
+        const base=A||window.location.origin;
+        const url=new URL(base+'/api/chat/stream');
         url.searchParams.set('message',msg);
         if(_wcSessionId)url.searchParams.set('session_id',_wcSessionId);
         const resp=await fetch(url);
