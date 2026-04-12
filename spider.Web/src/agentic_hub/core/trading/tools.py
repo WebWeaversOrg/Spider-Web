@@ -542,3 +542,51 @@ class StrategyTool(BaseTool):
                 output=f"Strategy '{name}' removed" if ok else f"Strategy '{name}' not found",
                 success=ok,
             )
+
+        return ToolResult(output="", success=False, error=f"Unknown action: {action}")
+
+
+class EarnTool(BaseTool):
+    """Automate Coinbase Earn — watch videos, answer quizzes, claim free crypto."""
+
+    @property
+    def name(self) -> str:
+        return "earn"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Run Coinbase Earn automation — opens a browser, finds available "
+            "learn & earn campaigns, watches videos, answers quizzes, and claims "
+            "free crypto rewards. This is Money Maker's bootstrap tool for earning "
+            "seed capital from zero."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("action", "string", "Action: run (do all campaigns) or check (count available)", required=True),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        action = kwargs.get("action", "check")
+
+        if action == "check":
+            from agentic_hub.core.trading.earner import CoinbaseEarner
+            earner = CoinbaseEarner()
+            count = await earner.check_available()
+            if count < 0:
+                return ToolResult(output="Could not check — browser error", success=False, error="Browser failed")
+            return ToolResult(output=f"{count} Coinbase Earn campaigns available", success=True)
+
+        elif action == "run":
+            from agentic_hub.core.trading.earner import run_coinbase_earn
+            results = await run_coinbase_earn()
+            if results:
+                lines = [f"Completed {len(results)} campaigns:"]
+                for r in results:
+                    lines.append(f"  {r.get('status','?')}: {r.get('campaign','?')}")
+                return ToolResult(output="\n".join(lines), success=True)
+            return ToolResult(output="No campaigns completed — may need to log in first", success=True)
+
+        return ToolResult(output="", success=False, error="action must be 'run' or 'check'")
