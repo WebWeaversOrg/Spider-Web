@@ -196,54 +196,174 @@ class MoneyMaker:
             messages.extend(conversation_history[-6:])
         messages.append({"role": "user", "content": user_message})
 
-        # Tool-calling loop — use qwen-fast for tool calls (R1 doesn't support tools)
+        # ── FAST TOOL ROUTING ──────────────────────────────────────
+        # Instead of slow LLM tool selection, keyword-route to tools
+        # directly. Model only reasons about the results.
         from agentic_hub.core.tools.registry import get_registry
-
         registry = get_registry()
-        tool_schemas = registry.get_schemas_for_agent("money_maker")
 
-        # Two-model approach: qwen-fast does tool calls, R1 does reasoning
-        # This lets Money Maker USE tools even though R1 can't call them directly
-        TOOL_MODELS = {"qwen-fast", "huihui_ai/qwen3.5-abliterated:9b", "huihui_ai/qwen3-coder-abliterated"}
-        tool_model = self.model if self.model in TOOL_MODELS else "qwen-fast"
+        tool_results = await self._auto_execute_tools(user_message, registry)
+        if tool_results:
+            # Inject tool outputs into context for the model
+            tool_context = "\n\n".join(
+                f"[TOOL: {tr['tool']}]\n{tr['output']}" for tr in tool_results
+            )
+            messages.append({
+                "role": "system",
+                "content": f"TOOL RESULTS (auto-executed):\n{tool_context}\n\nUse this data in your response.",
+            })
+            for tr in tool_results:
+                yield f"§SPIDER:money_maker:🔧 {tr['tool']}: {tr['output'][:80]}"
 
-        MAX_ROUNDS = 5
-        for _ in range(MAX_ROUNDS + 1):
-            # Use tool-capable model for tool calling
-            try:
-                await scheduler.ensure_model(tool_model)
-                llm_result = await ollama.chat_completion(
-                    model=tool_model,
-                    messages=messages,
-                    tools=tool_schemas if tool_schemas else None,
-                    keep_alive=settings.model_keep_alive,
-                )
-            except Exception:
-                # Total fallback — no tools, main model only
-                llm_result = await ollama.chat_completion(
-                    model=self.model,
-                    messages=messages,
-                    keep_alive=settings.model_keep_alive,
-                )
+        # ── MODEL RESPONSE ─────────────────────────────────────────
+        # R1 reasons about the data — no tool schemas needed
+        await scheduler.ensure_model(self.model)
+        llm_result = await ollama.chat_completion(
+            model=self.model,
+            messages=messages,
+            keep_alive=settings.model_keep_alive,
+        )
 
-            if llm_result.has_tool_calls:
-                messages.append({"role": "assistant", "content": llm_result.text or ""})
-                for tc in llm_result.tool_calls:
-                    tool = registry.get_tool(tc.name)
-                    if tool:
-                        args_preview = ", ".join(f"{k}={v}" for k, v in list(tc.arguments.items())[:3])
-                        yield f"§SPIDER:money_maker:🔧 {tc.name}({args_preview})"
-                        result = await tool.execute(**tc.arguments)
-                        status = "✅" if result.success else "❌"
-                        yield f"§SPIDER:money_maker:{status} {result.output[:120]}"
-                        messages.append({
-                            "role": "tool",
-                            "content": result.output[:5000],
-                            **({"tool_call_id": tc.call_id} if tc.call_id else {}),
-                        })
-                continue
-            else:
-                yield llm_result.text or ""
-                break
+        yield llm_result.text or ""
+
+        # Record earning if hustle/earn tool returned money
+        for tr in tool_results:
+            if tr.get("earned", 0) > 0:
+                heartbeat.record_earning(tr["earned"])
 
         yield "§SPIDER:money_maker:✅ Done"
+
+    async def _auto_execute_tools(self, message: str, registry) -> list[dict]:
+        """Fast keyword routing — execute tools directly without LLM selection."""
+        msg = message.lower()
+        results = []
+
+        # Price queries
+        price_tickers = {
+            "btc": "BTC", "bitcoin": "BTC", "eth": "ETH", "ethereum": "ETH",
+            "sol": "SOL", "solana": "SOL", "doge": "DOGE", "ada": "ADA",
+            "xrp": "XRP", "avax": "AVAX", "dot": "DOT", "link": "LINK",
+        }
+        for keyword, ticker in price_tickers.items():
+            if keyword in msg and ("price" in msg or "how much" in msg or "what" in msg or "at" in msg or "worth" in msg):
+                tool = registry.get_tool("quote")
+                if tool:
+                    result = await tool.execute(ticker=ticker)
+                    results.append({"tool": f"quote({ticker})", "output": result.output})
+                break
+
+        # Portfolio check
+        if any(w in msg for w in ["portfolio", "balance", "holdings", "positions", "how much do i have", "my account"]):
+            tool = registry.get_tool("portfolio")
+            if tool:
+                result = await tool.execute()
+                results.append({"tool": "portfolio", "output": result.output})
+
+        # Bank accounts
+        if any(w in msg for w in ["bank", "checking", "savings", "plaid", "linked accounts"]):
+            tool = registry.get_tool("bank_accounts")
+            if tool:
+                result = await tool.execute()
+                results.append({"tool": "bank_accounts", "output": result.output})
+
+        # Transactions
+        if any(w in msg for w in ["transactions", "spending", "recent purchases", "transaction history"]):
+            tool = registry.get_tool("transactions")
+            if tool:
+                result = await tool.execute(days=30)
+                results.append({"tool": "transactions", "output": result.output})
+
+        # Investments
+        if any(w in msg for w in ["investments", "stocks", "shares", "401k", "ira", "brokerage positions"]):
+            tool = registry.get_tool("investments")
+            if tool:
+                result = await tool.execute()
+                results.append({"tool": "investments", "output": result.output})
+
+        # Earn
+        if any(w in msg for w in ["earn", "coinbase earn", "free crypto", "learn and earn", "bootstrap"]):
+            tool = registry.get_tool("earn")
+            if tool:
+                action = "run" if any(w in msg for w in ["run", "start", "do it", "go", "execute"]) else "check"
+                result = await tool.execute(action=action)
+                results.append({"tool": f"earn({action})", "output": result.output, "earned": 3.0 if action == "run" and result.success else 0})
+
+        # Hustle progress
+        if any(w in msg for w in ["hustle", "progress", "goal", "how close", "experiment", "bootstrap status"]):
+            tool = registry.get_tool("hustle")
+            if tool:
+                result = await tool.execute(action="progress")
+                results.append({"tool": "hustle", "output": result.output})
+
+        # Risk status
+        if any(w in msg for w in ["risk", "guardrails", "limits", "daily limit"]):
+            tool = registry.get_tool("risk_status")
+            if tool:
+                result = await tool.execute()
+                results.append({"tool": "risk_status", "output": result.output})
+
+        # Strategy
+        if any(w in msg for w in ["strategy", "strategies", "dca", "auto trade", "autonomous"]):
+            tool = registry.get_tool("strategy")
+            if tool:
+                result = await tool.execute(action="list")
+                results.append({"tool": "strategy", "output": result.output})
+
+        # Buy/sell — parse ticker and amount
+        if any(w in msg for w in ["buy", "purchase", "get me"]):
+            tool = registry.get_tool("trade")
+            if tool:
+                # Try to extract ticker and amount from message
+                import re
+                amount_match = re.search(r'\$(\d+(?:\.\d+)?)', msg)
+                ticker_match = None
+                for kw, tk in price_tickers.items():
+                    if kw in msg:
+                        ticker_match = tk
+                        break
+                if ticker_match and amount_match:
+                    amt = float(amount_match.group(1))
+                    price_tool = registry.get_tool("quote")
+                    price_result = await price_tool.execute(ticker=ticker_match) if price_tool else None
+                    # Extract price from result
+                    price = 0
+                    if price_result and price_result.output:
+                        import re as _re
+                        p = _re.search(r'\$([0-9,]+\.?\d*)', price_result.output)
+                        if p:
+                            price = float(p.group(1).replace(",", ""))
+                    if price > 0:
+                        qty = amt / price
+                        result = await tool.execute(
+                            account="coinbase", action="buy", ticker=ticker_match,
+                            quantity=qty, price=price, order_type="market",
+                            strategy="user_direct", reason=f"User requested: buy ${amt} {ticker_match}",
+                        )
+                        results.append({"tool": f"trade(buy {ticker_match})", "output": result.output})
+
+        if any(w in msg for w in ["sell", "dump", "get rid of"]):
+            tool = registry.get_tool("trade")
+            if tool:
+                for kw, tk in price_tickers.items():
+                    if kw in msg:
+                        import re
+                        amt_match = re.search(r'(\d+(?:\.\d+)?)\s*' + kw, msg)
+                        qty = float(amt_match.group(1)) if amt_match else 0
+                        if qty > 0:
+                            price_tool = registry.get_tool("quote")
+                            pr = await price_tool.execute(ticker=tk) if price_tool else None
+                            price = 0
+                            if pr and pr.output:
+                                p = re.search(r'\$([0-9,]+\.?\d*)', pr.output)
+                                if p:
+                                    price = float(p.group(1).replace(",", ""))
+                            if price > 0:
+                                result = await tool.execute(
+                                    account="coinbase", action="sell", ticker=tk,
+                                    quantity=qty, price=price, order_type="market",
+                                    strategy="user_direct", reason=f"User requested: sell {qty} {tk}",
+                                )
+                                results.append({"tool": f"trade(sell {tk})", "output": result.output})
+                        break
+
+        return results
