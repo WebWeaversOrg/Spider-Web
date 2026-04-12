@@ -1480,14 +1480,111 @@ class DeepSeekClient(OpenAIClient):
 
 
 class XAIClient(OpenAIClient):
-    """xAI Grok API — OpenAI-compatible."""
+    """Full xAI Grok API — OpenAI compat + native xai_sdk features.
+
+    Inherits from OpenAIClient: chat, streaming, tools, structured_output, image gen.
+
+    xAI-unique (via xai_sdk): x_search, web_search, sandboxed code,
+    collections/RAG, files, voice/realtime, reasoning, citations.
+
+    Spiders: Scholar gets x_search+web, Payload gets code, Proxy gets reasoning,
+    Wolf gets x_search for sentiment, Root gets voice.
+    """
+
     _provider_name = "xai"
+
     def __init__(self):
         settings = get_settings()
-        self._client = openai.AsyncOpenAI(
-            api_key=getattr(settings, 'xai_api_key', '') or '',
-            base_url="https://api.x.ai/v1",
-        )
+        self._api_key = getattr(settings, 'xai_api_key', '') or ''
+        self._client = openai.AsyncOpenAI(api_key=self._api_key, base_url="https://api.x.ai/v1")
+        from xai_sdk import Client as _XC
+        self._xai = _XC(api_key=self._api_key)
+
+    # ── X/Twitter Search — real-time post search with citations
+    def x_search(self, query: str, model: str = "grok-4.20-beta-latest-non-reasoning") -> dict:
+        """Search X/Twitter posts. Returns content + citations."""
+        from xai_sdk.chat import user as _u
+        from xai_sdk.tools import x_search as _xs
+        chat = self._xai.chat.create(model=model, tools=[_xs()])
+        chat.append(_u(query))
+        r = chat.sample()
+        return {"content": r.content, "citations": str(r.citations) if r.citations else "", "provider": self._provider_name}
+
+    # ── Web Search — server-side web search
+    def xai_web_search(self, query: str, model: str = "grok-4.20-beta-latest-non-reasoning") -> dict:
+        """Web search via xAI's built-in tool."""
+        from xai_sdk.chat import user as _u
+        from xai_sdk.tools import web_search as _ws
+        chat = self._xai.chat.create(model=model, tools=[_ws()])
+        chat.append(_u(query))
+        r = chat.sample()
+        return {"content": r.content, "citations": str(r.citations) if r.citations else "", "provider": self._provider_name}
+
+    # ── Sandboxed Code Runner
+    def xai_run_code(self, prompt: str, model: str = "grok-4.20-beta-latest-non-reasoning") -> dict:
+        """Run code in xAI's sandboxed environment."""
+        from xai_sdk.chat import user as _u
+        from xai_sdk.tools import code_execution as _ce
+        chat = self._xai.chat.create(model=model, tools=[_ce()])
+        chat.append(_u(prompt))
+        r = chat.sample()
+        return {"content": r.content, "reasoning_tokens": r.usage.reasoning_tokens if r.usage else 0, "provider": self._provider_name}
+
+    # ── Combined Search + Code — full research pipeline in one call
+    def search_and_analyze(self, query: str, model: str = "grok-4.20-beta-latest-non-reasoning") -> dict:
+        """Search X + web + run code in one call."""
+        from xai_sdk.chat import user as _u
+        from xai_sdk.tools import web_search as _ws, x_search as _xs, code_execution as _ce
+        chat = self._xai.chat.create(model=model, tools=[_ws(), _xs(), _ce()])
+        chat.append(_u(query))
+        r = chat.sample()
+        return {"content": r.content, "citations": str(r.citations) if r.citations else "", "provider": self._provider_name}
+
+    # ── Collections (Document RAG)
+    async def create_collection(self, name: str) -> str:
+        """Create a document collection. Returns collection_id."""
+        r = self._xai.collections.create(name)
+        return r.collection_id
+
+    async def upload_to_collection(self, collection_id: str, data: bytes, filename: str) -> dict:
+        """Upload a document to a collection."""
+        r = self._xai.collections.upload_document(collection_id=collection_id, name=filename, data=data)
+        return {"file_id": r.file_metadata.file_id if r.file_metadata else "", "status": "uploaded"}
+
+    def collection_search(self, query: str, collection_ids: list[str], model: str = "grok-4.20-beta-latest-non-reasoning") -> dict:
+        """Search across document collections."""
+        from xai_sdk.chat import user as _u
+        from xai_sdk.tools import collections_search as _cs
+        chat = self._xai.chat.create(model=model, tools=[_cs(collection_ids=collection_ids)])
+        chat.append(_u(query))
+        r = chat.sample()
+        return {"content": r.content, "citations": str(r.citations) if r.citations else "", "provider": self._provider_name}
+
+    # ── Files
+    def xai_upload_file(self, data: bytes, filename: str) -> str:
+        """Upload a file. Returns file ID."""
+        r = self._xai.files.upload(data, filename=filename)
+        return r.id
+
+    def xai_delete_file(self, file_id: str) -> bool:
+        """Delete a file."""
+        self._xai.files.delete(file_id)
+        return True
+
+    # ── Voice / Realtime
+    def get_realtime_url(self) -> str:
+        """WebSocket URL for real-time voice."""
+        return "wss://api.x.ai/v1/realtime"
+
+    def get_realtime_headers(self) -> dict:
+        """Headers for voice WebSocket."""
+        return {"Authorization": f"Bearer {self._api_key}"}
+
+    # ── Native Image Generation
+    def xai_generate_image(self, prompt: str, model: str = "grok-imagine-image", fmt: str = "base64") -> bytes:
+        """Generate image via xAI native API."""
+        r = self._xai.image.sample(prompt=prompt, model=model, image_format=fmt)
+        return r.image
 
 
 class GoogleClient:
