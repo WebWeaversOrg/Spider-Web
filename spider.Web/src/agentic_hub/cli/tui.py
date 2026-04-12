@@ -23,21 +23,9 @@ HUB_BASE = "http://localhost:8420"
 
 # Spider animation frames — legs flex between states
 SPIDER_FRAMES = [
-    r"""  /\  .-'''-.  /\
- //\\/  ,,,  \//\\
- |/\| ,;;;;;, |/\|
- //\\\;-"""-;///\\
-//  \/   .   \/  \\""",
-    r"""  /\  .-'''-.  /\
- //\\/  >>>  \//\\
- |/\| ,;***;, |/\|
- //\\\;-!!!-;///\\
-//  \/   *   \/  \\""",
-    r"""  /\  .-'''-.  /\
- //\\/  <<<  \//\\
- |/\| ,;@@@;, |/\|
- //\\\;-~~~-;///\\
-//  \/   #   \/  \\""",
+    '  /\\  .-""-.  /\\\n //\\\\/  ,,,  \\//\\\\\n |/\\| ,;;;;;, |/\\|\n //\\\\\\;-====-;///\\\\\n//  \\/   .   \\/  \\\\',
+    '  /\\  .-""-.  /\\\n //\\\\/  >>>  \\//\\\\\n |/\\| ,;***;, |/\\|\n //\\\\\\;-!!!!-;///\\\\\n//  \\/   *   \\/  \\\\',
+    '  /\\  .-""-.  /\\\n //\\\\/  <<<  \\//\\\\\n |/\\| ,;@@@;, |/\\|\n //\\\\\\;-~~~~-;///\\\\\n//  \\/   #   \\/  \\\\',
 ]
 
 MINI_SPIDER = {
@@ -262,8 +250,12 @@ async def tui_chat():
             force_agent = "warroom"
 
         if user_input.lower() in ("/dashboard", "/web", "/open"):
-            import webbrowser
-            webbrowser.open(f"{HUB_BASE}")
+            import subprocess
+            subprocess.Popen(
+                ["xdg-open", HUB_BASE],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
             console.print("[dim]  🕸 Opening dashboard in browser...[/dim]\n")
             continue
 
