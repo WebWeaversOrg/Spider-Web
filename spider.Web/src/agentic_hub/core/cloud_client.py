@@ -1036,14 +1036,150 @@ class OpenAIClient:
 
 
 class DeepSeekClient(OpenAIClient):
-    """DeepSeek API — OpenAI-compatible."""
+    """Full DeepSeek API integration — OpenAI-compatible + unique features.
+
+    Inherits from OpenAIClient: chat, chat_completion, streaming, tool calling,
+    structured_output, list_models.
+
+    DeepSeek-unique features (NOT in OpenAI):
+    - Thinking Mode (R1 reasoning) — chain-of-thought with reasoning_content
+    - FIM Completion — Fill-in-the-Middle for code (prompt + suffix)
+    - Chat Prefix Completion — force model to continue from a prefix
+    - Balance Query — check account credits
+    - Auto Prefix Caching — automatic, no API call needed (reduced cost on cache hits)
+
+    Spider allocation:
+    - thinking → Proxy (Oracle) — deep reasoning
+    - fim/prefix_completion → Payload (Compiler) — code infill
+    - balance → System/Root — cost monitoring
+    """
+
     _provider_name = "deepseek"
+
     def __init__(self):
         settings = get_settings()
+        self._api_key = getattr(settings, 'deepseek_api_key', '') or ''
         self._client = openai.AsyncOpenAI(
-            api_key=getattr(settings, 'deepseek_api_key', '') or '',
+            api_key=self._api_key,
             base_url="https://api.deepseek.com",
         )
+        # Beta client for FIM and prefix completion endpoints
+        self._beta_client = openai.AsyncOpenAI(
+            api_key=self._api_key,
+            base_url="https://api.deepseek.com/beta",
+        )
+
+    # ── Thinking Mode (R1 Reasoning) ─────────────────────────────
+    # Spider: Proxy (Oracle) — deep chain-of-thought reasoning
+
+    async def think(
+        self,
+        messages: list[dict],
+        model: str = "deepseek-reasoner",
+        tools: list[dict] | None = None,
+        max_tokens: int = 8192,
+        temperature: float = 0.7,
+    ) -> dict:
+        """Enable thinking mode — model outputs reasoning chain before answer.
+
+        Returns both reasoning_content (thought process) and content (final answer).
+        Can use model='deepseek-reasoner' OR pass thinking param with any model.
+        """
+        kwargs: dict = {
+            "model": model,
+            "messages": messages,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+        }
+        if tools:
+            kwargs["tools"] = tools
+        # Enable thinking via extra_body if not using deepseek-reasoner model
+        if model != "deepseek-reasoner":
+            kwargs["extra_body"] = {"thinking": {"type": "enabled"}}
+
+        resp = await self._client.chat.completions.create(**kwargs)
+        msg = resp.choices[0].message
+        return {
+            "reasoning": getattr(msg, 'reasoning_content', '') or '',
+            "content": msg.content or '',
+            "tool_calls": [
+                {"name": tc.function.name, "arguments": _json.loads(tc.function.arguments) if isinstance(tc.function.arguments, str) else tc.function.arguments}
+                for tc in (msg.tool_calls or [])
+            ],
+            "tokens_in": resp.usage.prompt_tokens if resp.usage else 0,
+            "tokens_out": resp.usage.completion_tokens if resp.usage else 0,
+            "model": model,
+            "provider": self._provider_name,
+        }
+
+    # ── FIM Completion ───────────────────────────────────────────
+    # Spider: Payload (Compiler) — code Fill-in-the-Middle
+
+    async def fim(
+        self,
+        prompt: str,
+        suffix: str,
+        model: str = "deepseek-chat",
+        max_tokens: int = 128,
+        temperature: float = 0.0,
+    ) -> str:
+        """Fill-in-the-Middle completion — given code before and after, fill the gap.
+
+        Example: prompt='def fib(a):' suffix='    return fib(a-1) + fib(a-2)'
+        The model fills in the middle (function body).
+        Uses the /beta endpoint.
+        """
+        resp = await self._beta_client.completions.create(
+            model=model,
+            prompt=prompt,
+            suffix=suffix,
+            max_tokens=max_tokens,
+            temperature=temperature,
+        )
+        return resp.choices[0].text or ''
+
+    # ── Chat Prefix Completion ───────────────────────────────────
+    # Spider: Payload (Compiler) — force output format
+
+    async def prefix_completion(
+        self,
+        messages: list[dict],
+        assistant_prefix: str,
+        model: str = "deepseek-chat",
+        max_tokens: int = 4096,
+        stop: list[str] | None = None,
+    ) -> str:
+        """Continue generation from a forced prefix.
+
+        The assistant_prefix is prepended to the model's output — it MUST
+        continue from that exact string. Useful for forcing code blocks,
+        JSON structure, or specific format.
+        Uses the /beta endpoint.
+        """
+        msgs = list(messages)
+        msgs.append({"role": "assistant", "content": assistant_prefix, "prefix": True})
+        kwargs: dict = {"model": model, "messages": msgs, "max_tokens": max_tokens}
+        if stop:
+            kwargs["stop"] = stop
+        resp = await self._beta_client.chat.completions.create(**kwargs)
+        return resp.choices[0].message.content or ''
+
+    # ── Balance Query ────────────────────────────────────────────
+    # Spider: System/Root — cost monitoring
+
+    async def get_balance(self) -> dict:
+        """Check DeepSeek account balance/credits.
+
+        Returns available balance and usage information.
+        """
+        import httpx
+        async with httpx.AsyncClient(timeout=10) as client:
+            resp = await client.get(
+                "https://api.deepseek.com/user/balance",
+                headers={"Authorization": f"Bearer {self._api_key}", "Accept": "application/json"},
+            )
+            resp.raise_for_status()
+            return resp.json()
 
 
 class XAIClient(OpenAIClient):
