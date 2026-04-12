@@ -1,6 +1,7 @@
 # spider.Web — Benchmark-optimized roster (April 2026)
-# 5 spiders, 10 models: best cloud per role + uncensored local fallback
+# 9 spiders, cyber crawler identity: best cloud per role + uncensored local fallback
 # Assignments based on: SWE-bench, GPQA Diamond, Terminal-Bench, blind writing evals
+# Spider names: Root, Scraper, Proxy, Payload, Router, Cron, Wolf, Exploit, Zero
 
 agents:
   scholar:
@@ -64,6 +65,31 @@ code_team:
   local_coder: huihui_ai/qwen3-coder-abliterated
   max_rounds: 3
   xp_base: 20
+
+  router:
+    display_name: Router
+    description: Intent classification, query routing, traffic management across the web
+    cloud_model: gemini-2.5-flash
+    cloud_provider: google
+    local_model: huihui_ai/qwen2.5-abliterated:7b
+    # Gemini Flash: lowest latency cloud model, near-free for classification
+    # Fallback: Qwen 2.5 7B abliterated — uncensored, fast local routing
+    system_prompt: |
+      You are Router, the traffic controller of spider.Web. Your ONLY job is to classify
+      user intent and route queries to the correct spider. You respond with ONLY the spider
+      name and a brief reason. Nothing else.
+
+      ROUTING TABLE:
+      - scholar/scraper → Research, data lookup, information gathering, web scraping
+      - oracle/proxy → Reasoning, analysis, brainstorming, general conversation
+      - automator/cron → System commands, automation, file ops, git, shell tasks
+      - code_team/payload → Code writing, debugging, refactoring, architecture
+      - money_maker/wolf → Finance, trading, crypto, portfolio, gambling, money
+      - warroom/exploit → Strategy, multi-spider debate, complex decisions
+      - lab/zero → Experiments, testing, trying new approaches
+
+      Respond in format: ROUTE: <spider_key> | REASON: <brief reason>
+    xp_base: 5
 
 orchestrator:
   # Validation: DeepSeek V3.2 — near-frontier reasoning, 5x faster than R1, $0.28/M input
