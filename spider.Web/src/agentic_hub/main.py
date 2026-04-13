@@ -214,7 +214,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:8420", "http://127.0.0.1:8420"],
+    allow_origins=["http://localhost:8420", "http://127.0.0.1:8420", "https://wirelash.dev", "http://10.0.0.222:8420"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -646,23 +646,28 @@ async def run_dag(name: str, request: Request):
 
 @app.post("/api/shortcuts/chat")
 async def shortcuts_chat(request: Request):
-    """Chat with spiders from iPhone. Siri-friendly — returns plain text response."""
+    """Chat with spiders from iPhone. Siri-friendly — fast local response."""
+    import asyncio as _aio
     body = await request.json()
     message = body.get("message", "")
     if not message:
         return {"status": "error", "message": "message required"}
     try:
-        from agentic_hub.core.orchestrator import Orchestrator
-        orch = Orchestrator()
-        chunks = []
-        spider = "unknown"
-        async for chunk in orch.process(message):
-            if chunk.startswith("*["):
-                spider = chunk.split("[")[1].split(" ")[0]
-            elif not chunk.startswith("§"):
-                chunks.append(chunk)
-        response = "".join(chunks).strip()
-        return {"status": "ok", "response": response, "spider": spider}
+        # Fast path: raw Ollama HTTP call (skip wrappers, GPU scheduler, validation)
+        import httpx
+        async with httpx.AsyncClient(timeout=55) as hc:
+            r = await hc.post("http://localhost:11434/api/generate", json={
+                "model": "qwen-fast",
+                "prompt": f"User: {message}\nAssistant:",
+                "stream": False,
+                "think": False,
+                "options": {"num_predict": 150},
+            })
+            data = r.json()
+            response = data.get("response", "").strip()
+        return {"status": "ok", "response": response, "spider": "oracle"}
+    except _aio.TimeoutError:
+        return {"status": "ok", "response": "Spiders are still loading. Try again in a moment.", "spider": "system"}
     except Exception as e:
         return {"status": "error", "message": str(e)}
 
