@@ -40,6 +40,10 @@ class ChatResponse(BaseModel):
     achievements: list[dict] | None = None
 
 
+class ConversationTitleRequest(BaseModel):
+    title: str
+
+
 def _get_or_create_session(session_id: str | None) -> tuple[str, ConversationMemory]:
     if session_id and session_id in _sessions:
         return session_id, _sessions[session_id]
@@ -47,6 +51,36 @@ def _get_or_create_session(session_id: str | None) -> tuple[str, ConversationMem
     mem = ConversationMemory(sid)
     _sessions[sid] = mem
     return sid, mem
+
+
+@router.get("/conversations")
+async def list_conversations(limit: int = 50):
+    """List persisted conversations (server-side)."""
+    from agentic_hub.core.memory import list_conversations as _list
+    return {"conversations": _list(limit=limit)}
+
+
+@router.get("/conversations/{session_id}")
+async def get_conversation(session_id: str):
+    """Get conversation metadata."""
+    from agentic_hub.core.memory import get_conversation_meta
+    return {"conversation": get_conversation_meta(session_id)}
+
+
+@router.get("/conversations/{session_id}/messages")
+async def get_conversation_messages(session_id: str, limit: int = 0):
+    """Load conversation messages from disk (limit=0 → all)."""
+    from agentic_hub.core.memory import load_conversation_messages
+    msgs = load_conversation_messages(session_id, limit=limit)
+    return {"session_id": session_id, "messages": msgs}
+
+
+@router.post("/conversations/{session_id}/title")
+async def set_conversation_title(session_id: str, req: ConversationTitleRequest):
+    """Set a conversation title (server-side index only)."""
+    from agentic_hub.core.memory import set_conversation_title as _set
+    meta = await _set(session_id, req.title)
+    return {"status": "ok", "conversation": meta}
 
 
 def _resolve_agent_xp(agent_name: str) -> tuple[int, str]:
@@ -589,8 +623,12 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
 @router.delete("/chat/{session_id}")
 async def clear_session(session_id: str):
     """Clear a chat session."""
+    mem = _sessions.get(session_id) or ConversationMemory(session_id)
+    try:
+        await mem.clear()
+    except Exception:
+        pass
     if session_id in _sessions:
-        await _sessions[session_id].clear()
         del _sessions[session_id]
     return {"status": "cleared"}
 

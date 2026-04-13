@@ -10,12 +10,14 @@ Cycle: fetch raw data → spider analyzes → store findings → sleep → repea
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
-import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +33,7 @@ def get_daemon_uptime_hours() -> float:
 
 DATA_DIR = Path(__file__).parent.parent.parent.parent / "data"
 INTEL_DIR = DATA_DIR / "market_intel"
+STATE_DIR = INTEL_DIR / "_state"
 
 # Research intervals (seconds)
 MARKET_INTERVAL = 900     # 15 min — stock/crypto prices
@@ -40,6 +43,7 @@ GAMBLING_INTERVAL = 1800  # 30 min — odds/lines (change less frequently)
 
 def _ensure_dirs():
     INTEL_DIR.mkdir(parents=True, exist_ok=True)
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def _save_intel(category: str, data: dict):
@@ -68,6 +72,29 @@ def _save_intel(category: str, data: dict):
 
 _http_client: "httpx.AsyncClient | None" = None
 
+def _is_public_http_url(url: str) -> bool:
+    """Basic SSRF guard for daemon-configured sources."""
+    try:
+        parsed = urlparse(url)
+        if parsed.scheme not in ("http", "https"):
+            return False
+        host = (parsed.hostname or "").lower().strip()
+        if not host:
+            return False
+        if host in {"localhost", "127.0.0.1", "::1"} or host.endswith(".local"):
+            return False
+        # Block literal private IPs (DNS rebinding is out of scope here).
+        try:
+            import ipaddress
+            ip = ipaddress.ip_address(host)
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+                return False
+        except ValueError:
+            pass
+        return True
+    except Exception:
+        return False
+
 async def _fetch_url(url: str, timeout: int = 15) -> str:
     """Fetch URL with httpx — no shell, no subprocess, no SSRF vector."""
     global _http_client
@@ -75,6 +102,8 @@ async def _fetch_url(url: str, timeout: int = 15) -> str:
     if _http_client is None:
         _http_client = httpx.AsyncClient(timeout=timeout, follow_redirects=True)
     try:
+        if not _is_public_http_url(url):
+            return "Error: blocked_url"
         resp = await _http_client.get(url)
         return resp.text
     except Exception as e:
@@ -268,6 +297,237 @@ async def deep_analysis_loop():
         await asyncio.sleep(DEEP_INTERVAL)
 
 
+def _load_state(key: str) -> dict:
+    _ensure_dirs()
+    path = STATE_DIR / f"{key}.json"
+    if not path.exists():
+        return {}
+    try:
+        return json.loads(path.read_text())
+    except Exception:
+        return {}
+
+
+def _save_state(key: str, state: dict) -> None:
+    _ensure_dirs()
+    path = STATE_DIR / f"{key}.json"
+    try:
+        path.write_text(json.dumps(state, indent=2, default=str))
+    except Exception:
+        pass
+
+
+def _sha256(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8", errors="ignore")).hexdigest()
+
+
+def _parse_feed(xml_text: str, limit: int = 20) -> list[dict[str, str]]:
+    """Parse RSS/Atom feed items (best-effort, no dependencies)."""
+    import xml.etree.ElementTree as ET
+
+    items: list[dict[str, str]] = []
+    try:
+        root = ET.fromstring(xml_text)
+    except Exception:
+        return items
+
+    # RSS: channel/item
+    channel = root.find("channel")
+    if channel is not None:
+        for it in channel.findall("item")[:limit]:
+            title = (it.findtext("title") or "").strip()
+            link = (it.findtext("link") or "").strip()
+            guid = (it.findtext("guid") or "").strip()
+            pub = (it.findtext("pubDate") or "").strip()
+            items.append({"id": guid or link or title, "title": title, "link": link, "published": pub})
+        return items
+
+    # Atom: entry (namespaced)
+    ns = "{http://www.w3.org/2005/Atom}"
+    for entry in root.findall(f".//{ns}entry")[:limit]:
+        title = (entry.findtext(f"{ns}title") or "").strip()
+        entry_id = (entry.findtext(f"{ns}id") or "").strip()
+        updated = (entry.findtext(f"{ns}updated") or "").strip()
+        link_el = entry.find(f"{ns}link")
+        link = (link_el.get("href") if link_el is not None else "") or ""
+        items.append({"id": entry_id or link or title, "title": title, "link": link.strip(), "published": updated})
+    return items
+
+
+def _extract_kev_items(data: dict[str, Any], limit: int = 25) -> list[dict[str, str]]:
+    """Extract a compact list of CISA KEV entries as feed-like items."""
+    vulns = data.get("vulnerabilities", [])
+    if not isinstance(vulns, list):
+        return []
+
+    def _key(v: dict) -> str:
+        return str(v.get("dateAdded") or v.get("dueDate") or "")
+
+    sorted_v = sorted([v for v in vulns if isinstance(v, dict)], key=_key, reverse=True)[:limit]
+    out: list[dict[str, str]] = []
+    for v in sorted_v:
+        cve = str(v.get("cveID", "")).strip()
+        title = str(v.get("vulnerabilityName", "")).strip()
+        date_added = str(v.get("dateAdded", "")).strip()
+        out.append({"id": cve or title, "title": f"{cve} {title}".strip(), "published": date_added, "link": ""})
+    return out
+
+
+async def _monitor_sources(spider_key: str, cfg: dict) -> dict:
+    """Fetch configured sources, detect deltas, and return a compact snapshot."""
+    sources = cfg.get("sources", {}) if isinstance(cfg.get("sources"), dict) else {}
+    rss_urls: list[str] = list(sources.get("rss", []) or [])
+    pages: list[str] = list(sources.get("pages", []) or [])
+    extractors: list[dict] = list(sources.get("extractors", []) or [])
+    stockout_keywords: list[str] = list(sources.get("stockout_keywords", []) or [])
+
+    state = _load_state(spider_key)
+    seen_ids: set[str] = set(state.get("seen_ids", []) or [])
+    page_hashes: dict[str, str] = dict(state.get("page_hashes", {}) or {})
+
+    new_items: list[dict[str, str]] = []
+
+    # RSS/Atom sources
+    for url in rss_urls[:30]:
+        raw = await _fetch_url(url)
+        items = _parse_feed(raw, limit=20)
+        for it in items:
+            item_id = (it.get("id") or "").strip()
+            if item_id and item_id not in seen_ids:
+                new_items.append({**it, "source": url})
+                seen_ids.add(item_id)
+
+    # Page change sources (HTML or JSON)
+    page_changes: list[dict[str, str]] = []
+    for url in pages[:60]:
+        raw = await _fetch_url(url)
+        if raw.startswith("Error:"):
+            continue
+        h = _sha256(raw[:200_000])  # cap for hashing stability
+        prev = page_hashes.get(url, "")
+        if prev and prev != h:
+            change: dict[str, str] = {"url": url, "old_hash": prev, "new_hash": h}
+            lowered = raw.lower()
+            hits = [k for k in stockout_keywords if k.lower() in lowered][:5]
+            if hits:
+                change["keyword_hits"] = ", ".join(hits)
+            page_changes.append(change)
+        page_hashes[url] = h
+
+        # Special-case: CISA KEV JSON → treat each vulnerability as a "feed item"
+        if "known_exploited_vulnerabilities.json" in url:
+            try:
+                data = json.loads(raw)
+                kev_items = _extract_kev_items(data, limit=25)
+                for it in kev_items:
+                    item_id = (it.get("id") or "").strip()
+                    if item_id and item_id not in seen_ids:
+                        new_items.append({**it, "source": url})
+                        seen_ids.add(item_id)
+            except Exception:
+                pass
+
+    # Regex extractors (vendor price drift, lead-time, MOQ, etc.)
+    extracted: list[dict[str, str]] = []
+    import re
+    for ex in extractors[:60]:
+        if not isinstance(ex, dict):
+            continue
+        url = str(ex.get("url", "")).strip()
+        pattern = str(ex.get("pattern", "")).strip()
+        label = str(ex.get("label", url)).strip()
+        if not url or not pattern:
+            continue
+        raw = await _fetch_url(url)
+        if raw.startswith("Error:"):
+            continue
+        try:
+            m = re.search(pattern, raw, flags=re.IGNORECASE | re.MULTILINE)
+            if m:
+                extracted.append({"label": label, "url": url, "value": (m.group(1) or "").strip()[:100]})
+        except re.error:
+            continue
+
+    # Keep state bounded
+    state["seen_ids"] = list(seen_ids)[-500:]
+    state["page_hashes"] = page_hashes
+    _save_state(spider_key, state)
+
+    return {
+        "new_items": new_items[:30],
+        "page_changes": page_changes[:20],
+        "extracted": extracted[:30],
+    }
+
+
+async def always_on_research_loop(spider_key: str):
+    """Run a configured Money Maker research spider on a timer (lawful monitoring only)."""
+    logger.info("Always-on research loop started: %s", spider_key)
+    while True:
+        try:
+            from agentic_hub.config import load_models_config, get_settings
+            from agentic_hub.core.gpu_scheduler import get_gpu_scheduler
+            from agentic_hub.core.ollama_client import get_ollama
+
+            config = load_models_config()
+            mm_cfg = config.get("money_maker", {}) or {}
+            spiders = mm_cfg.get("research_spiders", {}) or {}
+            cfg = spiders.get(spider_key, {}) if isinstance(spiders, dict) else {}
+
+            if not isinstance(cfg, dict) or not cfg.get("always_on", False):
+                await asyncio.sleep(60)
+                continue
+
+            interval = int(cfg.get("interval_sec") or 3600)
+            model = str(cfg.get("model") or "qwen-fast")
+            focus = str(cfg.get("focus") or "")
+
+            snapshot = await _monitor_sources(spider_key, cfg)
+            summary = ""
+
+            should_summarize = bool(snapshot.get("new_items") or snapshot.get("page_changes") or snapshot.get("extracted"))
+            if should_summarize:
+                settings = get_settings()
+                scheduler = get_gpu_scheduler()
+                await scheduler.ensure_model(model)
+                ollama = get_ollama()
+
+                prompt = (
+                    f"ROLE: Money Maker private research spider ({spider_key}).\n"
+                    f"FOCUS: {focus}\n\n"
+                    "RULES:\n"
+                    "- Only lawful, ethical business intelligence and defensive monitoring.\n"
+                    "- Do NOT suggest deception, market manipulation, fraud, hacking, or targeting vulnerable people.\n"
+                    "- Provide specific signals, ranked opportunities, and concrete next steps.\n\n"
+                    "DATA:\n"
+                    f"{json.dumps(snapshot, indent=2)[:20_000]}"
+                )
+
+                summary = await ollama.chat(
+                    model=model,
+                    messages=[
+                        {"role": "system", "content": "You write concise, high-signal intel briefs."},
+                        {"role": "user", "content": prompt},
+                    ],
+                    stream=False,
+                    keep_alive=settings.model_keep_alive,
+                )
+
+            _save_intel(spider_key, {
+                "spider": spider_key,
+                "display_name": cfg.get("display_name", spider_key),
+                "model": model,
+                "snapshot": snapshot,
+                "summary": summary,
+            })
+
+            await asyncio.sleep(max(60, interval))
+
+        except Exception as e:
+            logger.warning("Research loop error (%s): %s", spider_key, e)
+            await asyncio.sleep(300)
+
+
 def _is_market_open() -> bool:
     """Check if US stock market is currently open (rough check)."""
     now = datetime.now()
@@ -323,6 +583,31 @@ def get_latest_intel() -> str:
         except Exception:
             pass
 
+    # Always-on Money Maker research spiders (business intel, procurement, security, etc.)
+    try:
+        from agentic_hub.config import load_models_config
+        config = load_models_config()
+        mm_cfg = config.get("money_maker", {}) or {}
+        spiders = mm_cfg.get("research_spiders", {}) or {}
+        if isinstance(spiders, dict):
+            for key, cfg in spiders.items():
+                if not isinstance(cfg, dict) or not cfg.get("always_on", False):
+                    continue
+                if key in {"markets"}:
+                    continue  # shown via market_data + deep_analysis
+                intel_file = INTEL_DIR / f"{key}.json"
+                if not intel_file.exists():
+                    continue
+                data = json.loads(intel_file.read_text())
+                ts = data.get("timestamp", "?")
+                name = cfg.get("display_name", key)
+                summary = (data.get("summary", "") or "").strip()
+                if summary:
+                    parts.append(f"\n=== {name.upper()} (as of {ts}) ===")
+                    parts.append(summary[:2000])
+    except Exception:
+        pass
+
     if not parts:
         return "No market intel available yet. Research spiders are still gathering data."
 
@@ -337,3 +622,17 @@ async def start_daemon():
     logger.info("Starting Money Maker research daemon...")
     asyncio.create_task(market_data_loop())
     asyncio.create_task(deep_analysis_loop())
+    # Start any configured always-on Money Maker research spiders (lawful monitoring only)
+    try:
+        from agentic_hub.config import load_models_config
+        config = load_models_config()
+        mm_cfg = config.get("money_maker", {}) or {}
+        spiders = mm_cfg.get("research_spiders", {}) or {}
+        if isinstance(spiders, dict):
+            for key, cfg in spiders.items():
+                if key == "markets":
+                    continue
+                if isinstance(cfg, dict) and cfg.get("always_on", False):
+                    asyncio.create_task(always_on_research_loop(key))
+    except Exception as e:
+        logger.debug("Always-on spider startup skipped: %s", e)

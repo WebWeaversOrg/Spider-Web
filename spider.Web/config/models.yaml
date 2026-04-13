@@ -179,10 +179,57 @@ money_maker:
       display_name: Markets
       model: qwen-fast
       focus: "Stock market trends, crypto market cycles, macro indicators, earnings, sector analysis"
+      always_on: true
+      interval_sec: 3600
     gambling:
       display_name: Gambling
       model: qwen-fast
       focus: "Fantasy sports DFS, sportsbook odds/lines, casino EV, poker GTO, bankroll management"
+      always_on: false
+      interval_sec: 1800
+
+    business_leads:
+      display_name: Business Leads
+      model: qwen-fast
+      focus: "New business registrations, permits/filings, RFPs/grants, zoning/ordinance updates, job-post intent signals"
+      always_on: true
+      interval_sec: 3600
+      sources:
+        rss: []
+        pages: []
+
+    procurement:
+      display_name: Procurement
+      model: qwen-fast
+      focus: "Vendor price drift, MOQ/lead-time changes, freight disruptions, tariffs/customs updates, overcharge detection signals"
+      always_on: true
+      interval_sec: 3600
+      sources:
+        rss: []
+        pages: []
+        extractors: []
+
+    competitive:
+      display_name: Competitive Intel
+      model: qwen-fast
+      focus: "Competitor price/stockout monitoring, SaaS pricing-page changes, landing-page experiments, feature release tracking"
+      always_on: true
+      interval_sec: 3600
+      sources:
+        rss: []
+        pages: []
+        stockout_keywords: ["out of stock", "sold out", "backordered", "unavailable"]
+
+    security:
+      display_name: Security Advisories
+      model: qwen-fast
+      focus: "Aggregate software security advisories and summarize buyer impact; defensive monitoring only"
+      always_on: true
+      interval_sec: 3600
+      sources:
+        rss: []
+        pages:
+          - "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
 
 # API endpoints per provider
 providers:

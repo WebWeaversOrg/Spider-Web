@@ -20,20 +20,33 @@ from rich.table import Table
 
 from pathlib import Path
 import tempfile
+import os
 
 console = Console()
 HUB_BASE = "http://localhost:8420"
 
 def _load_auth_headers() -> dict[str, str]:
     """Read auth token from server's token file."""
-    token_file = Path(tempfile.gettempdir()) / ".spider-web-token"
-    if token_file.exists():
-        token = token_file.read_text().strip()
-        if token:
-            return {"Authorization": f"Bearer {token}"}
+    env_token = os.environ.get("SPIDER_AUTH_TOKEN") or os.environ.get("SPIDER_WEB_TOKEN") or ""
+    if env_token.strip():
+        return {"Authorization": f"Bearer {env_token.strip()}"}
+    token_files = [
+        Path(tempfile.gettempdir()) / ".spider-web-token",
+        Path.home() / ".spider-web-token",
+    ]
+    for token_file in token_files:
+        try:
+            if token_file.exists():
+                token = token_file.read_text().strip()
+                if token:
+                    return {"Authorization": f"Bearer {token}"}
+        except Exception:
+            continue
     return {}
 
-AUTH_HEADERS = _load_auth_headers()
+def _auth_headers() -> dict[str, str]:
+    # Reload each call so restarts/token changes don't require restarting the TUI.
+    return _load_auth_headers()
 
 # Spider animation frames — legs flex between states
 SPIDER_FRAMES = [
@@ -161,17 +174,17 @@ async def fetch_status(client: httpx.AsyncClient):
     """Fetch current stats, metrics, and spider activity."""
     stats = metrics = spiders = None
     try:
-        r = await client.get(f"{HUB_BASE}/api/game/stats", headers=AUTH_HEADERS, timeout=3)
+        r = await client.get(f"{HUB_BASE}/api/game/stats", headers=_auth_headers(), timeout=3)
         stats = r.json()
     except Exception:
         pass
     try:
-        r = await client.get(f"{HUB_BASE}/api/metrics", headers=AUTH_HEADERS, timeout=3)
+        r = await client.get(f"{HUB_BASE}/api/metrics", headers=_auth_headers(), timeout=3)
         metrics = r.json()
     except Exception:
         pass
     try:
-        r = await client.get(f"{HUB_BASE}/api/spiders/activity", headers=AUTH_HEADERS, timeout=3)
+        r = await client.get(f"{HUB_BASE}/api/spiders/activity", headers=_auth_headers(), timeout=3)
         d = r.json()
         spiders = d.get("spiders", {})
     except Exception:
@@ -224,7 +237,7 @@ async def tui_chat():
             if session_id:
                 try:
                     async with httpx.AsyncClient() as c:
-                        await c.delete(f"{HUB_BASE}/api/chat/{session_id}", headers=AUTH_HEADERS)
+                        await c.delete(f"{HUB_BASE}/api/chat/{session_id}", headers=_auth_headers())
                 except Exception:
                     pass
             session_id = None
@@ -264,12 +277,11 @@ async def tui_chat():
             force_agent = "warroom"
 
         if user_input.lower() in ("/dashboard", "/web", "/open"):
-            import subprocess
-            subprocess.Popen(
-                ["xdg-open", HUB_BASE],
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
+            import webbrowser
+            try:
+                webbrowser.open(HUB_BASE)
+            except Exception:
+                pass
             console.print("[dim]  🕸 Opening dashboard in browser...[/dim]\n")
             continue
 
@@ -277,7 +289,7 @@ async def tui_chat():
             try:
                 async with httpx.AsyncClient(timeout=5) as c:
                     stats, metrics, spiders = await fetch_status(c)
-                    r = await c.get(f"{HUB_BASE}/api/config", headers=AUTH_HEADERS)
+                    r = await c.get(f"{HUB_BASE}/api/config", headers=_auth_headers())
                     cfg = r.json()
                 console.clear()
                 frame += 1
@@ -311,7 +323,7 @@ async def tui_chat():
         agent = ""
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(connect=10, read=300, write=10, pool=10)) as client:
-                async with client.stream("GET", f"{HUB_BASE}/api/chat/stream", params=params, headers=AUTH_HEADERS) as resp:
+                async with client.stream("GET", f"{HUB_BASE}/api/chat/stream", params=params, headers=_auth_headers()) as resp:
                     current_event = ""
                     async for line in resp.aiter_lines():
                         if line.startswith("event:"):

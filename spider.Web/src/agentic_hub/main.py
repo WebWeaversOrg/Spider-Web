@@ -47,10 +47,17 @@ async def lifespan(app: FastAPI):
     # Also write token to a temp file so launchers (and the UI) can display it.
     # Use OS temp dir (Windows-safe) instead of hardcoding /tmp.
     try:
-        token_path = Path(tempfile.gettempdir()) / ".spider-web-token"
-        token_path.write_text(AUTH_TOKEN)
-        if os.name != "nt":
-            token_path.chmod(0o600)
+        token_paths = [
+            Path(tempfile.gettempdir()) / ".spider-web-token",
+            Path.home() / ".spider-web-token",
+        ]
+        for token_path in token_paths:
+            try:
+                token_path.write_text(AUTH_TOKEN)
+                if os.name != "nt":
+                    token_path.chmod(0o600)
+            except Exception:
+                pass
     except Exception:
         pass
 
@@ -952,7 +959,11 @@ async def serve_index():
     """Serve the spider.Web dashboard."""
     index = STATIC_DIR / "index.html"
     if index.exists():
-        return FileResponse(str(index), media_type="text/html")
+        return FileResponse(
+            str(index),
+            media_type="text/html",
+            headers={"Cache-Control": "no-store"},
+        )
     return {"status": "error", "message": "Dashboard not found. Place index.html in src/agentic_hub/static/"}
 
 

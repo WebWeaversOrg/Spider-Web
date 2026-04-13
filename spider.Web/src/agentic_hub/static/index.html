@@ -1304,16 +1304,28 @@ body.mm-mode .mm-exit{display:block}
 <script>
 const A='';let sid=null;
 
-// ── Auth Token ──────────────────────────────────────────
-let _authToken=localStorage.getItem('spider_auth_token')||'';
-function authHeaders(){return _authToken?{'Authorization':'Bearer '+_authToken}:{}}
-function authFetch(url,opts={}){
-    opts.headers={...(opts.headers||{}),...authHeaders()};
-    return fetch(url,opts).then(r=>{
-        if(r.status===401){_authToken='';localStorage.removeItem('spider_auth_token');showAuthPrompt();throw new Error('Unauthorized')}
-        return r;
-    });
-}
+	// ── Auth Token ──────────────────────────────────────────
+	let _authToken=localStorage.getItem('spider_auth_token')||'';
+	function authHeaders(){return _authToken?{'Authorization':'Bearer '+_authToken}:{}}
+	function _urlWithToken(url){
+	    if(!_authToken) return url;
+	    try{
+	        const u=new URL(url, window.location.href);
+	        if(u.pathname.startsWith('/api/')){
+	            if(!u.searchParams.get('token')) u.searchParams.set('token', _authToken);
+	            return u.toString();
+	        }
+	    }catch(e){}
+	    return url;
+	}
+	function authFetch(url,opts={}){
+	    url=_urlWithToken(url);
+	    opts.headers={...(opts.headers||{}),...authHeaders()};
+	    return fetch(url,opts).then(r=>{
+	        if(r.status===401){_authToken='';localStorage.removeItem('spider_auth_token');showAuthPrompt();throw new Error('Unauthorized')}
+	        return r;
+	    });
+	}
 function showAuthPrompt(){
     let ov=document.getElementById('auth-overlay');
     if(ov){ov.style.display='flex';return}
