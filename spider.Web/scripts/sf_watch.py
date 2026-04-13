@@ -20,12 +20,22 @@ import urllib.parse
 
 
 def _sf_org_display(target_org: str) -> dict:
+    # `sf` sometimes prints plugin warnings before the JSON payload.
+    # Extract the first JSON object from the combined output.
     out = subprocess.check_output(
         ["sf", "org", "display", "-o", target_org, "--json"],
         stderr=subprocess.STDOUT,
         text=True,
     )
-    data = json.loads(out)
+    # `sf` sometimes prints JS-ish objects (single quotes) in plugin warnings that contain `{`.
+    # The real payload starts at the JSON object with the "status" key.
+    start = out.find('{\n  "status"')
+    if start == -1:
+        start = out.find('{"status"')
+    if start == -1:
+        raise RuntimeError(out[:800] or "sf org display produced no JSON payload")
+    decoder = json.JSONDecoder()
+    data, _end = decoder.raw_decode(out[start:])
     if data.get("status") != 0:
         raise RuntimeError(out[:800])
     return data["result"]
@@ -79,4 +89,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
