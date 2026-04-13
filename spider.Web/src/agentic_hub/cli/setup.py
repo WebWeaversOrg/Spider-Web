@@ -29,6 +29,22 @@ def run_setup() -> None:
         )
     )
 
+    # Dependencies (Ollama)
+    try:
+        from agentic_hub.cli.deps import is_ollama_reachable, ensure_ollama
+        console.print()
+        console.print("[bold]Dependencies[/bold]")
+        if is_ollama_reachable():
+            console.print("[green]✓ Ollama reachable[/green] [dim](http://localhost:11434)[/dim]")
+        else:
+            console.print("[yellow]⚠ Ollama not reachable[/yellow] [dim](local spiders need it)[/dim]")
+            if Confirm.ask("Install/start Ollama now?", default=True):
+                ok, msg = ensure_ollama(auto_install=True, open_download_on_fail=True, wait_sec=20.0)
+                console.print(f"[green]✓ {msg}[/green]" if ok else f"[red]✗ {msg}[/red]")
+    except Exception:
+        # Setup wizard should never fail due to deps checks.
+        pass
+
     console.print()
     console.print("[bold]API Keys[/bold] [dim](press Enter to skip — local-only mode)[/dim]")
     console.print()

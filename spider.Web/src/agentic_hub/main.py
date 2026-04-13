@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import logging
-import secrets as _secrets
 import tempfile
 import os
 from contextlib import asynccontextmanager
@@ -30,9 +29,9 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # ── Auth Token — printed to console on startup, required for all /api/* ──
-AUTH_TOKEN = _secrets.token_urlsafe(32)
+from agentic_hub.core.auth import AUTH_TOKEN, token_paths
 # Public endpoints that don't require auth
-AUTH_EXEMPT = {"/health", "/", "/favicon.png", "/ws/chat"}
+AUTH_EXEMPT = {"/health", "/", "/favicon.png"}
 
 
 @asynccontextmanager
@@ -44,20 +43,14 @@ async def lifespan(app: FastAPI):
     print(f"  ║  🔑 Auth Token (terminal only — not logged)      ║", flush=True)
     print(f"  ║  {AUTH_TOKEN}  ║", flush=True)
     print(f"  ╚══════════════════════════════════════════════════╝\n", flush=True)
-    # Also write token to a temp file so launchers (and the UI) can display it.
-    # Use OS temp dir (Windows-safe) instead of hardcoding /tmp.
+    # Token persistence is handled by agentic_hub.core.auth (home + temp paths).
+    # Still print the locations to help users find it without searching.
     try:
-        token_paths = [
-            Path(tempfile.gettempdir()) / ".spider-web-token",
-            Path.home() / ".spider-web-token",
-        ]
-        for token_path in token_paths:
-            try:
-                token_path.write_text(AUTH_TOKEN)
-                if os.name != "nt":
-                    token_path.chmod(0o600)
-            except Exception:
-                pass
+        paths = token_paths()
+        print("  Token saved to:", flush=True)
+        for p in paths:
+            print(f"   - {p}", flush=True)
+        print("", flush=True)
     except Exception:
         pass
 
