@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomPermission xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Document Review Ops</label>
+    <description>Allows toggling the Approved/Denied decision on document reviews. Assign to OPS profiles (Processor, Closer, Pipeline Director).</description>
+    <isLicensed>false</isLicensed>
+</CustomPermission>

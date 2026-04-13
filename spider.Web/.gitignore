@@ -13,4 +13,5 @@ keys/
 # Runtime-generated artifacts (keep committed system context only)
 data/idle_research/
 data/market_intel/
+data/audit.log
 !data/spider-context.md

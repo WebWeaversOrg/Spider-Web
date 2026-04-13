@@ -6,6 +6,23 @@
  */
 public with sharing class OpportunityTriggerHandler {
 
+    private static Id miladUserId;
+
+    private static Id getMiladUserId() {
+        if (miladUserId != null) return miladUserId;
+        try {
+            miladUserId = [
+                SELECT Id
+                FROM User
+                WHERE Username = 'mromaya@axenmortgage.com'
+                LIMIT 1
+            ].Id;
+        } catch (Exception e) {
+            miladUserId = null;
+        }
+        return miladUserId;
+    }
+
     private static final List<String> STAGE_ORDER = new List<String>{
         'File Import',      // 0
         'Credit Pulled',    // 1
@@ -105,7 +122,11 @@ public with sharing class OpportunityTriggerHandler {
             }
 
             User loanOfficer = loanOfficers.get(opp.LO__c);
-            opp.Sales_Director__c = loanOfficer == null ? null : loanOfficer.ManagerId;
+            Id salesDirectorId = loanOfficer == null ? null : loanOfficer.ManagerId;
+            if (salesDirectorId == null && loanOfficer != null) {
+                salesDirectorId = getMiladUserId();
+            }
+            opp.Sales_Director__c = salesDirectorId;
         }
     }
 

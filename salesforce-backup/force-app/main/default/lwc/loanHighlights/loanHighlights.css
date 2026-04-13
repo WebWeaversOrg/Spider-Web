@@ -1,0 +1,57 @@
+/* Highlights panel — CSS Grid forces equal columns regardless of content */
+.highlights-bar {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    padding: 6px 0;
+    font-family: 'Salesforce Sans', Arial, sans-serif;
+}
+
+.hl-item {
+    display: flex;
+    flex-direction: column;
+    padding: 4px 10px;
+    min-width: 0;
+    border-right: 1px solid #dddbda;
+}
+
+.hl-item:last-child {
+    border-right: none;
+}
+
+.hl-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #706e6b;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    margin-bottom: 2px;
+}
+
+.hl-value {
+    font-size: 0.8125rem;
+    font-weight: 400;
+    color: #080707;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.hl-loan .hl-value {
+    font-weight: 600;
+}
+
+.hl-link {
+    color: #0070d2;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.hl-link:hover {
+    text-decoration: underline;
+}
+
+/* Hide separator divs — replaced by border-right on .hl-item */
+.hl-sep {
+    display: none;
+}

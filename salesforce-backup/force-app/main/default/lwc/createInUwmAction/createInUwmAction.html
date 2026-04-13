@@ -1,0 +1,32 @@
+<template>
+    <lightning-quick-action-panel header="Create in UWM">
+        <template if:true={loading}>
+            <div class="slds-p-around_medium slds-align_absolute-center">
+                <lightning-spinner alternative-text="Working"></lightning-spinner>
+            </div>
+        </template>
+
+        <template if:false={loading}>
+            <template if:true={readinessMessage}>
+                <div class="slds-text-body_small slds-m-bottom_small">{readinessMessage}</div>
+            </template>
+
+            <template if:true={hasMissing}>
+                <ul class="slds-list_dotted slds-m-bottom_small slds-text-color_error slds-text-body_small">
+                    <template for:each={missing} for:item="m">
+                        <li key={m}>{m}</li>
+                    </template>
+                </ul>
+            </template>
+
+            <div class="slds-m-top_medium slds-text-align_right">
+                <lightning-button
+                    variant="brand"
+                    label={primaryLabel}
+                    onclick={handleSubmit}
+                    disabled={submitDisabled}>
+                </lightning-button>
+            </div>
+        </template>
+    </lightning-quick-action-panel>
+</template>

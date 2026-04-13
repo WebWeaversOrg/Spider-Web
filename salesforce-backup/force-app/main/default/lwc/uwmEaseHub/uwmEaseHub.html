@@ -1,0 +1,56 @@
+<template>
+    <lightning-card title="UWM EASE Hub" icon-name="utility:link">
+        <div class="ease-wrap">
+            <template if:true={loanNumber}>
+                <p class="loan-header">
+                    Loan #{loanNumber}
+                </p>
+            </template>
+
+            <template if:true={isReady}>
+                <template if:true={iframeUrl}>
+                    <!--
+                        Embedded EASE Hub. Replaces the prior button list which
+                        the LO walkthrough flagged as "very ugly." UWM may
+                        refuse framing via X-Frame-Options / CSP frame-ancestors;
+                        if it does the iframe will render blank and we'll need
+                        the popout fallback below the iframe.
+                    -->
+                    <iframe
+                        src={iframeUrl}
+                        class="ease-iframe"
+                        title="UWM EASE Hub"
+                        loading="lazy"
+                        allow="clipboard-read; clipboard-write; fullscreen"
+                        referrerpolicy="no-referrer">
+                    </iframe>
+                    <div class="iframe-fallback">
+                        Trouble loading?
+                        <a href={iframeUrl} target="_blank" rel="noopener noreferrer">Open EASE in a new tab</a>
+                    </div>
+                </template>
+                <template if:false={iframeUrl}>
+                    <div class="not-ready">
+                        EASE deep link not available — open EASE manually using the loan number above.
+                    </div>
+                </template>
+            </template>
+
+            <template if:false={isReady}>
+                <div class="not-ready">
+                    <lightning-icon
+                        icon-name="utility:info"
+                        size="x-small"
+                        class="slds-m-right_x-small"></lightning-icon>
+                    <span>{notReadyMessage}</span>
+                </div>
+            </template>
+
+            <template if:true={error}>
+                <div class="error-box">
+                    {error}
+                </div>
+            </template>
+        </div>
+    </lightning-card>
+</template>

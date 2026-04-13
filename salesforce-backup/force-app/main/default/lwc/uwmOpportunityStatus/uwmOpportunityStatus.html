@@ -1,0 +1,104 @@
+<template>
+    <lightning-card title="UWM Sync Status" icon-name="standard:opportunity">
+        <div class="wrap">
+            <!-- Initial load spinner -->
+            <template if:true={showSpinner}>
+                <lightning-spinner
+                    alternative-text="Loading UWM status"
+                    size="small">
+                </lightning-spinner>
+            </template>
+
+            <!-- Top status row -->
+            <div class="top-row">
+                <span class={statusPillClass}>{statusPillLabel}</span>
+
+                <template if:true={isPolling}>
+                    <span class="polling-text">Auto-refreshing…</span>
+                </template>
+            </div>
+
+            <!-- Main status message -->
+            <div class="status-message slds-m-top_small">
+                {statusMessage}
+            </div>
+
+            <!-- Field summary -->
+            <div class="details-grid slds-m-top_medium">
+                <div class="detail-item">
+                    <div class="detail-label">Submission Status</div>
+                    <div class="detail-value">{displaySubmissionStatus}</div>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-label">Transaction ID</div>
+                    <div class="detail-value">{displayTransactionId}</div>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-label">Loan Number</div>
+                    <div class="detail-value">{displayLoanNumber}</div>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-label">UWM Loan Status</div>
+                    <div class="detail-value">{displayUwmStatus}</div>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-label">UWM Loan Number</div>
+                    <div class="detail-value">{displayUwmLoanNumber}</div>
+                </div>
+
+                <div class="detail-item">
+                    <div class="detail-label">Last Synced</div>
+                    <div class="detail-value">{displayUwmLastSync}</div>
+                </div>
+            </div>
+
+            <!-- Sync error -->
+            <template if:true={hasSyncError}>
+                <div class="error-box slds-m-top_medium">
+                    <div class="error-title">Sync Error</div>
+                    <div class="error-body">{syncResultMessage}</div>
+                </div>
+            </template>
+
+            <!-- Error panel -->
+            <template if:true={hasLastError}>
+                <div class="error-box slds-m-top_medium">
+                    <div class="error-title">Last Error</div>
+                    <div class="error-body">{lastError}</div>
+                </div>
+            </template>
+
+            <!-- Action buttons -->
+            <div class="actions slds-m-top_medium">
+                <lightning-button
+                    label={refreshButtonLabel}
+                    onclick={handleManualRefresh}
+                    disabled={disableRefresh}>
+                </lightning-button>
+
+                <template if:true={hasUwmLoanNumber}>
+                    <lightning-button
+                        class="slds-m-left_small"
+                        variant="brand"
+                        label={syncButtonLabel}
+                        onclick={handleSyncFromUwm}
+                        disabled={disableSync}>
+                    </lightning-button>
+                </template>
+
+                <template if:true={hasLoanUrl}>
+                    <lightning-button
+                        class="slds-m-left_small"
+                        variant="brand-outline"
+                        label="Open in UWM"
+                        onclick={handleOpenLoanUrl}>
+                    </lightning-button>
+                </template>
+            </div>
+        </div>
+    </lightning-card>
+</template>

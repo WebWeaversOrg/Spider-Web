@@ -1,0 +1,39 @@
+<template>
+    <lightning-card title="Loan Export (ULAD)" icon-name="standard:document">
+        <template if:true={loading}>
+            <div class="slds-p-around_medium slds-align_absolute-center">
+                <lightning-spinner alternative-text="Downloading"></lightning-spinner>
+            </div>
+        </template>
+
+        <template if:false={loading}>
+            <div class="slds-p-horizontal_medium slds-p-bottom_medium">
+                <template if:false={hasLoanNumber}>
+                    <p class="slds-text-color_error slds-m-bottom_small">
+                        <lightning-icon icon-name="utility:warning" size="x-small" variant="error" class="slds-m-right_x-small"></lightning-icon>
+                        No UWM Loan Number. Import the loan first.
+                    </p>
+                </template>
+
+                <template if:true={hasLoanNumber}>
+                    <p class="slds-m-bottom_small">
+                        <lightning-icon icon-name="utility:success" size="x-small" variant="success" class="slds-m-right_x-small"></lightning-icon>
+                        Loan: <strong>{loanNumber}</strong>
+                    </p>
+                </template>
+
+                <lightning-button
+                    variant="brand"
+                    label={buttonLabel}
+                    onclick={handleExport}
+                    disabled={exportDisabled}
+                    icon-name="utility:download">
+                </lightning-button>
+
+                <template if:true={errorMessage}>
+                    <p class="slds-text-color_error slds-m-top_small">{errorMessage}</p>
+                </template>
+            </div>
+        </template>
+    </lightning-card>
+</template>

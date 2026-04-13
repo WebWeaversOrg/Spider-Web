@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<BusinessProcess xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Application Sales Process</fullName>
+    <isActive>true</isActive>
+    <values>
+        <fullName>File Import</fullName>
+        <default>false</default>
+    </values>
+    <values>
+        <fullName>Credit Pulled</fullName>
+        <default>false</default>
+    </values>
+    <values>
+        <fullName>Doc Signed</fullName>
+        <default>false</default>
+    </values>
+    <values>
+        <fullName>Submitted</fullName>
+        <default>false</default>
+    </values>
+    <values>
+        <fullName>AWC</fullName>
+        <default>false</default>
+    </values>
+    <values>
+        <fullName>STP</fullName>
+        <default>false</default>
+    </values>
+    <values>
+        <fullName>CTC</fullName>
+        <default>false</default>
+    </values>
+    <values>
+        <fullName>Title CTC</fullName>
+        <default>false</default>
+    </values>
+    <values>
+        <fullName>Closing</fullName>
+        <default>false</default>
+    </values>
+    <values>
+        <fullName>Funded</fullName>
+        <default>false</default>
+    </values>
+    <values>
+        <fullName>Cancelled/Withdrew</fullName>
+        <default>false</default>
+    </values>
+</BusinessProcess>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <label>First Lien Amount visible on HELOC</label>
+    <protected>false</protected>
+    <values>
+        <field>Field_Key__c</field>
+        <value xsi:type="xsd:string">firstLienAmount</value>
+    </values>
+    <values>
+        <field>Rule_Type__c</field>
+        <value xsi:type="xsd:string">Visibility</value>
+    </values>
+    <values>
+        <field>Condition_Expression__c</field>
+        <value xsi:type="xsd:string">loanProgram == 'HELOC'</value>
+    </values>
+    <values>
+        <field>Priority__c</field>
+        <value xsi:type="xsd:double">10.0</value>
+    </values>
+    <values>
+        <field>Description__c</field>
+        <value xsi:type="xsd:string">First Lien Amount is only relevant for HELOC pricing. Not applicable to mortgage products.</value>
+    </values>
+</CustomMetadata>

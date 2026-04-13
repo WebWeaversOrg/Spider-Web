@@ -5,6 +5,23 @@
  */
 public with sharing class LeadTriggerHandler {
 
+    private static Id miladUserId;
+
+    private static Id getMiladUserId() {
+        if (miladUserId != null) return miladUserId;
+        try {
+            miladUserId = [
+                SELECT Id
+                FROM User
+                WHERE Username = 'mromaya@axenmortgage.com'
+                LIMIT 1
+            ].Id;
+        } catch (Exception e) {
+            miladUserId = null;
+        }
+        return miladUserId;
+    }
+
     public static void handleBeforeUpsert(List<Lead> newList, Map<Id, Lead> oldMap) {
         Set<Id> loIds = new Set<Id>();
 
@@ -43,7 +60,11 @@ public with sharing class LeadTriggerHandler {
             }
 
             User loanOfficer = loanOfficers.get(leadRecord.LO__c);
-            leadRecord.Sales_Director__c = loanOfficer == null ? null : loanOfficer.ManagerId;
+            Id salesDirectorId = loanOfficer == null ? null : loanOfficer.ManagerId;
+            if (salesDirectorId == null && loanOfficer != null) {
+                salesDirectorId = getMiladUserId();
+            }
+            leadRecord.Sales_Director__c = salesDirectorId;
         }
     }
 }

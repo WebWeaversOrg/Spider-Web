@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Product_Highlights__c</fullName>
+    <description>UWM productHighlights array for this price option, stored as a pipe-separated list of highlight strings. Example: "Virtual Close Eligible|TRAC+ Available"</description>
+    <externalId>false</externalId>
+    <inlineHelpText>UWM-generated product highlights for this loan product.</inlineHelpText>
+    <label>Product Highlights</label>
+    <length>1000</length>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <type>LongTextArea</type>
+    <visibleLines>3</visibleLines>
+</CustomField>

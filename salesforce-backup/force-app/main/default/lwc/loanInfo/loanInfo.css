@@ -1,0 +1,102 @@
+/*
+ * loanInfo.css
+ *
+ * Section-grouped layout with a responsive 2-column grid that collapses to
+ * 1 column at narrow widths. Colors match the Ur Mortgage brand palette
+ * applied in pricingWorkspace so the Opportunity page reads as a single
+ * visual system instead of two components with different themes.
+ */
+
+:host {
+    --brand-primary: #03c78d;
+    --brand-primary-soft: #e8faf3;
+    --brand-text: #282828;
+    --brand-text-mute: #b7b7b7;
+    --brand-border-soft: #ebebeb;
+}
+
+.loan-info-wrap {
+    padding: 0 0 8px;
+}
+
+.section {
+    padding: 12px 16px 6px;
+    border-bottom: 1px solid var(--brand-border-soft);
+}
+
+.section:last-child {
+    border-bottom: none;
+}
+
+.section-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--brand-primary);
+    margin-bottom: 8px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--brand-primary-soft);
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 16px;
+}
+
+@media (max-width: 600px) {
+    .grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.grid lightning-output-field {
+    --slds-c-form-element-spacing-block-end: 6px;
+    font-size: 13px;
+}
+
+/* UWM loan number hyperlink row — deep-links to EASE Hub. Replaces the
+   separate uwmOpportunityStatus LWC that used to carry this info. */
+.uwm-loan-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0;
+    font-size: 13px;
+}
+
+.uwm-loan-label {
+    font-weight: 600;
+    color: var(--brand-text-mute);
+}
+
+/* Loan number link uses UWM's own brand blue (#006199) rather than
+   the Nexa brand green, because clicking it takes you TO UWM's EASE
+   Hub. The color signals "this leaves your system and goes to UWM."
+   Consistent with the uwmEaseHub card which also shows UWM UI. */
+.uwm-loan-link {
+    color: #006199;
+    text-decoration: none;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 10px;
+    background: #e6f0f6;
+    border-radius: 4px;
+    border: 1px solid #c5dde9;
+    font-size: 13px;
+    transition: background 120ms ease;
+}
+
+.uwm-loan-link:hover {
+    background: #cce0ed;
+    text-decoration: none;
+}
+
+.uwm-loan-empty {
+    color: var(--brand-text-mute);
+    font-style: italic;
+    font-size: 12px;
+}

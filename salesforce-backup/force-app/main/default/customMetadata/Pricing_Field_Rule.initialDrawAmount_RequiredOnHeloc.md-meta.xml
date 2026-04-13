@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <label>Initial Draw Amount required on HELOC</label>
+    <protected>false</protected>
+    <values>
+        <field>Field_Key__c</field>
+        <value xsi:type="xsd:string">initialDrawAmount</value>
+    </values>
+    <values>
+        <field>Rule_Type__c</field>
+        <value xsi:type="xsd:string">Required</value>
+    </values>
+    <values>
+        <field>Condition_Expression__c</field>
+        <value xsi:type="xsd:string">loanProgram == 'HELOC'</value>
+    </values>
+    <values>
+        <field>Priority__c</field>
+        <value xsi:type="xsd:double">10.0</value>
+    </values>
+    <values>
+        <field>Description__c</field>
+        <value xsi:type="xsd:string">Initial Draw Amount is required for HELOC pricing. Must be at least 75% of Total Line Amount per UWM constraint.</value>
+    </values>
+</CustomMetadata>

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>No_Backward_Stage</fullName>
+    <active>true</active>
+    <description>Prevents backward stage movement and restricts Cancelled/Withdrew to leadership profiles only.</description>
+    <errorConditionFormula>AND(
+  ISCHANGED(StageName),
+  OR(
+    AND(
+      CASE(StageName,
+        &quot;File Import&quot;, 0,
+        &quot;Credit Pulled&quot;, 1,
+        &quot;Doc Signed&quot;, 2,
+        &quot;Submitted&quot;, 3,
+        &quot;AWC&quot;, 4,
+        &quot;STP&quot;, 5,
+        &quot;CTC&quot;, 6,
+        &quot;Title CTC&quot;, 7,
+        &quot;Closing&quot;, 8,
+        &quot;Funded&quot;, 9,
+        &quot;Cancelled/Withdrew&quot;, 99,
+        -1
+      )
+      &lt;
+      CASE(PRIORVALUE(StageName),
+        &quot;File Import&quot;, 0,
+        &quot;Credit Pulled&quot;, 1,
+        &quot;Doc Signed&quot;, 2,
+        &quot;Submitted&quot;, 3,
+        &quot;AWC&quot;, 4,
+        &quot;STP&quot;, 5,
+        &quot;CTC&quot;, 6,
+        &quot;Title CTC&quot;, 7,
+        &quot;Closing&quot;, 8,
+        &quot;Funded&quot;, 9,
+        &quot;Cancelled/Withdrew&quot;, 99,
+        -1
+      )
+    ),
+    ISPICKVAL(StageName, &quot;Cancelled/Withdrew&quot;)
+  ),
+  $Profile.Name &lt;&gt; &quot;System Administrator&quot;,
+  $Profile.Name &lt;&gt; &quot;Sales Director&quot;,
+  $Profile.Name &lt;&gt; &quot;Pipeline Director&quot;
+)</errorConditionFormula>
+    <errorDisplayField>StageName</errorDisplayField>
+    <errorMessage>You cannot move a loan backward in the pipeline or cancel it. Contact your Sales Director or Pipeline Director.</errorMessage>
+</ValidationRule>

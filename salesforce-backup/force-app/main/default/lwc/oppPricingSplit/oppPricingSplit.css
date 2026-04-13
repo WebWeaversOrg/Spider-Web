@@ -1,0 +1,158 @@
+/*
+ * oppPricingSplit.css
+ *
+ * Two-panel split layout with three modes (preview / opp-expanded /
+ * pricing-expanded). Uses CSS grid with mode-specific column templates so
+ * the LO sees a smooth transition between states. The collapsed strip is a
+ * narrow vertical bar with a chevron — clicking it promotes that panel back
+ * to expanded.
+ */
+
+.grid {
+    display: grid;
+    gap: 12px;
+    transition: grid-template-columns 200ms ease;
+}
+
+/* Preview mode: both panels at 50% */
+.grid-both {
+    grid-template-columns: 1fr 1fr;
+}
+
+/* Loan Info expanded, Pricing collapsed to a strip */
+.grid-opp {
+    grid-template-columns: 1fr 56px;
+}
+
+/* Pricing expanded, Loan Info collapsed to a strip */
+.grid-pricing {
+    grid-template-columns: 56px 1fr;
+}
+
+/* Single-column on narrow screens — drop the split entirely below 900px */
+@media (max-width: 900px) {
+    .grid-both,
+    .grid-opp,
+    .grid-pricing {
+        grid-template-columns: 1fr;
+    }
+}
+
+.panel {
+    background: #ffffff;
+    border: 1px solid #d8dde6;
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgba(22, 50, 92, 0.08);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.panel-preview {
+    /* Preview mode: subtle shadow, ready to expand */
+}
+
+.panel-expanded {
+    box-shadow: 0 4px 12px rgba(22, 50, 92, 0.12);
+    border-color: #0046ad;
+}
+
+.panel-collapsed {
+    background: #f3f7fc;
+    cursor: pointer;
+}
+
+/* ─── Panel header ──────────────────────────────────────────────────── */
+.panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    background: #fafbfd;
+    border-bottom: 1px solid #ecedf1;
+    flex-shrink: 0;
+}
+
+.panel-collapsed .panel-header {
+    flex-direction: column;
+    padding: 12px 8px;
+    border-bottom: none;
+    background: transparent;
+}
+
+.panel-title {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #16325c;
+}
+
+.panel-collapsed .panel-title {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    margin-top: 12px;
+    color: #0046ad;
+}
+
+.panel-expanded .panel-title {
+    color: #0046ad;
+    border-left: 3px solid #0046ad;
+    padding-left: 10px;
+    margin-left: -14px;
+}
+
+/* ─── Toggle button ─────────────────────────────────────────────────── */
+.panel-toggle {
+    background: transparent;
+    border: 1px solid #d8dde6;
+    border-radius: 4px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #0046ad;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transition: all 100ms ease;
+}
+
+.panel-toggle:hover {
+    background: #e8f0fb;
+    border-color: #0046ad;
+}
+
+.panel-toggle-collapsed {
+    border: none;
+    background: #0046ad;
+    color: #ffffff;
+    border-radius: 50%;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    justify-content: center;
+}
+
+.panel-toggle-collapsed:hover {
+    background: #003388;
+}
+
+/* ─── Panel body ────────────────────────────────────────────────────── */
+.panel-body {
+    flex: 1;
+    overflow-y: auto;
+    min-height: 0;
+}
+
+/* In preview mode the body is constrained to keep both panels glanceable
+   without dominating the LO's screen. Expanded mode lets it breathe. */
+.panel-preview .panel-body {
+    max-height: 600px;
+}
+
+.panel-expanded .panel-body {
+    /* No max-height — expanded panels can be as tall as the content needs */
+}

@@ -1,0 +1,39 @@
+/*
+ * uwmConditionDocs.css
+ *
+ * Brand theming for the Submit Condition Docs card. Uses the same
+ * --brand-* palette as pricingWorkspace and loanInfo so all custom
+ * LWCs on the Opportunity page read as a single visual system.
+ *
+ * Lightning base components (lightning-card, lightning-combobox,
+ * lightning-input, lightning-textarea) have closed shadow DOMs so
+ * fine-grained internal styling isn't possible. The SLDS styling
+ * hooks exposed via --slds-c-* custom properties are the canonical
+ * override surface.
+ */
+
+:host {
+    --brand-primary: #03c78d;
+    --brand-primary-hover: #039670;
+    --brand-primary-soft: #e8faf3;
+    --brand-text: #282828;
+    --brand-text-mute: #b7b7b7;
+    --brand-border-soft: #ebebeb;
+
+    /* SLDS styling hooks — these override the internal tokens used
+       by lightning-card header background and primary button color. */
+    --slds-c-card-header-color-background: var(--brand-primary);
+    --slds-c-card-color-border: var(--brand-border-soft);
+    --slds-c-button-brand-color-background: var(--brand-primary);
+    --slds-c-button-brand-color-background-hover: var(--brand-primary-hover);
+    --slds-c-button-brand-color-border: var(--brand-primary);
+    --slds-c-button-brand-color-border-hover: var(--brand-primary-hover);
+}
+
+/* Override the card title text color so it's readable on the
+   brand-green header background. */
+:host lightning-card {
+    --lwc-cardHeaderColorBackground: var(--brand-primary);
+    --lwc-cardHeaderTitleColor: #ffffff;
+    --lwc-cardHeaderIconColor: #ffffff;
+}

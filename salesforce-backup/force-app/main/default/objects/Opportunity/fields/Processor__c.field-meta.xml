@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Processor__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <label>Processor</label>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Opportunities (Processor)</relationshipLabel>
+    <relationshipName>Opportunities_Processor</relationshipName>
+    <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <type>Lookup</type>
+</CustomField>

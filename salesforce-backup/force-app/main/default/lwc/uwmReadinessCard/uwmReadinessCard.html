@@ -1,0 +1,35 @@
+<template>
+    <lightning-card title="UWM Import Readiness" icon-name="standard:task2">
+        <template if:true={loading}>
+            <div class="slds-p-around_small slds-align_absolute-center">
+                <lightning-spinner alternative-text="Checking" size="small"></lightning-spinner>
+            </div>
+        </template>
+
+        <template if:false={loading}>
+            <div class="slds-p-horizontal_medium slds-p-bottom_medium">
+
+                <template if:true={error}>
+                    <p class="slds-text-color_error">{error}</p>
+                </template>
+
+                <div class="slds-m-bottom_small">
+                    <lightning-icon icon-name={statusIcon} size="x-small" variant={statusVariant} class="slds-m-right_x-small"></lightning-icon>
+                    <strong>{statusLabel}</strong>
+                </div>
+
+                <template if:true={message}>
+                    <p class="slds-text-body_small slds-m-bottom_small">{message}</p>
+                </template>
+
+                <template if:true={hasMissing}>
+                    <ul class="slds-list_dotted slds-m-left_medium">
+                        <template for:each={checklist} for:item="item">
+                            <li key={item.id} class="slds-text-color_error slds-text-body_small">{item.label}</li>
+                        </template>
+                    </ul>
+                </template>
+            </div>
+        </template>
+    </lightning-card>
+</template>

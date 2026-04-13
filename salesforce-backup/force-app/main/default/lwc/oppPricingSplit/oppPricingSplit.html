@@ -1,0 +1,67 @@
+<template>
+    <div class={gridClass}>
+
+        <!-- ─── Left panel: Loan Info ──────────────────────────────── -->
+        <div class={oppPanelClass}>
+            <!-- Title bar with expand/collapse control -->
+            <div class="panel-header">
+                <span class="panel-title">Loan Info</span>
+                <template if:true={isOppExpanded}>
+                    <button type="button" class="panel-toggle" onclick={showBoth} title="Show both panels">
+                        <lightning-icon icon-name="utility:contract_alt" size="x-small"></lightning-icon>
+                        Show both
+                    </button>
+                </template>
+                <template if:true={isPreviewMode}>
+                    <button type="button" class="panel-toggle" onclick={expandOpp} title="Expand Loan Info">
+                        Expand
+                        <lightning-icon icon-name="utility:expand_alt" size="x-small"></lightning-icon>
+                    </button>
+                </template>
+                <template if:true={isOppCollapsed}>
+                    <button type="button" class="panel-toggle panel-toggle-collapsed" onclick={expandOpp} title="Open Loan Info">
+                        <lightning-icon icon-name="utility:chevronright" size="x-small"></lightning-icon>
+                    </button>
+                </template>
+            </div>
+
+            <!-- Body: hidden when this panel is the collapsed strip -->
+            <template if:false={isOppCollapsed}>
+                <div class="panel-body">
+                    <c-loan-info record-id={recordId}></c-loan-info>
+                </div>
+            </template>
+        </div>
+
+        <!-- ─── Right panel: Pricing Workspace ─────────────────────── -->
+        <div class={pricingPanelClass}>
+            <div class="panel-header">
+                <span class="panel-title">Pricing</span>
+                <template if:true={isPricingExpanded}>
+                    <button type="button" class="panel-toggle" onclick={showBoth} title="Show both panels">
+                        <lightning-icon icon-name="utility:contract_alt" size="x-small"></lightning-icon>
+                        Show both
+                    </button>
+                </template>
+                <template if:true={isPreviewMode}>
+                    <button type="button" class="panel-toggle" onclick={expandPricing} title="Expand Pricing">
+                        Expand
+                        <lightning-icon icon-name="utility:expand_alt" size="x-small"></lightning-icon>
+                    </button>
+                </template>
+                <template if:true={isPricingCollapsed}>
+                    <button type="button" class="panel-toggle panel-toggle-collapsed" onclick={expandPricing} title="Open Pricing">
+                        <lightning-icon icon-name="utility:chevronright" size="x-small"></lightning-icon>
+                    </button>
+                </template>
+            </div>
+
+            <template if:false={isPricingCollapsed}>
+                <div class="panel-body">
+                    <c-pricing-workspace record-id={recordId}></c-pricing-workspace>
+                </div>
+            </template>
+        </div>
+
+    </div>
+</template>

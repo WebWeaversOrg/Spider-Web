@@ -1,0 +1,55 @@
+<!-- nexaDocumentViewer.html -->
+<!-- LO-facing document list on the Lead/Opportunity record page -->
+<template>
+  <lightning-card title="Client Documents" icon-name="doctype:pdf">
+
+    <div slot="actions">
+      <lightning-button-icon
+        icon-name="utility:refresh"
+        alternative-text="Refresh"
+        onclick={handleRefresh}
+        disabled={isLoading}
+      ></lightning-button-icon>
+    </div>
+
+    <div class="slds-var-p-around_medium">
+
+      <!-- Loading spinner -->
+      <template lwc:if={isLoading}>
+        <lightning-spinner alternative-text="Loading documents..." size="small"></lightning-spinner>
+      </template>
+
+      <!-- Error state -->
+      <template lwc:if={errorMessage}>
+        <p class="slds-text-color_error slds-text-body_small">{errorMessage}</p>
+      </template>
+
+      <!-- Empty state -->
+      <template lwc:if={hasNoDocuments}>
+        <div class="slds-illustration slds-illustration_small" style="text-align: center; padding: 20px 0;">
+          <p class="slds-text-body_regular slds-text-color_weak">
+            No documents uploaded yet.
+          </p>
+          <p class="slds-text-body_small slds-text-color_weak">
+            Documents will appear here once the client uploads them through the portal.
+          </p>
+        </div>
+      </template>
+
+      <!-- Document list -->
+      <template lwc:if={hasDocuments}>
+        <p class="slds-text-body_small slds-text-color_weak slds-var-m-bottom_small">
+          {documents.length} document(s) uploaded by {borrowerName}
+        </p>
+        <lightning-datatable
+          key-field="Id"
+          data={documents}
+          columns={columns}
+          hide-checkbox-column
+          onrowaction={handleRowAction}
+        ></lightning-datatable>
+      </template>
+
+    </div>
+  </lightning-card>
+</template>

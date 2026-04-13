@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Document Review Ops Access</label>
+    <description>Grants the Document Review Ops custom permission — allows toggling Approved/Denied/Pending on document reviews. Assign to OPS profiles and System Administrators.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <customPermissions>
+        <enabled>true</enabled>
+        <name>Document_Review_Ops</name>
+    </customPermissions>
+</PermissionSet>

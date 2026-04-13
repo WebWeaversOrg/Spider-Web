@@ -1,0 +1,30 @@
+/*
+ * nexaSendPortalButton.css
+ *
+ * Brand theming — matches the shared --brand-* palette used by
+ * pricingWorkspace, loanInfo, and uwmConditionDocs so every custom
+ * LWC on the Opportunity page reads as a single visual system.
+ */
+
+:host {
+    --brand-primary: #03c78d;
+    --brand-primary-hover: #039670;
+    --brand-primary-soft: #e8faf3;
+    --brand-text: #282828;
+    --brand-text-mute: #b7b7b7;
+    --brand-border-soft: #ebebeb;
+
+    /* SLDS styling hooks for lightning-card + lightning-button */
+    --slds-c-card-header-color-background: var(--brand-primary);
+    --slds-c-card-color-border: var(--brand-border-soft);
+    --slds-c-button-brand-color-background: var(--brand-primary);
+    --slds-c-button-brand-color-background-hover: var(--brand-primary-hover);
+    --slds-c-button-brand-color-border: var(--brand-primary);
+    --slds-c-button-brand-color-border-hover: var(--brand-primary-hover);
+}
+
+:host lightning-card {
+    --lwc-cardHeaderColorBackground: var(--brand-primary);
+    --lwc-cardHeaderTitleColor: #ffffff;
+    --lwc-cardHeaderIconColor: #ffffff;
+}

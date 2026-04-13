@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+    <label>MI visible when LTV &gt; 80</label>
+    <protected>false</protected>
+    <values>
+        <field>Field_Key__c</field>
+        <value xsi:type="xsd:string">mortgageInsuranceType</value>
+    </values>
+    <values>
+        <field>Rule_Type__c</field>
+        <value xsi:type="xsd:string">Visibility</value>
+    </values>
+    <values>
+        <field>Condition_Expression__c</field>
+        <value xsi:type="xsd:string">ltv &gt; 80</value>
+    </values>
+    <values>
+        <field>Priority__c</field>
+        <value xsi:type="xsd:double">10.0</value>
+    </values>
+    <values>
+        <field>Description__c</field>
+        <value xsi:type="xsd:string">Hide the MI picklist when LTV is 80% or below — MI isn't applicable to those loans and showing it adds noise.</value>
+    </values>
+</CustomMetadata>

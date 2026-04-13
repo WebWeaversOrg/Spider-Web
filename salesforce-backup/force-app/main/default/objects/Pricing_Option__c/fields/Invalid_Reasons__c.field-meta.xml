@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Invalid_Reasons__c</fullName>
+    <description>Newline-separated list of reasons UWM rejected this loan option for the current scenario. Populated from the UWM response's invalidQuoteItems[].invalidReasons[] array. Only set when Is_Valid__c is false.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Why UWM rejected this option. Each line is one ineligibility reason.</inlineHelpText>
+    <label>Invalid Reasons</label>
+    <length>32768</length>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <type>LongTextArea</type>
+    <visibleLines>5</visibleLines>
+</CustomField>

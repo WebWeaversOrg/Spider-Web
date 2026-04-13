@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>LO_Required</fullName>
+    <active>true</active>
+    <errorConditionFormula>ISBLANK(LO__c)</errorConditionFormula>
+    <errorDisplayField>LO__c</errorDisplayField>
+    <errorMessage>A Loan Officer (LO) must be assigned before creating an Opportunity.</errorMessage>
+</ValidationRule>

@@ -1,0 +1,43 @@
+<template>
+    <lightning-quick-action-panel header="Create in UWM">
+        <template if:true={loading}>
+            <div class="slds-p-around_medium slds-align_absolute-center">
+                <lightning-spinner alternative-text="Working"></lightning-spinner>
+            </div>
+        </template>
+
+        <template if:false={loading}>
+            <template if:true={readinessMessage}>
+                <div class="slds-text-body_small slds-m-bottom_small">{readinessMessage}</div>
+            </template>
+
+            <template if:true={missing.length}>
+                <div class="slds-m-bottom_small">
+                    <div class="slds-text-title_bold slds-m-bottom_x-small">Missing required fields</div>
+                    <ul class="slds-list_dotted slds-m-left_large">
+                        <template for:each={missing} for:item="m">
+                            <li key={m}>{m}</li>
+                        </template>
+                    </ul>
+                </div>
+            </template>
+
+            <lightning-input
+                    type="toggle"
+                    label="Auto-convert to Opportunity on success"
+                    checked={autoConvert}
+                    onchange={handleToggle}>
+            </lightning-input>
+
+            <div class="slds-m-top_medium slds-grid slds-grid_align-end slds-gap_small">
+                <lightning-button label="Cancel" onclick={handleCancel}></lightning-button>
+                <lightning-button
+                        variant="brand"
+                        label={primaryLabel}
+                        onclick={handleSubmit}
+                        disabled={submitDisabled}>
+                </lightning-button>
+            </div>
+        </template>
+    </lightning-quick-action-panel>
+</template>

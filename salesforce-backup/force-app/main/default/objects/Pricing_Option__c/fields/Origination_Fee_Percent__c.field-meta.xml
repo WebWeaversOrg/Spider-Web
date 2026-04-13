@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Origination_Fee_Percent__c</fullName>
+    <description>UWM's originationFee.percent from the V6 Instant Price Quote response. Separate from Points (which is finalPrice.percent) — surfaces as its own column in the pricing UI so the LO sees the lender fee distinctly from rate buy-down points, matching EASE Hub's column breakdown.</description>
+    <externalId>false</externalId>
+    <inlineHelpText>UWM lender origination fee as a percent of the loan amount.</inlineHelpText>
+    <label>Origination Fee %</label>
+    <precision>6</precision>
+    <required>false</required>
+    <scale>3</scale>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

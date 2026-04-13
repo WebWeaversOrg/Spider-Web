@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Is_Valid__c</fullName>
+    <defaultValue>true</defaultValue>
+    <description>True if this option passed UWM's eligibility rules for the loan scenario. False if UWM returned it in the invalidQuoteItems array (ineligible for structural reasons — see Invalid_Reasons__c).</description>
+    <externalId>false</externalId>
+    <inlineHelpText>Whether UWM accepted this loan option for the current scenario.</inlineHelpText>
+    <label>Is Valid</label>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>

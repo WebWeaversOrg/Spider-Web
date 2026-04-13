@@ -1,0 +1,67 @@
+/*
+ * uwmEaseHub
+ *
+ * Iframe-based replacement for the prior button-list rendering. The iframe is
+ * given a generous min-height because EASE Hub is a full LO portal and looks
+ * cramped at anything less than ~700px. The container has zero padding so the
+ * iframe spans the full width of the lightning-card body — this gives the
+ * embedded EASE UI as much room as possible inside an Opportunity sidebar
+ * column.
+ */
+
+.ease-wrap {
+    padding: 0;
+}
+
+.loan-header {
+    font-size: 0.75rem;
+    color: #706e6b;
+    padding: 0 1rem 0.5rem;
+    margin: 0;
+    text-align: right;
+}
+
+.ease-iframe {
+    width: 100%;
+    min-height: 800px;
+    border: none;
+    display: block;
+    background: #f3f3f3;
+}
+
+.iframe-fallback {
+    font-size: 0.75rem;
+    color: #706e6b;
+    padding: 0.5rem 1rem;
+    text-align: right;
+    border-top: 1px solid #dddbda;
+}
+
+.iframe-fallback a {
+    color: #0070d2;
+    text-decoration: none;
+    font-weight: 600;
+}
+
+.iframe-fallback a:hover {
+    text-decoration: underline;
+}
+
+.not-ready {
+    background: #f3f3f3;
+    text-align: center;
+    border-radius: 0.25rem;
+    padding: 1rem;
+    margin: 0 1rem 1rem;
+    color: #54698d;
+    font-size: 0.875rem;
+}
+
+.error-box {
+    background: #fde8e8;
+    color: #c23934;
+    border-radius: 0.25rem;
+    padding: 1rem;
+    margin: 0 1rem 1rem;
+    font-size: 0.875rem;
+}
