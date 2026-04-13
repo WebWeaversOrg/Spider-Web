@@ -52,6 +52,7 @@ class ShellTool(BaseTool):
 
     async def execute(self, **kwargs: Any) -> ToolResult:
         from agentic_hub.core.sandbox import execute
+        import re
         command = kwargs.get("command", "")
         cwd = kwargs.get("cwd")
         if not command.strip():
@@ -59,18 +60,32 @@ class ShellTool(BaseTool):
         start = time.monotonic()
         result = await execute(command, cwd=cwd)
         elapsed_ms = int((time.monotonic() - start) * 1000)
+
+        # Some common "control flow" commands intentionally use non-zero exit codes
+        # (e.g., `killall foo` => rc=1 when no process exists). Treat those benign
+        # cases as success so spiders don't derail.
+        cmd = command.strip()
+        stderr_lc = (result.stderr or "").lower()
+        stdout_lc = (result.stdout or "").lower()
+        benign_nonzero = False
+        if result.returncode == 1:
+            if re.match(r"^(killall|pkill)\b", cmd) and ("no process found" in stderr_lc or "no process found" in stdout_lc):
+                benign_nonzero = True
+            elif re.match(r"^pgrep\b", cmd) and not (result.stdout or "").strip():
+                benign_nonzero = True
+
         output_parts = []
         if result.stdout:
             output_parts.append(result.stdout)
-        if result.stderr and result.returncode != 0:
+        if result.stderr and result.returncode != 0 and not benign_nonzero:
             output_parts.append(f"STDERR: {result.stderr[:500]}")
         if result.timed_out:
             output_parts.append("TIMED OUT")
         output = "\n".join(output_parts) or "(no output)"
         return ToolResult(
             output=output,
-            success=result.returncode == 0,
-            error=result.stderr[:200] if result.returncode != 0 else None,
+            success=(result.returncode == 0) or benign_nonzero,
+            error=None if ((result.returncode == 0) or benign_nonzero) else (result.stderr[:200] if result.returncode != 0 else None),
             metadata={"returncode": result.returncode, "latency_ms": elapsed_ms},
         )
 
