@@ -25,6 +25,12 @@ class Settings(BaseSettings):
     pushcut_api_key: str = ""  # Pushcut API key for Apple Shortcuts triggers
     pushcut_webhook_url: str = ""  # Pushcut webhook base URL
     ifttt_webhook_key: str = ""  # IFTTT Maker webhook key (fallback)
+    semantic_scholar_api_key: str = ""  # Optional — free API, key raises rate limit to 100 req/s
+
+    # Plaid
+    plaid_client_id: str = ""
+    plaid_secret: str = ""
+    plaid_environment: str = "sandbox"  # sandbox | development | production
 
     # Ollama
     ollama_base_url: str = "http://localhost:11434"
@@ -37,6 +43,7 @@ class Settings(BaseSettings):
 
     # Server
     hub_host: str = "127.0.0.1"  # SECURITY: localhost only. Use --host 0.0.0.0 to expose.
+    cors_origins: str = ""  # Comma-separated additional CORS origins (default: localhost only)
     hub_port: int = 8420
 
     # Model overrides (take precedence over models.yaml)
@@ -79,6 +86,23 @@ def load_models_config(config_path: Path | None = None) -> dict:
         _models_config_cache = yaml.safe_load(f)
     _models_config_mtime = current_mtime
     return _models_config_cache
+
+
+def write_models_config(config: dict, config_path: Path | None = None) -> Path:
+    """Write models.yaml safely — invalidates hot-reload cache."""
+    global _models_config_cache, _models_config_mtime
+
+    if config_path is None:
+        config_path = Path(__file__).parent.parent.parent / "config" / "models.yaml"
+
+    config_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(config_path, "w") as f:
+        yaml.dump(config, f, default_flow_style=False, sort_keys=False, allow_unicode=True)
+
+    # Invalidate cache so next load_models_config() reads fresh
+    _models_config_cache = None
+    _models_config_mtime = 0.0
+    return config_path
 
 
 # Singleton

@@ -12,9 +12,22 @@ from rich.markdown import Markdown
 from rich.panel import Panel
 from rich.text import Text
 
+from pathlib import Path
+
 console = Console()
 
 HUB_BASE = "http://localhost:8420"
+
+def _load_auth_headers() -> dict[str, str]:
+    """Read auth token from server's token file."""
+    token_file = Path("/tmp/.spider-web-token")
+    if token_file.exists():
+        token = token_file.read_text().strip()
+        if token:
+            return {"Authorization": f"Bearer {token}"}
+    return {}
+
+AUTH_HEADERS = _load_auth_headers()
 
 
 async def _stream_chat(message: str, session_id: str | None) -> tuple[str, str]:
@@ -27,7 +40,7 @@ async def _stream_chat(message: str, session_id: str | None) -> tuple[str, str]:
     result_session_id = session_id or ""
 
     async with httpx.AsyncClient(timeout=httpx.Timeout(connect=10, read=300, write=10, pool=10)) as client:
-        async with client.stream("GET", f"{HUB_BASE}/api/chat/stream", params=params) as resp:
+        async with client.stream("GET", f"{HUB_BASE}/api/chat/stream", params=params, headers=AUTH_HEADERS) as resp:
             if resp.status_code != 200:
                 body = await resp.aread()
                 console.print(f"[red]Error {resp.status_code}:[/red] {body.decode()}")
@@ -137,14 +150,14 @@ async def _run_chat(message: str | None):
         if user_input.lower() == "/clear":
             if session_id:
                 async with httpx.AsyncClient() as client:
-                    await client.delete(f"{HUB_BASE}/api/chat/{session_id}")
+                    await client.delete(f"{HUB_BASE}/api/chat/{session_id}", headers=AUTH_HEADERS)
             session_id = None
             console.print("[dim]Session cleared.[/dim]")
             continue
 
         if user_input.lower() == "/status":
             async with httpx.AsyncClient() as client:
-                resp = await client.get(f"{HUB_BASE}/api/agents/status")
+                resp = await client.get(f"{HUB_BASE}/api/agents/status", headers=AUTH_HEADERS)
                 if resp.status_code == 200:
                     import json
                     console.print_json(json.dumps(resp.json(), indent=2))

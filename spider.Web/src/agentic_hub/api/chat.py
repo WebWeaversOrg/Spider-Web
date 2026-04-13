@@ -287,6 +287,82 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
             yield {"event": "done", "data": json.dumps({"session_id": sid, "full_response": response_text, "agent": agent_name, "xp": xp_info, "achievements": [{"key": a["key"], "name": a["name"], "icon": a["icon"]} for a in new_achievements]})}
             return
 
+        # /scholar command — search papers, lookup by ID, find authors, get recommendations
+        if message.startswith("/scholar "):
+            import re as _scholar_re
+            query = message[9:].strip()
+            agent_name = "scholar"
+            yield {"event": "token", "data": json.dumps({"text": f"*[scholar · api]*\n\n📚 *{query}*\n\n", "session_id": sid})}
+            try:
+                from agentic_hub.core.scholar_client import get_scholar
+                scholar = get_scholar()
+
+                # Intent detection: DOI/ArXiv → get_paper
+                doi_match = _scholar_re.match(r"^(10\.\d{4,}/\S+)$", query)
+                arxiv_match = _scholar_re.match(r"^(\d{4}\.\d{4,})(v\d+)?$", query)
+                if doi_match:
+                    paper = await scholar.get_paper(f"DOI:{doi_match.group(1)}")
+                    output = scholar.format_search_results([paper]) if paper else "No paper found for that DOI.\n"
+                elif arxiv_match:
+                    paper = await scholar.get_paper(f"ARXIV:{arxiv_match.group(1)}")
+                    output = scholar.format_search_results([paper]) if paper else "No paper found for that ArXiv ID.\n"
+
+                # Intent detection: "author <name>" → search_authors + get_author
+                elif query.lower().startswith("author "):
+                    author_query = query[7:].strip()
+                    authors = await scholar.search_authors(author_query, limit=5)
+                    if authors:
+                        # Get full details for top result
+                        top = authors[0]
+                        detail = await scholar.get_author(top["authorId"]) if top.get("authorId") else top
+                        lines = [f"**Found {len(authors)} author(s):**\n"]
+                        for i, a in enumerate(authors, 1):
+                            name = a.get("name", "Unknown")
+                            h = a.get("hIndex", "?")
+                            papers = a.get("paperCount", "?")
+                            cites = a.get("citationCount", 0)
+                            affiliations = ", ".join(a.get("affiliations") or []) or "—"
+                            marker = " ← top result" if i == 1 else ""
+                            lines.append(f"### {i}. {name}{marker}")
+                            lines.append(f"📊 h-index: **{h}** | Papers: **{papers}** | Citations: **{cites:,}**")
+                            lines.append(f"🏛️ {affiliations}")
+                            lines.append("---")
+                        if detail and detail.get("hIndex"):
+                            lines.insert(1, f"*Top result detail — h-index: {detail.get('hIndex')}, {detail.get('paperCount', '?')} papers*\n")
+                        output = "\n".join(lines)
+                    else:
+                        output = f"No authors found for \"{author_query}\".\n"
+
+                # Intent detection: "similar <paper_id>" → recommend_papers
+                elif query.lower().startswith("similar "):
+                    seed_id = query[8:].strip()
+                    recs = await scholar.recommend_papers([seed_id], limit=5)
+                    if recs:
+                        output = f"**Papers similar to `{seed_id}`:**\n\n" + scholar.format_search_results(recs)
+                    else:
+                        output = f"No recommendations found for `{seed_id}`. Try a Semantic Scholar paper ID.\n"
+
+                # Default: exact title match → fallback to keyword search
+                else:
+                    paper = await scholar.match_paper(query)
+                    if paper:
+                        output = scholar.format_search_results([paper])
+                    else:
+                        results = await scholar.search_papers(query, limit=5)
+                        output = scholar.format_search_results(results)
+            except Exception as e:
+                output = f"⚠️ Scholar API error: {e}\n"
+            full_response.append(output)
+            yield {"event": "token", "data": json.dumps({"text": output, "session_id": sid})}
+
+            response_text = "".join(full_response)
+            await memory.add(Message(role="assistant", content=response_text))
+            base_xp, source = _resolve_agent_xp(agent_name)
+            scholar_ctx = {"scholar_search": True, "memory_messages": len(memory.get_history())}
+            xp_info, new_achievements = await _award_gamification(agent_name, source, base_xp, reason="scholar_search", context=scholar_ctx)
+            yield {"event": "done", "data": json.dumps({"session_id": sid, "full_response": response_text, "agent": agent_name, "xp": xp_info, "achievements": [{"key": a["key"], "name": a["name"], "icon": a["icon"]} for a in new_achievements]})}
+            return
+
         # /council command — War Room: all spiders debate
         if message.startswith("/council"):
             topic = message[8:].strip() or "What should we work on next?"
@@ -400,6 +476,16 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
                             achievement_ctx[key] = value
                 continue
 
+            # Thinking blocks (prefixed with §THINKING:) — Claude's extended reasoning
+            if chunk.startswith("§THINKING:"):
+                thinking_text = chunk[10:]
+                if thinking_text.strip():
+                    yield {
+                        "event": "thinking",
+                        "data": json.dumps({"text": thinking_text, "session_id": sid}),
+                    }
+                continue
+
             # Spider bubble events (prefixed with §SPIDER:)
             if chunk.startswith("§SPIDER:"):
                 parts = chunk[8:].split(":", 1)
@@ -459,12 +545,14 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
         response_text = "".join(full_response)
         await memory.add(Message(role="assistant", content=response_text))
 
-        # Background entity extraction (non-blocking)
+        # Entity extraction — deferred to idle to avoid GPU model swap during active chat
         try:
-            from agentic_hub.core.entity_memory import get_entity_memory
-            entity_mem = get_entity_memory()
-            combined_text = f"User: {message}\nAssistant: {response_text[:1500]}"
-            asyncio.create_task(entity_mem.extract_and_store_background(combined_text, sid))
+            from agentic_hub.core.idle_daemon import is_idle
+            if is_idle():
+                from agentic_hub.core.entity_memory import get_entity_memory
+                entity_mem = get_entity_memory()
+                combined_text = f"User: {message}\nAssistant: {response_text[:1500]}"
+                asyncio.create_task(entity_mem.extract_and_store_background(combined_text, sid))
         except Exception:
             pass
 

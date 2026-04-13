@@ -7,7 +7,7 @@ services:
     environment:
       POSTGRES_DB: agentic_hub
       POSTGRES_USER: hub
-      POSTGRES_PASSWORD: hub_local_dev
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hub_local_dev}
     volumes:
       - hub_pg_data:/var/lib/postgresql/data
     restart: unless-stopped

@@ -1,12 +1,11 @@
 {
   "action": "system_health",
   "checks": {
-    "disk": " 71%   68G\n 71%   68G",
-    "memory": "total        used        free      shared  buff/cache   available\nMem:            14Gi       7.7Gi       2.6Gi       142Mi       5.0Gi       7.2Gi",
+    "disk": " 72%   66G\n 72%   66G",
+    "memory": "total        used        free      shared  buff/cache   available\nMem:            14Gi        10Gi       129Mi       276Mi       4.8Gi       4.3Gi",
     "gpu": "no GPU info",
-    "ollama_loaded": "{\"models\":[{\"name\":\"mxbai-embed-large:latest\",\"model\":\"mxbai-embed-large:latest\",\"size\":769404416,\"digest\":\"468836162de7f81e041c43663fedbbba921dcea9b9fefea135685a39b2d83dd8\",\"details\":{\"parent_model\":\"\",\"format\":\"gguf\",\"family\":\"bert\",\"families\":[\"bert\"],\"parameter_size\":\"334M\",\"quantization_level\":\"F16\"},\"expires_at\":\"2026-04-12T05:35:47.774715903-04:00\",\"size_vram\":769404416,\"context_length\":512}]}",
-    "git_status": "M .idea/vcs.xml\n M data/idle_research/automator_latest.json\n M data/idle_research/automator_log.jsonl\n M data/market_intel/deep_analysis.json\n M data/market_intel/deep_analysis_history.jsonl\n M data/market_intel/market_data.json\n M data/market_intel/market_data_history.jsonl\n M src/agentic_hub/static/index.html\n?? ../.cache/\n?? ../.cargo/\n?? ../.claude/\n?? ../.config/nvm/\n?? ../.oh-my-zsh/\n?? ../.var/\n?? ../Solution1/\n?? ../ai-dotfiles/\n?? ../archive_sentinel_anime/\n?? ../axolotl/\n?? ../project/"
+    "ollama_loaded": "{\"models\":[{\"name\":\"huihui_ai/qwen3-coder-abliterated:latest\",\"model\":\"huihui_ai/qwen3-coder-abliterated:latest\",\"size\":19206690560,\"digest\":\"3350697b83c33ba2a2dc8da16a54f70407aa907224587a1d9bbf2a2455ea740f\",\"details\":{\"parent_model\":\"\",\"format\":\"gguf\",\"family\":\"qwen3moe\",\"families\":[\"qwen3moe\"],\"parameter_size\":\"30.5B\",\"quantization_level\":\"Q4_K_M\"},\"expires_at\":\"2026-04-13T10:03:56.854390038-04:00\",\"size_vram\":7659440896,\"context_length\":4096}]}"
   },
-  "timestamp": "2026-04-12T05:30:48.421646",
+  "timestamp": "2026-04-13T09:34:01.970728",
   "spider": "automator"
 }

@@ -2,17 +2,18 @@
 from __future__ import annotations
 
 import logging
+import secrets as _secrets
 from contextlib import asynccontextmanager
 
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from agentic_hub.config import load_models_config
+from agentic_hub.config import load_models_config, get_settings
 from agentic_hub.api.agents import router as agents_router
 from agentic_hub.api.chat import router as chat_router
 from agentic_hub.api.gamification import router as game_router
@@ -26,11 +27,24 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# ── Auth Token — printed to console on startup, required for all /api/* ──
+AUTH_TOKEN = _secrets.token_urlsafe(32)
+# Public endpoints that don't require auth
+AUTH_EXEMPT = {"/health", "/", "/favicon.png", "/ws/chat"}
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Startup/shutdown lifecycle."""
     logger.info("spider.Web starting up...")
+    # Token only goes to terminal — never to logger (logs can be shipped/captured)
+    print(f"\n  ╔══════════════════════════════════════════════════╗", flush=True)
+    print(f"  ║  🔑 Auth Token (terminal only — not logged)      ║", flush=True)
+    print(f"  ║  {AUTH_TOKEN}  ║", flush=True)
+    print(f"  ╚══════════════════════════════════════════════════╝\n", flush=True)
+    # Also write token to a temp file so the `spiders` launcher can display it
+    Path("/tmp/.spider-web-token").write_text(AUTH_TOKEN)
+    Path("/tmp/.spider-web-token").chmod(0o600)
 
     # System crawl — first launch or stale profile
     try:
@@ -170,6 +184,12 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.debug(f"Strategy scheduler skipped (non-fatal): {e}")
 
+    # Model upgrade scout — search HF for better models on startup
+    async def _scout():
+        from agentic_hub.core.model_scout import run_scout_background
+        await run_scout_background()
+    asyncio.create_task(_scout())
+
     # Discover and connect to external MCP servers
     try:
         from agentic_hub.core.mcp.client import get_mcp_client
@@ -212,19 +232,54 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# CORS — locked to localhost by default. Override via CORS_ORIGINS env var.
+_settings = get_settings()
+_cors_origins = ["http://localhost:8420", "http://127.0.0.1:8420"]
+if hasattr(_settings, "cors_origins") and _settings.cors_origins:
+    _cors_origins.extend(o.strip() for o in _settings.cors_origins.split(",") if o.strip())
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:8420", "http://127.0.0.1:8420", "https://wirelash.dev", "http://10.0.0.222:8420"],
+    allow_origins=_cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Rate limiting middleware
+# Auth + Rate limiting middleware
 import time
 from collections import deque
 from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse as StarletteJSONResponse
+
+
+class AuthMiddleware(BaseHTTPMiddleware):
+    """Bearer token auth on all /api/* endpoints. Token printed to console on startup."""
+
+    async def dispatch(self, request, call_next):
+        path = request.url.path
+
+        # Skip auth for exempt paths (health, static, websocket)
+        if path in AUTH_EXEMPT or not path.startswith("/api/"):
+            return await call_next(request)
+
+        # Allow token via header or query param (SSE needs query param)
+        auth_header = request.headers.get("authorization", "")
+        token = ""
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:]
+        if not token:
+            token = request.query_params.get("token", "")
+
+        if token != AUTH_TOKEN:
+            return StarletteJSONResponse(
+                {"error": "Unauthorized", "hint": "Pass token from server console as Bearer header or ?token= param"},
+                status_code=401,
+            )
+
+        return await call_next(request)
+
+app.add_middleware(AuthMiddleware)
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
     """In-memory rate limiter per IP."""
@@ -881,6 +936,21 @@ STATIC_DIR = Path(__file__).parent / "static"
 @app.get("/health")
 async def health():
     return {"status": "ok", "service": "spider-web"}
+
+
+# Serve index.html at root — dashboard accessible at http://localhost:8420/
+@app.get("/")
+async def serve_index():
+    """Serve the spider.Web dashboard."""
+    index = STATIC_DIR / "index.html"
+    if index.exists():
+        return FileResponse(str(index), media_type="text/html")
+    return {"status": "error", "message": "Dashboard not found. Place index.html in src/agentic_hub/static/"}
+
+
+# Serve static assets (favicon, future CSS/JS)
+if STATIC_DIR.exists():
+    app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 
 @app.get("/api/config")

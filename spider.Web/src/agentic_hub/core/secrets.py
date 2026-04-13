@@ -180,6 +180,8 @@ VAULT_TO_SETTINGS = {
     "XAI_API_KEY": "xai_api_key",
     "DATABASE_URL": "database_url",
     "REDIS_URL": "redis_url",
+    "PLAID_CLIENT_ID": "plaid_client_id",
+    "PLAID_SECRET": "plaid_secret",
 }
 
 

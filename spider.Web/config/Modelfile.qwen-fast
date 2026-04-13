@@ -2,10 +2,11 @@ FROM huihui_ai/qwen3.5-abliterated:9b
 
 # Speed-tuned qwen3.5 — THINKING DISABLED via /no_think in template
 # Every user message gets /no_think appended automatically
-# Context and output capped for speed
+# Context raised to 16K (fits in 8GB VRAM: ~5.5GB weights + ~1GB KV cache + headroom)
+# Output raised to 4K for longer code/research responses
 
-PARAMETER num_ctx 2048
-PARAMETER num_predict 1024
+PARAMETER num_ctx 16384
+PARAMETER num_predict 4096
 PARAMETER temperature 0.6
 PARAMETER top_k 15
 PARAMETER top_p 0.9

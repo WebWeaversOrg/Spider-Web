@@ -18,8 +18,21 @@ from rich.text import Text
 from rich.layout import Layout
 from rich.table import Table
 
+from pathlib import Path
+
 console = Console()
 HUB_BASE = "http://localhost:8420"
+
+def _load_auth_headers() -> dict[str, str]:
+    """Read auth token from server's token file."""
+    token_file = Path("/tmp/.spider-web-token")
+    if token_file.exists():
+        token = token_file.read_text().strip()
+        if token:
+            return {"Authorization": f"Bearer {token}"}
+    return {}
+
+AUTH_HEADERS = _load_auth_headers()
 
 # Spider animation frames — legs flex between states
 SPIDER_FRAMES = [
@@ -147,17 +160,17 @@ async def fetch_status(client: httpx.AsyncClient):
     """Fetch current stats, metrics, and spider activity."""
     stats = metrics = spiders = None
     try:
-        r = await client.get(f"{HUB_BASE}/api/game/stats", timeout=3)
+        r = await client.get(f"{HUB_BASE}/api/game/stats", headers=AUTH_HEADERS, timeout=3)
         stats = r.json()
     except Exception:
         pass
     try:
-        r = await client.get(f"{HUB_BASE}/api/metrics", timeout=3)
+        r = await client.get(f"{HUB_BASE}/api/metrics", headers=AUTH_HEADERS, timeout=3)
         metrics = r.json()
     except Exception:
         pass
     try:
-        r = await client.get(f"{HUB_BASE}/api/spiders/activity", timeout=3)
+        r = await client.get(f"{HUB_BASE}/api/spiders/activity", headers=AUTH_HEADERS, timeout=3)
         d = r.json()
         spiders = d.get("spiders", {})
     except Exception:
@@ -210,7 +223,7 @@ async def tui_chat():
             if session_id:
                 try:
                     async with httpx.AsyncClient() as c:
-                        await c.delete(f"{HUB_BASE}/api/chat/{session_id}")
+                        await c.delete(f"{HUB_BASE}/api/chat/{session_id}", headers=AUTH_HEADERS)
                 except Exception:
                     pass
             session_id = None
@@ -263,7 +276,7 @@ async def tui_chat():
             try:
                 async with httpx.AsyncClient(timeout=5) as c:
                     stats, metrics, spiders = await fetch_status(c)
-                    r = await c.get(f"{HUB_BASE}/api/config")
+                    r = await c.get(f"{HUB_BASE}/api/config", headers=AUTH_HEADERS)
                     cfg = r.json()
                 console.clear()
                 frame += 1
@@ -297,7 +310,7 @@ async def tui_chat():
         agent = ""
         try:
             async with httpx.AsyncClient(timeout=httpx.Timeout(connect=10, read=300, write=10, pool=10)) as client:
-                async with client.stream("GET", f"{HUB_BASE}/api/chat/stream", params=params) as resp:
+                async with client.stream("GET", f"{HUB_BASE}/api/chat/stream", params=params, headers=AUTH_HEADERS) as resp:
                     current_event = ""
                     async for line in resp.aiter_lines():
                         if line.startswith("event:"):

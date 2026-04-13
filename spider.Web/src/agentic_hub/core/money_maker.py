@@ -380,6 +380,56 @@ class MoneyMaker:
                 result = await tool.execute(action="progress")
                 results.append({"tool": "hustle", "output": result.output})
 
+        # Liabilities / debt
+        if any(w in msg for w in ["liabilities", "debt", "credit card", "student loan", "what do i owe", "credit balance", "minimum payment"]):
+            tool = registry.get_tool("liabilities")
+            if tool:
+                result = await tool.execute()
+                results.append({"tool": "liabilities", "output": result.output})
+
+        # Bank statements
+        if any(w in msg for w in ["statement", "bank statement", "download statement"]):
+            tool = registry.get_tool("statements")
+            if tool:
+                action = "download" if "download" in msg else "list"
+                result = await tool.execute(action=action)
+                results.append({"tool": f"statements({action})", "output": result.output})
+
+        # Identity
+        if any(w in msg for w in ["identity", "verify my identity", "kyc", "who am i", "identity match"]):
+            tool = registry.get_tool("identity")
+            if tool:
+                result = await tool.execute(action="get")
+                results.append({"tool": "identity", "output": result.output})
+
+        # Institutions search
+        if any(w in msg for w in ["which banks", "find bank", "supported banks", "search institution", "what banks"]):
+            tool = registry.get_tool("institutions")
+            if tool:
+                result = await tool.execute(action="list")
+                results.append({"tool": "institutions", "output": result.output})
+
+        # Income
+        if any(w in msg for w in ["income", "payroll", "salary", "how much do i make", "employment", "pay stub"]):
+            tool = registry.get_tool("income")
+            if tool:
+                result = await tool.execute(action="bank")
+                results.append({"tool": "income", "output": result.output})
+
+        # Item management
+        if any(w in msg for w in ["linked items", "connected banks", "remove bank", "disconnect bank", "unlink"]):
+            tool = registry.get_tool("item_management")
+            if tool:
+                result = await tool.execute(action="get")
+                results.append({"tool": "item_management", "output": result.output})
+
+        # Recurring transactions
+        if any(w in msg for w in ["subscription", "subscriptions", "recurring", "bills", "monthly bills"]):
+            tool = registry.get_tool("transactions")
+            if tool:
+                result = await tool.execute(action="recurring")
+                results.append({"tool": "transactions(recurring)", "output": result.output})
+
         # Risk status
         if any(w in msg for w in ["risk", "guardrails", "limits", "daily limit"]):
             tool = registry.get_tool("risk_status")

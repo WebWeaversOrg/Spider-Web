@@ -89,6 +89,7 @@ async def _embed(texts: list[str], base_url: str | None = None) -> list[list[flo
             resp = await client.post(url, json={
                 "model": EMBED_MODEL,
                 "input": text,
+                "keep_alive": "30s",  # Short TTL — embed model must vacate VRAM for chat models
             })
             resp.raise_for_status()
             data = resp.json()

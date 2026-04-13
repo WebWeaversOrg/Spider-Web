@@ -103,9 +103,10 @@ class PersistentShell:
         re.compile(r"systemctl\s+(stop|disable)\s+(sshd|NetworkManager|docker)", re.I),
     ]
 
-    # Allowlisted python -c patterns (e.g., portfolio logging)
+    # Allowlisted python -c patterns — TIGHT: only known-safe imports
     ALLOWED_PYTHON_PATTERNS = [
-        re.compile(r"python3?\s+-c\s+\"from\s+agentic_hub\.", re.I),
+        re.compile(r"python3?\s+-c\s+\"from\s+agentic_hub\.core\.portfolio\s+import\s+log_trade", re.I),
+        re.compile(r"python3?\s+-c\s+\"from\s+agentic_hub\.core\.trading\.", re.I),
     ]
 
     def _is_dangerous(self, command: str) -> str | None:

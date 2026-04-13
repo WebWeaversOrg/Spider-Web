@@ -19,12 +19,18 @@ class ToolRegistry:
 
     def __init__(self):
         self._tools: dict[str, BaseTool] = {}
-        # agent_name -> set of allowed tool names. Empty set = no tools.
-        # If agent not in this dict, they get ALL registered tools (default open).
+        # Tools registered without agents= are unrestricted (available to all).
+        self._unrestricted_tools: set[str] = set()
+        # agent_name -> set of RESTRICTED tool names explicitly granted to that agent.
         self._agent_permissions: dict[str, set[str]] = {}
 
     def register(self, tool: BaseTool, agents: list[str] | None = None) -> None:
-        """Register a tool. Optionally restrict to specific agents."""
+        """Register a tool. Optionally restrict to specific agents.
+
+        If agents is None, the tool is unrestricted (available to all agents).
+        If agents is specified, the tool is ONLY available to those agents,
+        but this does NOT affect other agents' access to unrestricted tools.
+        """
         self._tools[tool.name] = tool
         logger.info(f"Tool registered: {tool.name}")
         if agents:
@@ -32,6 +38,8 @@ class ToolRegistry:
                 if agent not in self._agent_permissions:
                     self._agent_permissions[agent] = set()
                 self._agent_permissions[agent].add(tool.name)
+        else:
+            self._unrestricted_tools.add(tool.name)
 
     def get_tool(self, name: str) -> BaseTool | None:
         """Get a tool by name."""
@@ -46,17 +54,21 @@ class ToolRegistry:
     ) -> list[BaseTool]:
         """Get tools available to a specific agent, respecting permissions.
 
+        Every agent gets ALL unrestricted tools (registered without agents=).
+        Agents also get any restricted tools explicitly granted to them.
+        This means restricting trading tools to money_maker doesn't remove
+        shell/read/write/salesforce access from other agents.
+
         Args:
             agent_name: The agent requesting tools.
             rbac_allowed: Optional set of tool names allowed by RBAC.
                           None means no RBAC restriction (admin role).
         """
+        # All unrestricted tools + any restricted tools granted to this agent
+        allowed = set(self._unrestricted_tools)
         if agent_name in self._agent_permissions:
-            allowed = self._agent_permissions[agent_name]
-            tools = [t for name, t in self._tools.items() if name in allowed]
-        else:
-            # Agent not in permissions dict = gets all tools
-            tools = list(self._tools.values())
+            allowed |= self._agent_permissions[agent_name]
+        tools = [t for name, t in self._tools.items() if name in allowed]
 
         # Apply RBAC filter if present
         if rbac_allowed is not None:
@@ -129,88 +141,120 @@ def _register_builtins(registry: ToolRegistry) -> None:
         ModelManagerTool, TokenCountTool, ImageEditTool, VideoGenTool,
         ComputerUseTool, FuzzySearchTool, CacheTool, BalanceCheckTool,
         OracleGuardrailsTool, RerankTool, PhoneNotifyTool,
+        SalesforceTool, SalesforceKnowledgeTool, SalesforceValidateTool,
+        PauseAndAskTool, BatchEditTool, AWSTool,
     )
-    # Tools + their default agent permissions
-    registry.register(ShellTool(), agents=["automator", "code_team"])
-    registry.register(ReadFileTool(), agents=["scholar", "automator", "oracle", "code_team"])
-    registry.register(WriteFileTool(), agents=["automator", "code_team"])
-    registry.register(ListDirectoryTool(), agents=["scholar", "automator", "oracle", "code_team"])
-    registry.register(WebFetchTool(), agents=["scholar", "oracle"])
-    registry.register(RAGSearchTool(), agents=["scholar", "automator", "oracle", "code_team"])
-    registry.register(PythonEvalTool(), agents=["code_team"])
-    registry.register(EntitySearchTool(), agents=["scholar", "oracle", "automator", "code_team"])
+    # Core tools — full access, all spiders can use everything
+    registry.register(ShellTool())
+    registry.register(ReadFileTool())
+    registry.register(WriteFileTool())
+    registry.register(ListDirectoryTool())
+    registry.register(WebFetchTool())
+    registry.register(RAGSearchTool())
+    registry.register(PythonEvalTool())
+    registry.register(EntitySearchTool())
 
     # Dev tools — the Claude Code replacements
-    registry.register(EditFileTool(), agents=["automator", "code_team"])
-    registry.register(GlobTool(), agents=["scholar", "automator", "oracle", "code_team"])
-    registry.register(GrepTool(), agents=["scholar", "automator", "oracle", "code_team"])
-    registry.register(GitTool(), agents=["automator", "code_team"])
-    registry.register(WebSearchTool(), agents=["scholar", "oracle", "money_maker"])
-    registry.register(CodeExecTool(), agents=["scholar", "code_team"])
+    registry.register(EditFileTool())
+    registry.register(GlobTool())
+    registry.register(GrepTool())
+    registry.register(GitTool())
+    registry.register(WebSearchTool())
+    registry.register(CodeExecTool())
 
-    # Cloud-powered tools — wrap 261 cloud client methods as LLM-callable tools
+    # Cloud-powered tools — full access, all spiders
     try:
-        registry.register(VisionTool(), agents=["scholar", "oracle", "code_team"])
-        registry.register(PDFTool(), agents=["scholar", "oracle"])
-        registry.register(ThinkDeepTool(), agents=["scholar", "oracle", "code_team"])
-        registry.register(StructuredOutputTool(), agents=["scholar", "oracle", "code_team", "automator"])
-        registry.register(ImageGenTool(), agents=["scholar", "oracle"])
-        registry.register(TTSTool(), agents=["oracle", "scholar"])
-        registry.register(TranscribeTool(), agents=["scholar", "oracle"])
-        registry.register(ModerateTool(), agents=["oracle", "automator"])
-        registry.register(EmbedTool(), agents=["scholar", "code_team"])
-        registry.register(XSearchTool(), agents=["scholar", "oracle", "money_maker"])
-        registry.register(CodeFillTool(), agents=["code_team"])
-        registry.register(DBSearchTool(), agents=["scholar", "oracle", "automator", "code_team"])
-        registry.register(LeaderboardTool(), agents=["oracle", "scholar"])
+        registry.register(VisionTool())
+        registry.register(PDFTool())
+        registry.register(ThinkDeepTool())
+        registry.register(StructuredOutputTool())
+        registry.register(ImageGenTool())
+        registry.register(TTSTool())
+        registry.register(TranscribeTool())
+        registry.register(ModerateTool())
+        registry.register(EmbedTool())
+        registry.register(XSearchTool())
+        registry.register(CodeFillTool())
+        registry.register(DBSearchTool())
+        registry.register(LeaderboardTool())
     except Exception as e:
         logger.warning(f"Cloud tools registration failed (non-fatal): {e}")
 
-    # Hugging Face Hub tools — 900K+ models, free inference
+    # Hugging Face Hub tools — full access, all spiders
     try:
-        registry.register(HFSearchModelsTool(), agents=["scholar", "oracle", "code_team", "automator"])
-        registry.register(HFSummarizeTool(), agents=["scholar", "oracle"])
-        registry.register(HFTranslateTool(), agents=["scholar", "oracle"])
-        registry.register(HFClassifyTool(), agents=["scholar", "oracle", "automator"])
-        registry.register(HFNERTool(), agents=["scholar", "oracle"])
-        registry.register(HFQATool(), agents=["scholar", "oracle", "code_team"])
+        registry.register(HFSearchModelsTool())
+        registry.register(HFSummarizeTool())
+        registry.register(HFTranslateTool())
+        registry.register(HFClassifyTool())
+        registry.register(HFNERTool())
+        registry.register(HFQATool())
     except Exception as e:
         logger.warning(f"HF tools registration failed (non-fatal): {e}")
 
-    # Admin / management tools — batch, files, fine-tuning, vector stores, models
+    # Admin / management tools — full access, all spiders
     try:
-        registry.register(BatchJobTool(), agents=["automator", "code_team"])
-        registry.register(FileManagerTool(), agents=["scholar", "automator", "code_team"])
-        registry.register(FineTuneTool(), agents=["code_team"])
-        registry.register(VectorStoreTool(), agents=["scholar", "code_team"])
-        registry.register(ModelManagerTool(), agents=["automator", "oracle", "scholar", "code_team"])
-        registry.register(TokenCountTool(), agents=["scholar", "oracle", "code_team"])
-        registry.register(ImageEditTool(), agents=["scholar", "oracle"])
-        registry.register(VideoGenTool(), agents=["scholar", "oracle"])
-        registry.register(ComputerUseTool(), agents=["automator"])
-        registry.register(FuzzySearchTool(), agents=["scholar", "oracle", "automator", "code_team"])
-        registry.register(CacheTool(), agents=["automator", "code_team"])
-        registry.register(BalanceCheckTool(), agents=["oracle", "automator"])
+        registry.register(BatchJobTool())
+        registry.register(FileManagerTool())
+        registry.register(FineTuneTool())
+        registry.register(VectorStoreTool())
+        registry.register(ModelManagerTool())
+        registry.register(TokenCountTool())
+        registry.register(ImageEditTool())
+        registry.register(VideoGenTool())
+        registry.register(ComputerUseTool())
+        registry.register(FuzzySearchTool())
+        registry.register(CacheTool())
+        registry.register(BalanceCheckTool())
     except Exception as e:
         logger.warning(f"Admin tools registration failed (non-fatal): {e}")
 
-    # iPhone / Apple Shortcuts — phone notifications
+    # iPhone / Apple Shortcuts — full access
     try:
-        registry.register(PhoneNotifyTool(), agents=["automator", "money_maker", "oracle"])
+        registry.register(PhoneNotifyTool())
     except Exception as e:
         logger.warning(f"Phone notify registration failed (non-fatal): {e}")
 
-    # Oracle Cloud AI tools — guardrails, reranking
+    # Oracle Cloud AI tools — full access
     try:
-        registry.register(OracleGuardrailsTool(), agents=["automator", "oracle"])
-        registry.register(RerankTool(), agents=["scholar", "code_team"])
+        registry.register(OracleGuardrailsTool())
+        registry.register(RerankTool())
     except Exception as e:
         logger.warning(f"Oracle tools registration failed (non-fatal): {e}")
+
+    # Salesforce tools — full access, no agent restrictions (all spiders can use)
+    try:
+        registry.register(SalesforceTool())       # sf CLI: deploy, retrieve, test, query
+        registry.register(SalesforceKnowledgeTool())  # domain knowledge / gotchas
+        registry.register(SalesforceValidateTool())   # browser validation / screenshots
+    except Exception as e:
+        logger.warning(f"Salesforce tools registration failed (non-fatal): {e}")
+
+    # Autonomy tools — all spiders
+    try:
+        registry.register(PauseAndAskTool())      # stop + phone notify on ambiguity
+        registry.register(BatchEditTool())         # multi-file edits in one round
+    except Exception as e:
+        logger.warning(f"Autonomy tools registration failed (non-fatal): {e}")
+
+    # AWS tools — Secrets Manager, Lambda, S3 for UWM integration infra
+    try:
+        registry.register(AWSTool())
+    except Exception as e:
+        logger.warning(f"AWS tool registration failed (non-fatal): {e}")
 
     # Trading tools — Money Maker only (trade, portfolio access restricted)
     try:
         from agentic_hub.core.trading.tools import TradeTool, QuoteTool, PortfolioTool, RiskStatusTool, HustleTool, StrategyTool, EarnTool
-        from agentic_hub.core.trading.plaid_tools import PlaidAccountsTool, PlaidTransactionsTool, PlaidInvestmentsTool, PlaidTransferTool
+        from agentic_hub.core.trading.plaid_tools import (
+            PlaidAccountsTool, PlaidTransactionsTool, PlaidInvestmentsTool,
+            PlaidTransferTool, PlaidTransferRecurringTool, PlaidTransferRefundTool,
+            PlaidIdentityTool, PlaidIdentityVerificationTool,
+            PlaidAssetsTool, PlaidIncomeTool, PlaidSignalTool,
+            PlaidLiabilitiesTool, PlaidStatementsTool, PlaidBeaconTool,
+            PlaidInstitutionsTool, PlaidItemTool, PlaidLinkTool,
+            PlaidSandboxTool, PlaidNetworkTool, PlaidEnrichTool,
+            PlaidWebhookTool,
+        )
         registry.register(TradeTool(), agents=["money_maker"])
         registry.register(QuoteTool(), agents=["money_maker", "scholar", "oracle"])
         registry.register(PortfolioTool(), agents=["money_maker"])
@@ -218,10 +262,29 @@ def _register_builtins(registry: ToolRegistry) -> None:
         registry.register(HustleTool(), agents=["money_maker"])
         registry.register(StrategyTool(), agents=["money_maker"])
         registry.register(EarnTool(), agents=["money_maker"])
-        registry.register(PlaidAccountsTool(), agents=["money_maker"])
-        registry.register(PlaidTransactionsTool(), agents=["money_maker"])
-        registry.register(PlaidInvestmentsTool(), agents=["money_maker"])
+        # Plaid: read-only tools → money_maker + scholar
+        registry.register(PlaidAccountsTool(), agents=["money_maker", "scholar"])
+        registry.register(PlaidTransactionsTool(), agents=["money_maker", "scholar"])
+        registry.register(PlaidInvestmentsTool(), agents=["money_maker", "scholar"])
+        registry.register(PlaidLiabilitiesTool(), agents=["money_maker", "scholar"])
+        registry.register(PlaidStatementsTool(), agents=["money_maker", "scholar"])
+        registry.register(PlaidInstitutionsTool(), agents=["money_maker", "scholar"])
+        registry.register(PlaidNetworkTool(), agents=["money_maker", "scholar"])
+        registry.register(PlaidEnrichTool(), agents=["money_maker", "scholar"])
+        # Plaid: mutating tools → money_maker only
         registry.register(PlaidTransferTool(), agents=["money_maker"])
+        registry.register(PlaidTransferRecurringTool(), agents=["money_maker"])
+        registry.register(PlaidTransferRefundTool(), agents=["money_maker"])
+        registry.register(PlaidIdentityTool(), agents=["money_maker"])
+        registry.register(PlaidIdentityVerificationTool(), agents=["money_maker"])
+        registry.register(PlaidAssetsTool(), agents=["money_maker"])
+        registry.register(PlaidIncomeTool(), agents=["money_maker"])
+        registry.register(PlaidSignalTool(), agents=["money_maker"])
+        registry.register(PlaidBeaconTool(), agents=["money_maker"])
+        registry.register(PlaidItemTool(), agents=["money_maker"])
+        registry.register(PlaidLinkTool(), agents=["money_maker"])
+        registry.register(PlaidSandboxTool(), agents=["money_maker"])
+        registry.register(PlaidWebhookTool(), agents=["money_maker"])
     except Exception:
         pass  # Trading dependencies optional
 

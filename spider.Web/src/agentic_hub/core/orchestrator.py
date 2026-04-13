@@ -5,7 +5,8 @@ Opus (Claude) classifies tasks and routes them. Without keys, a fast
 keyword-based classifier handles routing to local agents.
 
 Tool calling: When models support it, agents receive tool schemas and make
-structured tool calls. Results are fed back for multi-turn tool use (max 5 rounds).
+structured tool calls. Results are fed back for multi-turn tool use
+(configurable via orchestrator.max_tool_rounds in models.yaml, default 10).
 Legacy fallback: Models without tool support use bash-block regex extraction.
 """
 from __future__ import annotations
@@ -98,6 +99,16 @@ RESEARCH_PATTERNS = re.compile(
     r"tell me about|look up|find out|information|define)\b",
     re.IGNORECASE,
 )
+ACADEMIC_PATTERNS = re.compile(
+    r"\b(paper|papers|study|studies|journal|arxiv|pubmed|doi|pmid|ssrn|"
+    r"citation|cited|bibtex|publish|abstract|peer.?review|"
+    r"conference|proceedings|thesis|dissertation|"
+    r"literature|bibliography|scholarly|academic|"
+    r"research paper|scientific|survey paper|"
+    r"et al|ieee|acm|springer|elsevier|nature|science|"
+    r"h.?index|impact factor|preprint|author)\b",
+    re.IGNORECASE,
+)
 AUTOMATE_PATTERNS = re.compile(
     r"\b(git |docker|deploy|build|make|npm |pip |shell|bash|cron|file|directory|"
     r"move|copy|delete|rename|chmod|systemctl|service|install|disk|space|"
@@ -115,6 +126,15 @@ FINANCE_PATTERNS = re.compile(
     r"financial|money|wealth|capital gains|tax loss|allocation)\b",
     re.IGNORECASE,
 )
+SALESFORCE_PATTERNS = re.compile(
+    r"\b(salesforce|apex|lwc|soql|lightning|force-app|metadata|flexipage|"
+    r"sf deploy|sf retrieve|cmdt|custom metadata|permission set|permset|"
+    r"visualforce|aura|sfdx|scratch org|sandbox|joedev|"
+    r"pricing.?workspace|loan.?highlights|nexa.?doc|uwm|"
+    r"opportunity trigger|lead page|opp page|"
+    r"cls file|trigger file|\.cls\b|\.trigger\b)\b",
+    re.IGNORECASE,
+)
 
 
 def _keyword_classify(text: str) -> dict:
@@ -127,7 +147,11 @@ def _keyword_classify(text: str) -> dict:
     research_score = len(RESEARCH_PATTERNS.findall(text))
     auto_score = len(AUTOMATE_PATTERNS.findall(text))
     finance_score = len(FINANCE_PATTERNS.findall(text))
+    sf_score = len(SALESFORCE_PATTERNS.findall(text))
 
+    # Salesforce gets top priority — always routes to code_team (needs tools + coding)
+    if sf_score >= 1:
+        return {"route": "code", "reason": "keyword match: salesforce", "complexity": "high"}
     # Finance gets priority when it has strong signals
     if finance_score >= 2 or (finance_score > 0 and finance_score >= max(code_score, research_score, auto_score)):
         return {"route": "finance", "reason": "keyword match: finance/investing", "complexity": "medium"}
@@ -172,8 +196,48 @@ class Orchestrator:
     async def _classify(
         self, user_message: str, conversation_history: list[dict] | None
     ) -> dict:
-        """Classify using fast keyword router. Opus only for code validation, not routing.
-        This saves an API call on every single message."""
+        """Smart classification: cloud LLM for accuracy, keyword fallback for speed.
+
+        Uses GPT-4.1 (via OpenAI) when available — understands intent, not just keywords.
+        Falls back to keyword regex if cloud fails or key is missing.
+        """
+        # Try cloud classifier first (GPT-4.1 — the only funded provider)
+        if self._has_openai:
+            try:
+                from agentic_hub.core.cloud_client import get_cloud_client
+                client = get_cloud_client("openai")
+                if client:
+                    classification_prompt = (
+                        "Classify the user's intent into exactly ONE category. Respond with ONLY the JSON.\n\n"
+                        "Categories:\n"
+                        "- research: questions about topics, explanations, summaries, comparisons, analysis\n"
+                        "- code: writing code, debugging, refactoring, programming questions\n"
+                        "- automate: shell commands, file operations, git, system tasks, install things\n"
+                        "- finance: stocks, crypto, trading, portfolio, money, investing, gambling, betting\n"
+                        "- image: generate/draw/create an image or picture\n"
+                        "- chat: greetings, opinions, brainstorming, casual conversation, anything else\n\n"
+                        f"User message: {user_message[:500]}\n\n"
+                        '{"route": "<category>", "reason": "<brief reason>", "complexity": "<low|medium|high>"}'
+                    )
+                    import json as _json
+                    result = await client.chat(
+                        messages=[{"role": "user", "content": classification_prompt}],
+                        model="gpt-4.1-nano",  # Cheapest+fastest OpenAI model for classification
+                        max_tokens=80,
+                        temperature=0.0,
+                    )
+                    if isinstance(result, str):
+                        # Parse JSON from response
+                        result = result.strip()
+                        if result.startswith("{"):
+                            parsed = _json.loads(result)
+                            if "route" in parsed:
+                                logger.info(f"Cloud classify: {parsed.get('route')} ({parsed.get('reason','')})")
+                                return parsed
+            except Exception as e:
+                logger.debug(f"Cloud classifier failed, using keywords: {e}")
+
+        # Fallback to keyword router
         return _keyword_classify(user_message)
 
     async def process(
@@ -289,19 +353,27 @@ class Orchestrator:
         except Exception:
             pass
 
-        # RAG context injection for ALL agents (Scholar gets most, others get relevant chunks)
+        # RAG context injection — ONLY if embed model won't displace the chat model
+        # On 8GB VRAM, loading mxbai-embed-large pushes qwen-fast out → double swap penalty
         rag_context = ""
-        if True:  # All agents get RAG context now
-            try:
+        try:
+            ollama = get_ollama()
+            running = await ollama.get_running_models()
+            running_names = {m.get("name", "") for m in running}
+            embed_warm = any("embed" in n for n in running_names)
+            nothing_loaded = not running_names
+            if embed_warm or nothing_loaded:
                 from agentic_hub.core.rag import RAGPipeline
                 rag = RAGPipeline()
                 results = await rag.query(user_message)
                 if results:
                     rag_context = rag.build_context(results)
                     yield f"§META:rag_chunks:{len(results)}"
-                    logger.info(f"RAG: injected {len(results)} chunks for Scholar")
-            except Exception as e:
-                logger.warning(f"RAG query failed (non-fatal): {e}")
+                    logger.info(f"RAG: injected {len(results)} chunks")
+            else:
+                logger.debug("RAG skipped: chat model loaded, embed would cause GPU swap")
+        except Exception as e:
+            logger.warning(f"RAG query failed (non-fatal): {e}")
 
         # Entity memory context — cross-session knowledge graph
         try:
@@ -313,6 +385,33 @@ class Orchestrator:
                 yield "§META:entity_context:true"
         except Exception:
             pass
+
+        # Scholar context injection — academic papers for Scholar + Oracle academic queries
+        scholar_context = ""
+        should_inject_scholar = (
+            agent_name == "scholar"
+            or (agent_name == "oracle" and ACADEMIC_PATTERNS.search(user_message))
+        )
+        if should_inject_scholar:
+            try:
+                from agentic_hub.core.scholar_client import get_scholar
+                scholar = get_scholar()
+                # Check for DOI/ArXiv ID in the message — fetch specific paper
+                _doi = re.search(r"\b(10\.\d{4,}/\S+)", user_message)
+                _arxiv = re.search(r"\b(\d{4}\.\d{4,})(v\d+)?", user_message)
+                if _doi:
+                    paper = await scholar.get_paper(f"DOI:{_doi.group(1)}")
+                    results = [paper] if paper else []
+                elif _arxiv:
+                    paper = await scholar.get_paper(f"ARXIV:{_arxiv.group(1)}")
+                    results = [paper] if paper else []
+                else:
+                    results = await scholar.search_papers(user_message, limit=3)
+                if results:
+                    scholar_context = scholar.build_context(results)
+                    logger.info(f"Scholar API: injected {len(results)} papers")
+            except Exception as e:
+                logger.warning(f"Scholar API failed (non-fatal): {e}")
 
         # Build platform awareness + user preferences + system hardware context
         from agentic_hub.core.preferences import load_prefs, get_agent_context
@@ -330,14 +429,26 @@ class Orchestrator:
             + get_agent_context(prefs)
         )
 
+        # Domain knowledge injection — critical Salesforce gotchas + user feedback rules
+        domain_ctx = ""
+        try:
+            from agentic_hub.core.domain_context import get_domain_context
+            domain_ctx = get_domain_context()
+        except Exception:
+            pass
+
         messages = []
         if system_prompt:
             messages.append({"role": "system", "content": system_prompt})
         messages.append({"role": "system", "content": platform_ctx})
+        if domain_ctx:
+            messages.append({"role": "system", "content": domain_ctx})
         if rag_context:
             messages.append({"role": "system", "content": rag_context})
         if idle_context:
             messages.append({"role": "system", "content": f"Background research findings (from idle spiders):\n{idle_context}"})
+        if scholar_context:
+            messages.append({"role": "system", "content": scholar_context})
         if conversation_history:
             messages.extend(conversation_history[-6:])
         messages.append({"role": "user", "content": user_message})
@@ -362,10 +473,10 @@ class Orchestrator:
             pass
 
         # === TOOL-CALLING LOOP ===
-        # Try structured tool calling first. Max 5 rounds to prevent infinite loops.
+        # Try structured tool calling first. Configurable via models.yaml orchestrator.max_tool_rounds.
         # If the model doesn't support tools or returns no tool_calls, falls through
         # to the legacy bash-block extraction path below.
-        MAX_TOOL_ROUNDS = 5
+        MAX_TOOL_ROUNDS = self._models_config.get("orchestrator", {}).get("max_tool_rounds", 10)
         tool_round = 0
         tool_messages = list(messages)  # Working copy for tool calling conversation
         used_cloud = False
@@ -405,7 +516,27 @@ class Orchestrator:
                 except Exception as e:
                     logger.warning(f"Cloud {cloud_provider}/{cloud_model} failed: {e}")
                     if tool_round == 0:
-                        yield f"§SPIDER:{agent_name}:⚠️ Cloud failed — local fallback"
+                        yield f"§SPIDER:{agent_name}:⚠️ {cloud_provider} failed"
+                    llm_result = None
+
+            # Secondary cloud fallback: try OpenAI if primary cloud failed and provider wasn't already OpenAI
+            if llm_result is None and cloud_provider != "openai" and self._has_openai:
+                try:
+                    from agentic_hub.core.cloud_client import get_cloud_client
+                    fallback_client = get_cloud_client("openai")
+                    fallback_model = "gpt-4.1"  # Best available, confirmed working
+                    if fallback_client and hasattr(fallback_client, 'chat_completion'):
+                        yield f"§SPIDER:{agent_name}:☁️ Fallback: {fallback_model}..."
+                        llm_result = await fallback_client.chat_completion(
+                            messages=tool_messages, model=fallback_model,
+                            tools=tool_schemas if tool_schemas else None, max_tokens=4096,
+                        )
+                        used_cloud = True
+                        yield f"§SPIDER:{agent_name}:✅ openai (fallback)"
+                        logger.info(f"Cloud fallback to OpenAI/{fallback_model} succeeded for {agent_name}")
+                except Exception as e2:
+                    logger.warning(f"Cloud fallback OpenAI also failed: {e2}")
+                    yield f"§SPIDER:{agent_name}:⚠️ All cloud failed — local fallback"
                     llm_result = None
 
             if llm_result is None:
@@ -429,6 +560,15 @@ class Orchestrator:
                 # Add assistant message with tool calls to conversation
                 tool_messages.append({"role": "assistant", "content": llm_result.text or ""})
 
+                # Tool-call guardrail: block tools that don't match the query domain.
+                # Prevents local models from hallucinating irrelevant tool calls
+                # (e.g., Scholar calling bank_accounts for a transformer question).
+                _FINANCE_TOOLS = {"bank_accounts", "transactions", "investments", "transfer",
+                    "transfer_recurring", "transfer_refund", "liabilities", "income",
+                    "signal", "assets", "beacon", "item_management", "link", "trade",
+                    "portfolio", "risk_status", "hustle", "strategy", "earn", "quote"}
+                _domain_is_finance = route == "finance"
+
                 for tc in llm_result.tool_calls:
                     tool = registry.get_tool(tc.name)
                     if not tool:
@@ -436,6 +576,16 @@ class Orchestrator:
                         tool_messages.append({
                             "role": "tool" if cloud_provider != "anthropic" else "user",
                             "content": f"Error: tool '{tc.name}' not found",
+                            **({"tool_call_id": tc.call_id} if tc.call_id else {}),
+                        })
+                        continue
+
+                    # Guardrail: block finance tools on non-finance queries
+                    if tc.name in _FINANCE_TOOLS and not _domain_is_finance:
+                        logger.info(f"Tool guardrail: blocked {tc.name} (finance tool on {route} query)")
+                        tool_messages.append({
+                            "role": "tool" if cloud_provider != "anthropic" else "user",
+                            "content": f"Tool '{tc.name}' is not relevant to this query. Use a different approach.",
                             **({"tool_call_id": tc.call_id} if tc.call_id else {}),
                         })
                         continue
@@ -480,6 +630,8 @@ class Orchestrator:
 
         # Skip legacy bash-block execution if we used structured tool calling
         if used_tool_calling:
+            if llm_result and llm_result.thinking:
+                yield f"§THINKING:{llm_result.thinking}"
             yield full_response or ""
             # Update leaderboards + set idle
             xp = self._models_config.get("agents", {}).get(agent_name, {}).get("xp_base", 5)
@@ -502,9 +654,26 @@ class Orchestrator:
         # The system prompts already instruct compliance — if they still refuse,
         # forcing is unreliable and dangerous. Let the user decide.
 
-        # === VALIDATION GATE: user only sees R1-approved responses ===
-        # Team communication and validation happen internally.
-        # Only the final validated response reaches the chat.
+        # === VALIDATION GATE: quality-first ===
+        # Only skip for: cloud responses (already frontier-quality) or cached (already validated).
+        # Everything from local models goes through second-opinion + R1 validation.
+        skip_validation = used_cloud
+        if skip_validation:
+            if llm_result and llm_result.thinking:
+                yield f"§THINKING:{llm_result.thinking}"
+            yield full_response or ""
+            xp = self._models_config.get("agents", {}).get(agent_name, {}).get("xp_base", 5)
+            await _redis_publish_status(agent_name, "idle", "Done")
+            await _redis_increment("leaderboard:xp", agent_name, xp)
+            await _redis_increment("leaderboard:tasks", agent_name, 1)
+            try:
+                from agentic_hub.core.semantic_cache import get_semantic_cache
+                cache = await get_semantic_cache()
+                await cache.put(user_message, full_response or "", agent_name)
+            except Exception:
+                pass
+            return
+
         MAX_RETRIES = 2
         attempt = 0
 

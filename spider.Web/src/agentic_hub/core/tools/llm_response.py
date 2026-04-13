@@ -17,6 +17,7 @@ class LLMResponse:
     """Unified response from any LLM provider, with optional tool calls and metadata."""
     text: str
     tool_calls: list[ToolCall] = field(default_factory=list)
+    thinking: str = ""
     tokens_in: int = 0
     tokens_out: int = 0
     model: str = ""

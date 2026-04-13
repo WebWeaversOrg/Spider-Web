@@ -15,3 +15,17 @@
  | ls -la ~/agentic-hub/src/agentic_hub/static
 2026-04-11T20:49:24 | rc:0 | ls -la ~/uwm-integration/src/functions/loan-import
 2026-04-11T20:49:24 | rc:0 | ls -la ~/project/src
+2026-04-12T13:53:31 | rc: | ls -la ~/spider.Web
+2026-04-13T08:38:24 | rc: | ls -la ~/spider.Web
+2026-04-13T08:38:24 | rc: | ls -la ~/project
+2026-04-13T08:38:24 | rc: | ls -la ~/uwm-integration
+2026-04-13T08:38:24 | rc: | ls -la ~
+2026-04-13T08:39:52 | rc:0 | ls -la /
+2026-04-13T08:42:24 | rc:bash: line 21: pamac: command not found
+ | pamac install codex
+2026-04-13T08:52:30 | rc: | cd ~
+2026-04-13T08:52:53 | rc:0 | pwd && ls -la ~/spider.Web/ 2>/dev/null || echo "Project not found"
+2026-04-13T08:59:19 | rc:0 | ls -laR ~/bobbyblowssmoke/spider.Web/skills 2>&1 || echo "Skills dir missing"
+2026-04-13T08:59:43 | rc: | ls -laR ~/spider.Web/ 2>/dev/null | head -100
+2026-04-13T09:11:40 | rc: | bash --version
+2026-04-13T09:27:13 | rc:0 | ls -la .

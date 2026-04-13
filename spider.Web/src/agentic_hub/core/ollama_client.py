@@ -232,6 +232,7 @@ class OllamaClient:
         resp = await client.post("/api/embed", json={
             "model": model,
             "input": text,
+            "keep_alive": "30s",  # Short TTL — embed model must vacate VRAM for chat models
         })
         resp.raise_for_status()
         data = resp.json()
@@ -477,6 +478,7 @@ class OllamaClient:
         client = await self._get_client()
         resp = await client.post("/api/embed", json={
             "model": model, "input": texts,
+            "keep_alive": "30s",  # Short TTL — embed model must vacate VRAM for chat models
         })
         resp.raise_for_status()
         return resp.json().get("embeddings", [])

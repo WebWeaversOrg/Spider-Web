@@ -1,5 +1,5 @@
 {
-  "crawled_at": "2026-04-11T16:43:41.605608",
+  "crawled_at": "2026-04-12T18:19:32.391697",
   "cpu": {
     "model": "AMD Ryzen 7 7735HS with Radeon Graphics",
     "cores": 16,
@@ -37,13 +37,15 @@
   },
   "tools": {
     "python": "Python 3.14.4",
-    "node": "v18.20.8",
-    "npm": "10.8.2",
+    "node": "v20.20.2",
+    "npm": "11.12.1",
+    "rust": "rustc 1.94.1 (e408947bf 2026-03-25) (Arch Linux rust 1:1.94.1-1.1)",
     "docker": "Docker version 29.4.0, build 9d7ad9ff18",
     "git": "git version 2.53.0",
     "gcc": "gcc (GCC) 15.2.1 20260209",
     "make": "GNU Make 4.4.1",
-    "pip": "pip 25.3 from /home/bobbyblowssmoke/agentic-hub/.venv/lib/python3.14/site-packag",
+    "cargo": "cargo 1.94.1 (29ea6fb6a 2026-03-24) (Arch Linux rust 1:1.94.1-1.1)",
+    "pip": "pip 25.3 from /home/bobbyblowssmoke/spider.Web/.venv/lib/python3.14/site-package",
     "godot": "4.6.2.stable.arch_linux.001aa128b",
     "dotnet": "Possible reasons for this include:",
     "jq": "jq-1.8.1",

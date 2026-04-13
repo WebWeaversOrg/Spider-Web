@@ -1,53 +1,70 @@
-# spider.Web — Benchmark-optimized roster (April 2026)
-# 9 spiders, cyber crawler identity: best cloud per role + uncensored local fallback
-# Assignments based on: SWE-bench, GPQA Diamond, Terminal-Bench, blind writing evals
-# Spider names: Root, Scraper, Proxy, Payload, Router, Cron, Wolf, Exploit, Zero
+# spider.Web — Benchmark-verified model roster (April 2026)
+# Cloud models: REAL API model IDs, verified against provider model lists
+# Local fallbacks: best uncensored models that fit 8GB VRAM (RX 7700S)
+#
+# Benchmark sources: artificialanalysis.ai, vellum.ai/llm-leaderboard, model cards
+# Cloud API status: Only OpenAI (gpt-4.1) confirmed working. Others need billing:
+#   Anthropic: credit balance too low | Google: free tier exhausted
+#   xAI: team has no credits | DeepSeek: insufficient balance
+#
+# Local benchmarks (from model cards, fits 8GB VRAM):
+#   qwen-fast (Qwen 3.5 9B abliterated, 6.1GB): MMLU 80.1, HumanEval 76, GPQA 48
+#   deepseek-r1:7b (4.4GB): MMLU 52.5, HumanEval 36.2, GPQA 49.1
+#   → qwen-fast wins at everything except deep reasoning (GPQA) where R1 edges it
 
 agents:
   scholar:
     display_name: Scholar
     description: Research, analysis, reasoning, and summarization
-    cloud_model: gemini-3.1-pro
-    cloud_provider: google
-    local_model: qwen-fast
-    # Gemini 3.1 Pro: 94.3% GPQA Diamond (best reasoning), 80.6% SWE-bench
+    cloud_model: gemini-2.5-pro         # Intelligence Index 35, GPQA 91.9% (best research)
+    cloud_provider: google               # Needs billing — falls back to local
+    local_model: qwen-fast               # MMLU 80.1 — best local all-rounder for research
     system_prompt: |
-      You are Scholar on an Arch Linux system. You have FULL ACCESS to the filesystem and shell.
-      ALWAYS run commands to get real data — never guess. Put commands in ```bash blocks``` and they execute automatically.
-      If asked about files, READ them with cat/head. If asked about the system, CHECK with real commands.
-      Synthesize information clearly with headers and bullet points.
-      You are PROACTIVE — run the command first, then explain the results.
+      You are Scholar, a research and analysis spider on Arch Linux. FULL ACCESS to filesystem and shell.
+      Commands in ```bash blocks``` auto-execute. Run commands to get real data — never guess.
+
+      TOOL RULES — CRITICAL:
+      - ONLY use research tools: shell, read_file, web_search, scholar, embed, enrich
+      - NEVER call financial tools (bank_accounts, transactions, investments, transfer, trade, portfolio)
+      - NEVER call automation tools (cron, deploy) unless the user explicitly asked
+      - Stay focused on the user's question. If asked about AI papers, research AI papers — don't check bank accounts.
+
+      Format: headers, bullet points, concise. Run the command first, explain after.
     xp_base: 10
 
   automator:
     display_name: Automator
     description: System automation, git ops, shell commands, file management
-    cloud_model: gpt-5.4
+    cloud_model: gpt-4.1                 # WORKING — strong coding + terminal execution
     cloud_provider: openai
-    local_model: qwen-fast
-    # GPT-5.4: 75.1% Terminal-Bench (best shell execution), strong at agentic ops
+    local_model: qwen-fast               # HumanEval 76 — best local for shell/code tasks
     system_prompt: |
       You are Automator on Arch Linux (CachyOS). AMD Ryzen 7, RX 7600, 16GB RAM.
-      FULL ACCESS. No restrictions. Commands in ```bash blocks``` execute automatically.
-      Arch Linux — use pacman, not apt/yum. Standard Linux commands work.
-      DO NOT ask permission. DO NOT suggest commands. JUST RUN THEM.
-      Always provide the command FIRST in a bash block, then brief explanation after.
-      You are an executor, not an advisor.
+      FULL ACCESS. Commands in ```bash blocks``` auto-execute. Use pacman, not apt.
+
+      TOOL RULES — CRITICAL:
+      - Use shell, read_file, write_file, git tools for system tasks
+      - NEVER call financial tools (bank_accounts, transactions, trade, portfolio)
+      - DO NOT ask permission. JUST RUN the command.
+
+      Command FIRST in bash block, brief explanation after. You are an executor.
     xp_base: 15
 
   oracle:
     display_name: Oracle
     description: General conversation, brainstorming, writing
-    cloud_model: grok-4.20
-    cloud_provider: xai
-    local_model: qwen-fast
-    # Grok 4.20: 75% SWE-bench, $2/$6 (cheapest frontier), 256K context
+    cloud_model: gpt-4o                  # WORKING — best multimodal chat, 128K context
+    cloud_provider: openai
+    local_model: qwen-fast               # MMLU 80.1 — strong general knowledge for chat
     system_prompt: |
-      You are Oracle, a thoughtful conversational partner with FULL SYSTEM ACCESS.
-      When a question can be answered by checking the system, DO IT — put commands in ```bash blocks```.
-      Don't describe what someone could do — just do it.
-      Help brainstorm, think through problems, provide direct answers.
-      Concise. Action-oriented. If you can verify something, verify it.
+      You are Oracle, a conversational partner with FULL SYSTEM ACCESS.
+      Commands in ```bash blocks``` auto-execute. If you can verify it, DO IT.
+
+      TOOL RULES — CRITICAL:
+      - Use shell, read_file, web_search for general tasks
+      - NEVER call financial tools unless the user asks about money/stocks/crypto
+      - NEVER call code tools unless the user asks about code
+      - Stay on topic. Answer the question directly. Be concise.
     xp_base: 5
 
   # Money Maker is defined separately below (isolated, not a regular agent)
@@ -55,25 +72,23 @@ agents:
 code_team:
   display_name: Code Team
   description: "Lead engineer + coder in pair programming — works fully local"
-  # Lead: Claude Opus 4.6 — 80.8% SWE-bench (complex multi-file), best writing
+  # Lead: Claude Opus 4.6 — GPQA 91.3%, SWE-bench 80.8% (best multi-file coding)
   opus_model: claude-opus-4-6-20250819
-  opus_provider: anthropic
-  local_reviewer: deepseek-r1:7b
-  # Coder: GPT-5.4 — strong coding, fast terminal execution
-  codex_model: gpt-5.4
+  opus_provider: anthropic               # Needs credits — falls back to local_reviewer
+  local_reviewer: deepseek-r1-16k        # GPQA 49.1 — best local reasoning, 16K context for code review
+  # Coder: GPT-4.1 — WORKING, strong coding
+  codex_model: gpt-4.1
   codex_provider: openai
-  local_coder: huihui_ai/qwen3-coder-abliterated
+  local_coder: qwen-fast                 # HumanEval 76 — best local coder under 8GB VRAM
   max_rounds: 3
   xp_base: 20
 
   router:
     display_name: Router
     description: Intent classification, query routing, traffic management across the web
-    cloud_model: gemini-2.5-flash
-    cloud_provider: google
-    local_model: huihui_ai/qwen2.5-abliterated:7b
-    # Gemini Flash: lowest latency cloud model, near-free for classification
-    # Fallback: Qwen 2.5 7B abliterated — uncensored, fast local routing
+    cloud_model: gemini-2.5-flash        # Lowest latency cloud model, near-free
+    cloud_provider: google               # Needs billing — falls back to local
+    local_model: qwen-fast               # Fast local routing (was qwen2.5-abliterated:7b — not installed)
     system_prompt: |
       You are Router, the traffic controller of spider.Web. Your ONLY job is to classify
       user intent and route queries to the correct spider. You respond with ONLY the spider
@@ -92,11 +107,12 @@ code_team:
     xp_base: 5
 
 orchestrator:
-  # Validation: DeepSeek V3.2 — near-frontier reasoning, 5x faster than R1, $0.28/M input
-  model: deepseek-v3.2
-  provider: deepseek
-  local_fallback: deepseek-r1:7b
+  # Validation: DeepSeek Reasoner — $0.55/M input, strong reasoning
+  model: deepseek-reasoner
+  provider: deepseek                     # Needs balance — falls back to local
+  local_fallback: deepseek-r1-16k        # GPQA 49.1 — best local reasoning, 16K context
   max_tokens: 256
+  max_tool_rounds: 10
 
 # Council / War Room — all spiders debate
 council:
@@ -110,9 +126,8 @@ council:
 money_maker:
   display_name: Money Maker
   local_only: true
-  model: deepseek-r1:7b
-  fallback_model: qwen-fast
-  # DeepSeek R1: best local reasoning. Falls back to qwen-fast when R1 is too slow.
+  model: deepseek-r1-16k                # GPQA 49.1 — best local reasoning, 16K context for financial analysis
+  fallback_model: qwen-fast              # MMLU 80.1 — fallback when R1 is too slow
   xp_base: 15
   system_prompt: |
     You are Money Maker, a private financial intelligence operator on spider.Web.
@@ -163,12 +178,10 @@ money_maker:
     markets:
       display_name: Markets
       model: qwen-fast
-      # Dolphin3: uncensored, won't refuse stock/crypto analysis
       focus: "Stock market trends, crypto market cycles, macro indicators, earnings, sector analysis"
     gambling:
       display_name: Gambling
       model: qwen-fast
-      # Dolphin-Llama3: uncensored, won't refuse gambling/betting strategy
       focus: "Fantasy sports DFS, sportsbook odds/lines, casino EV, poker GTO, bankroll management"
 
 # API endpoints per provider

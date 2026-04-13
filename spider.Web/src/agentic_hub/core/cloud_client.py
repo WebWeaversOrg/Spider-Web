@@ -147,13 +147,12 @@ class AnthropicClient:
                     call_id=block.id,
                 ))
 
-        # Include thinking in response if present
         text = "\n".join(text_parts)
-        if thinking_parts and not text:
-            text = "\n".join(thinking_parts)
+        thinking_text = "\n".join(thinking_parts)
 
         return LLMResponse(
             text=text,
+            thinking=thinking_text,
             tool_calls=tool_calls,
             tokens_in=resp.usage.input_tokens if resp.usage else 0,
             tokens_out=resp.usage.output_tokens if resp.usage else 0,

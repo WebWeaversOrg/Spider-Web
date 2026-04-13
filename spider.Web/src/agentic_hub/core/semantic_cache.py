@@ -18,7 +18,7 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_THRESHOLD = 0.92
+DEFAULT_THRESHOLD = 0.88  # Lowered from 0.92 to increase cache hit rate (fewer model loads)
 DEFAULT_TTL = 86400  # 24 hours
 MAX_ENTRIES = 1000
 

@@ -84,7 +84,7 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:2px
 .tb-stat .tb-val.mm-status{color:var(--green);font-size:0.85rem}
 
 /* === BACKBONE (Full-screen command center — dark network topology) === */
-#v-bridge.active{display:grid;grid-template-columns:160px 1fr;grid-template-rows:1fr 100px;height:calc(100vh - 76px);overflow:hidden}
+#v-bridge.active{display:grid;grid-template-columns:160px 1fr;grid-template-rows:1fr;height:calc(100vh - 76px);overflow:hidden}
 /* HUD hidden in Bridge view — Commander PDA replaces it */
 #v-bridge .hud{display:none !important}
 
@@ -124,16 +124,27 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:2px
 .room-card .rc-btn{flex:1;padding:0.25rem;font-size:0.5rem;background:none;border:1px solid var(--border);color:var(--dim);cursor:pointer;font-family:var(--font-heading);letter-spacing:1px;text-transform:uppercase;transition:all 0.2s}
 .room-card .rc-btn:hover{border-color:var(--red);color:var(--bone)}
 
-/* === BOTTOM ZONE (WEB COMMS + ticker) === */
+/* === BOTTOM ZONE (WEB COMMS — slide-up panel) === */
 .bottom-zone{
-    grid-column:2;grid-row:2;background:rgba(8,8,12,0.98);border-top:2px solid rgba(196,30,58,0.4);
-    display:flex;flex-direction:column;position:relative;z-index:10;min-height:0;
+    position:fixed;bottom:0;left:50%;transform:translateX(-50%) translateY(calc(100% - 34px));
+    width:min(700px,92vw);max-height:40vh;
+    background:rgba(8,8,12,0.98);border:1px solid rgba(196,30,58,0.3);border-bottom:none;
+    border-radius:8px 8px 0 0;
+    display:flex;flex-direction:column;z-index:95;
+    transition:transform 0.3s cubic-bezier(0.4,0,0.2,1);
     background-image:linear-gradient(0deg,rgba(196,30,58,0.03) 0%,transparent 50%);
+    backdrop-filter:blur(12px);
 }
+.bottom-zone.open{transform:translateX(-50%) translateY(0)}
 .bottom-zone::before{content:'';position:absolute;top:-1px;left:0;width:100%;height:1px;background:linear-gradient(90deg,transparent,var(--red),transparent)}
-.wc-header{display:flex;align-items:center;justify-content:space-between;padding:0.3rem 0.8rem;border-bottom:1px solid rgba(255,255,255,0.03)}
+.bottom-zone:not(.open).wc-unread .wc-header{border-top:2px solid var(--red);box-shadow:0 -4px 12px rgba(196,30,58,0.2)}
+.bottom-zone:not(.open).wc-unread .wc-title{animation:unreadPulse 2s ease infinite}
+.wc-header{display:flex;align-items:center;justify-content:space-between;padding:0.3rem 0.8rem;border-bottom:1px solid rgba(255,255,255,0.03);cursor:pointer;min-height:34px;box-sizing:border-box;flex-shrink:0;border-radius:8px 8px 0 0;border-top:2px solid rgba(196,30,58,0.4)}
+.wc-header:hover{background:rgba(196,30,58,0.06);border-top-color:var(--red)}
 .wc-header .wc-title{font-family:var(--font-heading);font-size:0.55rem;letter-spacing:2px;text-transform:uppercase;color:var(--dim)}
 .wc-header .wc-count{font-size:0.5rem;color:var(--teal)}
+.wc-header .wc-chevron{color:var(--dim);font-size:0.7rem;transition:transform 0.3s;margin-left:0.5rem}
+.bottom-zone.open .wc-chevron{transform:rotate(180deg)}
 .wc-feed{flex:1;overflow-y:auto;padding:0.3rem 0.6rem;font-size:0.55rem;font-family:var(--font-code);background:repeating-linear-gradient(0deg,transparent,transparent 14px,rgba(196,30,58,0.02) 14px,rgba(196,30,58,0.02) 15px)}
 .wc-feed::-webkit-scrollbar{width:2px}
 .wc-feed::-webkit-scrollbar-thumb{background:var(--red-dim)}
@@ -447,6 +458,15 @@ body.mm-mode .mm-exit{display:block}
 @keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 .msg.user{align-self:flex-end;background:rgba(196,30,58,0.05);border:1px solid var(--red-dim);border-right:2px solid var(--red);border-left:none;border-radius:4px 2px 2px 4px}
 .msg.assistant{align-self:flex-start;background:rgba(255,255,255,0.01);border:1px solid var(--border2);border-left:2px solid var(--dim2);border-radius:2px 4px 4px 2px}
+/* Thinking block — collapsible reasoning */
+.think-block{margin:0.4rem 0;border:1px solid rgba(245,158,11,0.15);border-radius:3px;background:rgba(245,158,11,0.02);font-size:var(--font-size-xs)}
+.think-block summary{cursor:pointer;padding:0.3rem 0.5rem;color:var(--amber);font-family:var(--font-heading);font-size:0.6rem;letter-spacing:1px;user-select:none}
+.think-block summary:hover{background:rgba(245,158,11,0.05)}
+.think-block[open] summary{border-bottom:1px solid rgba(245,158,11,0.1)}
+.think-content{margin:0;padding:0.5rem;color:var(--dim);font-size:0.6rem;line-height:1.5;white-space:pre-wrap;word-break:break-word;max-height:300px;overflow-y:auto;font-family:var(--font-code)}
+.think-content::-webkit-scrollbar{width:2px}.think-content::-webkit-scrollbar-thumb{background:rgba(245,158,11,0.2)}
+.think-expand{background:none;border:1px solid rgba(245,158,11,0.2);color:var(--amber);padding:0.2rem 0.5rem;font-size:0.5rem;cursor:pointer;margin:0.3rem 0.5rem;border-radius:2px;font-family:var(--font-heading);letter-spacing:1px}
+.think-expand:hover{background:rgba(245,158,11,0.08);border-color:var(--amber)}
 .msg .tag{font-size:0.5rem;text-transform:uppercase;letter-spacing:2px;margin-bottom:0.25rem;font-weight:700;font-family:'Space Grotesk'}
 .tag.scholar{color:var(--teal)}.tag.oracle{color:var(--purple)}.tag.automator{color:var(--amber)}.tag.code_team{color:var(--red)}.tag.opus{color:var(--red)}.tag.system{color:var(--dim)}
 .msg pre{background:rgba(0,0,0,0.4);padding:0.5rem 0.7rem;border-radius:2px;overflow-x:auto;margin:0.4rem 0;font-size:0.72rem;border-left:2px solid var(--red)}
@@ -750,9 +770,9 @@ body.mm-mode .mm-exit{display:block}
         <div class="ship-name" style="position:absolute;bottom:4px;left:50%;transform:translateX(-50%);font-size:0.5rem;color:var(--dim);z-index:3;letter-spacing:2px;font-family:var(--font-heading)">🕸 <b>spider.Web</b> // サイバークローラー</div>
     </div>
 
-    <!-- WEB COMMS (bottom zone) -->
+    <!-- WEB COMMS (slide-up panel) -->
     <div class="bottom-zone" id="bottom-zone">
-        <div class="wc-header"><span class="wc-title">🕸 Web Comms</span><span class="wc-count" id="wc-count">0 active</span></div>
+        <div class="wc-header" onclick="toggleWebComms()"><span class="wc-title">🕸 Web Comms</span><span class="wc-count" id="wc-count">0 active</span><span class="wc-chevron">▲</span></div>
         <div class="wc-feed" id="wc-feed"></div>
         <div class="wc-input">
             <input id="wc-in" placeholder="Message your spiders..." onkeydown="if(event.key==='Enter')wcSend()"/>
@@ -1283,6 +1303,40 @@ body.mm-mode .mm-exit{display:block}
 
 <script>
 const A='';let sid=null;
+
+// ── Auth Token ──────────────────────────────────────────
+let _authToken=localStorage.getItem('spider_auth_token')||'';
+function authHeaders(){return _authToken?{'Authorization':'Bearer '+_authToken}:{}}
+function authFetch(url,opts={}){
+    opts.headers={...(opts.headers||{}),...authHeaders()};
+    return fetch(url,opts).then(r=>{
+        if(r.status===401){_authToken='';localStorage.removeItem('spider_auth_token');showAuthPrompt();throw new Error('Unauthorized')}
+        return r;
+    });
+}
+function showAuthPrompt(){
+    let ov=document.getElementById('auth-overlay');
+    if(ov){ov.style.display='flex';return}
+    ov=document.createElement('div');ov.id='auth-overlay';
+    ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,0.95);display:flex;align-items:center;justify-content:center;z-index:9999;font-family:"Space Grotesk",sans-serif';
+    const box=document.createElement('div');box.style.cssText='text-align:center;max-width:400px';
+    const title=document.createElement('div');title.style.cssText='font-size:2rem;color:#c41e3a;margin-bottom:1rem';title.textContent='🕸 spider.Web';
+    const desc=document.createElement('div');desc.style.cssText='color:#e8e0d4;margin-bottom:1.5rem;font-size:0.85rem';desc.textContent='Enter the auth token from the server console';
+    const inp=document.createElement('input');inp.id='auth-input';inp.type='text';inp.placeholder='Paste token here';inp.autofocus=true;
+    inp.style.cssText='width:100%;padding:0.7rem;background:#111;border:1px solid #c41e3a33;color:#e8e0d4;font-family:"JetBrains Mono",monospace;font-size:0.8rem;border-radius:4px;outline:none';
+    const btn=document.createElement('button');btn.textContent='CONNECT';btn.onclick=submitAuth;
+    btn.style.cssText='margin-top:1rem;padding:0.5rem 2rem;background:#c41e3a;color:#fff;border:none;cursor:pointer;font-family:"Space Grotesk";font-size:0.8rem;border-radius:4px;letter-spacing:1px';
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter')submitAuth()});
+    box.appendChild(title);box.appendChild(desc);box.appendChild(inp);box.appendChild(btn);
+    ov.appendChild(box);document.body.appendChild(ov);
+}
+function submitAuth(){
+    const inp=document.getElementById('auth-input');if(!inp)return;
+    _authToken=inp.value.trim();
+    if(_authToken){localStorage.setItem('spider_auth_token',_authToken);document.getElementById('auth-overlay').style.display='none';loadStats();loadAgents();checkSleepingSpiders()}
+}
+// Check auth on load
+fetch(A+'/api/config',{headers:authHeaders()}).then(r=>{if(r.status===401)showAuthPrompt()}).catch(()=>{});
 const RANKS=[[0,'見習い — Apprentice'],[5,'糸紡ぎ — Thread Spinner'],[10,'織り手 — Weaver'],[25,'絹職人 — Silk Artisan'],[50,'蜘蛛王 — Arachnid Lord'],[100,'蜘蛛神 — Spider God']];
 function rank(l){let r=RANKS[0][1];for(const[v,n]of RANKS)if(l>=v)r=n;return r}
 
@@ -2038,9 +2092,9 @@ function drawRoom(id,x,y,w,h){
         _ctx.fillStyle='#222';_ctx.beginPath();_ctx.arc(dotX,dotY,2.5,0,Math.PI*2);_ctx.fill();
     }
 
-    // Spider character — centered, scales with room
-    const spiderScale=Math.min(w,h)/(small?6:5);
-    const sx=x+w*0.35,sy=y+h*(small?0.5:0.52);
+    // Spider character — BIG, room-filling, the visual centerpiece
+    const spiderScale=Math.min(w,h)/(small?4:2.8);
+    const sx=x+w*0.38,sy=y+h*(small?0.5:0.55);
     _ctx.save();
     try{drawSpider(sx,sy,color,id,isActive,spiderScale)}catch(e){}
     _ctx.restore();
@@ -2229,8 +2283,8 @@ function getSpiderSprite(id,color,size){
 }
 
 function drawSpider(x,y,color,id,isActive,scale){
-    scale=scale||10;
-    const s=Math.max(14,Math.min(scale,42));
+    scale=scale||30;
+    const s=Math.max(22,Math.min(scale,80));
     const phase=_animFrame*0.04;
     const twitch=isActive?Math.sin(phase*7)*s*0.02:0; // nervous twitch
     const legSwing=isActive?Math.sin(phase*5)*s*0.35:Math.sin(phase)*s*0.06;
@@ -2674,7 +2728,19 @@ function infoRoom(){
     card.appendChild(btns);ov.appendChild(card);ov.style.display='flex';
 }
 
-// ===== WEB COMMS (bottom zone) =====
+// ===== WEB COMMS (slide-up panel) =====
+function toggleWebComms(){
+    const bz=document.getElementById('bottom-zone');
+    if(!bz)return;
+    bz.classList.toggle('open');
+    if(bz.classList.contains('open'))bz.classList.remove('wc-unread');
+}
+// Collapse on click outside
+document.addEventListener('click',function(e){
+    const bz=document.getElementById('bottom-zone');
+    if(!bz||!bz.classList.contains('open'))return;
+    if(!bz.contains(e.target)){bz.classList.remove('open');}
+});
 function addWebComm(spider,text){
     const feed=document.getElementById('wc-feed');if(!feed)return;
     const msg=document.createElement('div');
@@ -2688,8 +2754,10 @@ function addWebComm(spider,text){
     msg.appendChild(timeSpan);msg.appendChild(nameSpan);msg.appendChild(textSpan);
     feed.appendChild(msg);
     feed.scrollTop=feed.scrollHeight;
-    // Keep max 50 messages
     while(feed.children.length>50)feed.removeChild(feed.firstChild);
+    // Unread glow when collapsed
+    const bz=document.getElementById('bottom-zone');
+    if(bz&&!bz.classList.contains('open'))bz.classList.add('wc-unread');
 }
 
 async function wcSend(){
@@ -2703,7 +2771,8 @@ async function wcSend(){
         const url=new URL(base+'/api/chat/stream');
         url.searchParams.set('message',msg);
         if(_wcSessionId)url.searchParams.set('session_id',_wcSessionId);
-        const resp=await fetch(url);
+        if(_authToken)url.searchParams.set('token',_authToken);
+        const resp=await authFetch(url);
         const reader=resp.body.getReader();
         const decoder=new TextDecoder();
         let buf='',curEvent='',reply='',agent='';
@@ -2753,14 +2822,26 @@ function addTickerItem(icon,text){
     }
 }
 
-// Team panel toggle
+// Team panel toggle — slides up from bottom, collapses on outside click
 function toggleTeamPanel(){
     const panel=document.getElementById('team-panel');
-    const btn=document.getElementById('team-btn');
     panel.classList.toggle('open');
-    btn.classList.toggle('active');
+    if(panel.classList.contains('open'))panel.classList.remove('has-unread');
+    const btn=document.getElementById('team-btn');
+    if(btn)btn.classList.toggle('active',panel.classList.contains('open'));
     localStorage.setItem('sw-team-panel',panel.classList.contains('open')?'1':'0');
 }
+// Collapse on click outside
+document.addEventListener('click',function(e){
+    const panel=document.getElementById('team-panel');
+    if(!panel||!panel.classList.contains('open'))return;
+    if(!panel.contains(e.target)&&(!document.getElementById('team-btn')||!document.getElementById('team-btn').contains(e.target))){
+        panel.classList.remove('open');
+        const btn=document.getElementById('team-btn');
+        if(btn)btn.classList.remove('active');
+        localStorage.setItem('sw-team-panel','0');
+    }
+});
 function addTeamMsg(spider, text){
     const feed=document.getElementById('tp-feed');
     if(!feed)return;
@@ -2769,11 +2850,15 @@ function addTeamMsg(spider, text){
         money_maker:'Money Maker'};
     const msg=document.createElement('div');
     msg.className='tp-msg spider-'+spider;
-    msg.innerHTML=`<div class="tp-name">${NAMES[spider]||spider}</div><div class="tp-text">${text}</div>`;
+    const nameEl=document.createElement('div');nameEl.className='tp-name';nameEl.textContent=NAMES[spider]||spider;
+    const textEl=document.createElement('div');textEl.className='tp-text';textEl.textContent=text;
+    msg.appendChild(nameEl);msg.appendChild(textEl);
     feed.appendChild(msg);
     feed.scrollTop=feed.scrollHeight;
-    // Keep last 50 messages
     while(feed.children.length>50)feed.removeChild(feed.firstChild);
+    // Unread glow when collapsed
+    const panel=document.getElementById('team-panel');
+    if(panel&&!panel.classList.contains('open'))panel.classList.add('has-unread');
 }
 // Team panel tab switching
 function switchTeamTab(tab){
@@ -2799,11 +2884,7 @@ function addTerminalLine(spider, cmd, output, isError){
     while(term.children.length>100)term.removeChild(term.firstChild);
 }
 
-// Restore team panel state — but NOT in Bridge view (WEB COMMS replaces it)
-if(localStorage.getItem('sw-team-panel')==='1' && currentView!=='bridge'){
-    document.getElementById('team-panel')?.classList.add('open');
-    document.getElementById('team-btn')?.classList.add('active');
-}
+// Team panel always starts collapsed — click the bottom tab to open
 
 // Spider bubble updates on ship
 function updateSpiderBubble(spider, text){
@@ -2855,7 +2936,7 @@ function updateSpiderBubble(spider, text){
 let prevXP=0;
 async function loadStats(flash){
     try{
-        const[sr,ar]=await Promise.all([fetch(`${A}/api/game/stats`),fetch(`${A}/api/game/achievements`)]);
+        const[sr,ar]=await Promise.all([authFetch(`${A}/api/game/stats`),authFetch(`${A}/api/game/achievements`)]);
         const s=await sr.json();
         const achs=(await ar.json()).achievements;
         const p=s.next_level_total_xp>0?(s.xp_progress_in_level/(s.xp_progress_in_level+s.xp_to_next_level))*100:0;
@@ -2893,13 +2974,13 @@ async function loadStats(flash){
 }
 
 // Agents
-async function loadAgents(){try{const r=await fetch(`${A}/api/agents`);const d=await r.json();let gm='';try{const s=await(await fetch(`${A}/api/agents/status`)).json();gm=s.gpu?.tracked_model||''}catch(e){}['scholar','automator','oracle','money_maker'].forEach(n=>{const a=d.agents.find(x=>x.name===n);if(!a)return;const el=document.getElementById('rm-'+n);if(el)el.textContent=a.local_model;const pp=document.getElementById('rp-'+n);const act=gm&&a.local_model===gm;if(pp)pp.innerHTML=act?'<div class="pip on"></div><div class="pip on"></div><div class="pip on"></div>':'<div class="pip"></div><div class="pip"></div><div class="pip"></div>';const rm=document.getElementById('room-'+n);if(rm)rm.classList.toggle('active',act);const cr=document.getElementById('crew-'+n);if(cr){cr.classList.toggle('working',act);cr.classList.toggle('idle',!act)}})}catch(e){}}
+async function loadAgents(){try{const r=await authFetch(`${A}/api/agents`);const d=await r.json();let gm='';try{const s=await(await authFetch(`${A}/api/agents/status`)).json();gm=s.gpu?.tracked_model||''}catch(e){}['scholar','automator','oracle','money_maker'].forEach(n=>{const a=d.agents.find(x=>x.name===n);if(!a)return;const el=document.getElementById('rm-'+n);if(el)el.textContent=a.local_model;const pp=document.getElementById('rp-'+n);const act=gm&&a.local_model===gm;if(pp)pp.innerHTML=act?'<div class="pip on"></div><div class="pip on"></div><div class="pip on"></div>':'<div class="pip"></div><div class="pip"></div><div class="pip"></div>';const rm=document.getElementById('room-'+n);if(rm)rm.classList.toggle('active',act);const cr=document.getElementById('crew-'+n);if(cr){cr.classList.toggle('working',act);cr.classList.toggle('idle',!act)}})}catch(e){}}
 
 // Models
-async function loadModels(){try{const r=await fetch(`${A}/api/models`);const d=await r.json();document.getElementById('m-tbody').innerHTML=d.models.map(m=>{const gb=(m.size/1073741824).toFixed(1);const dt=m.details||{};return`<tr><td class="m-name">${m.name}</td><td>${gb} GB</td><td style="color:var(--dim)">${dt.family||'—'}</td><td style="color:var(--dim)">${dt.parameter_size||'—'}</td><td class="m-asgn">${m.assigned_to||'—'}</td><td><button class="m-btn" onclick="openM('${m.name}')">Assign</button></td></tr>`}).join('')}catch(e){}}
+async function loadModels(){try{const r=await authFetch(`${A}/api/models`);const d=await r.json();document.getElementById('m-tbody').innerHTML=d.models.map(m=>{const gb=(m.size/1073741824).toFixed(1);const dt=m.details||{};return`<tr><td class="m-name">${m.name}</td><td>${gb} GB</td><td style="color:var(--dim)">${dt.family||'—'}</td><td style="color:var(--dim)">${dt.parameter_size||'—'}</td><td class="m-asgn">${m.assigned_to||'—'}</td><td><button class="m-btn" onclick="openM('${m.name}')">Assign</button></td></tr>`}).join('')}catch(e){}}
 function openM(n){document.getElementById('asgn-m').value=n;document.getElementById('asgn-modal').classList.add('show')}
 function closeM(){document.getElementById('asgn-modal').classList.remove('show')}
-async function doAsgn(){const m=document.getElementById('asgn-m').value,a=document.getElementById('asgn-a').value;await fetch(`${A}/api/models/assign`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:m,agent:a})});closeM();loadModels();loadAgents()}
+async function doAsgn(){const m=document.getElementById('asgn-m').value,a=document.getElementById('asgn-a').value;await authFetch(`${A}/api/models/assign`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:m,agent:a})});closeM();loadModels();loadAgents()}
 
 // Chat — SSE streaming (only active when chat elements exist — terminal mode has no chat)
 async function send(){
@@ -2918,7 +2999,8 @@ async function send(){
         const params=new URLSearchParams({message:msg});
         if(sid)params.set('session_id',sid);
         if(moneyMakerMode)params.set('force_agent','money_maker');
-        const resp=await fetch(`${A}/api/chat/stream?${params}`);
+        const tokenParam=_authToken?`&token=${encodeURIComponent(_authToken)}`:'';
+        const resp=await authFetch(`${A}/api/chat/stream?${params}${tokenParam}`);
         const reader=resp.body.getReader();
         const decoder=new TextDecoder();
         let buf='',curEvent='';
@@ -2991,7 +3073,42 @@ async function send(){
                     }
                     continue;
                 }
+                if(curEvent==='thinking'){
+                    const thinkText=data.text||'';
+                    if(thinkText.trim()){
+                        const MAX_THINK=2000;
+                        const truncated=thinkText.length>MAX_THINK;
+                        const details=document.createElement('details');
+                        details.className='think-block';
+                        details.open=true; // open while thinking
+                        const summary=document.createElement('summary');
+                        summary.textContent='💭 Thinking... ('+thinkText.length+' chars)';
+                        details.appendChild(summary);
+                        const pre=document.createElement('pre');
+                        pre.className='think-content';
+                        pre.textContent=truncated?thinkText.slice(0,MAX_THINK)+'...':thinkText;
+                        details.appendChild(pre);
+                        if(truncated){
+                            const showMore=document.createElement('button');
+                            showMore.className='think-expand';
+                            showMore.textContent='Show full ('+thinkText.length+' chars)';
+                            showMore.onclick=function(){pre.textContent=thinkText;showMore.remove()};
+                            details.appendChild(showMore);
+                        }
+                        bd.appendChild(details);
+                        // Store ref so we can auto-collapse when response arrives
+                        bd._thinkBlock=details;
+                        scr();
+                    }
+                    continue;
+                }
                 if(curEvent==='token'){
+                    // Auto-collapse thinking when response starts streaming
+                    if(bd._thinkBlock&&bd._thinkBlock.open){
+                        bd._thinkBlock.open=false;
+                        bd._thinkBlock.querySelector('summary').textContent='💭 Thought process (click to expand)';
+                        bd._thinkBlock=null;
+                    }
                     const chunk=data.text||'';
                     if(!sid)sid=data.session_id;
 
@@ -3137,7 +3254,7 @@ function newConvo(){
     if(activeConvo&&el){
         localStorage.setItem('sw-convo-'+activeConvo, el.innerHTML);
     }
-    if(sid)fetch(`${A}/api/chat/${sid}`,{method:'DELETE'}).catch(()=>{});
+    if(sid)authFetch(`${A}/api/chat/${sid}`,{method:'DELETE'}).catch(()=>{});
     activeConvo=null; sid=null;
     if(el)el.innerHTML='<div class="msg assistant"><div class="tag system">いらっしゃいませ</div><div class="msg-body">New conversation. What do you need?</div></div>';
     renderConvoList();
@@ -3216,7 +3333,7 @@ function checkLevelUp(newLevel){
 // ===== FIRST-LAUNCH SETUP =====
 async function checkSetup(){
     try{
-        const r=await fetch(`${A}/api/config`);
+        const r=await authFetch(`${A}/api/config`);
         const d=await r.json();
         if(!d.has_anthropic&&!localStorage.getItem('sw-setup-skipped')){
             document.getElementById('setup-modal').classList.add('show');
@@ -3237,7 +3354,7 @@ async function saveSetup(){
     };
     if(!Object.values(keys).some(v=>v)){closeSetup();return}
     try{
-        await fetch(`${A}/api/config/keys`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(keys)});
+        await authFetch(`${A}/api/config/keys`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(keys)});
         document.getElementById('setup-modal').classList.remove('show');
         checkSleepingSpiders();
         const msgs=document.getElementById('chat-msgs');
@@ -3249,7 +3366,7 @@ async function saveSetup(){
 // ===== PREFERENCES =====
 async function loadPrefs(){
     try{
-        const r=await fetch(`${A}/api/preferences`);
+        const r=await authFetch(`${A}/api/preferences`);
         const p=await r.json();
         document.getElementById('pref-username').value=p.username||'';
         document.getElementById('pref-language').value=p.preferred_language||'Python';
@@ -3289,7 +3406,7 @@ async function savePrefs(){
         coder_model:document.getElementById('pref-m-coder').value,
     };
     try{
-        await fetch(`${A}/api/preferences`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
+        await authFetch(`${A}/api/preferences`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});
         // Flash save confirmation
         const btn=document.querySelector('#v-settings .btn-p');
         btn.textContent='✓ Saved';setTimeout(()=>btn.textContent='Save Settings',1500);
@@ -3457,7 +3574,7 @@ function previewFontSize(val){
 // Sleeping spiders — check cloud API key status
 async function checkSleepingSpiders(){
     try{
-        const r=await fetch(`${A}/api/config`);
+        const r=await authFetch(`${A}/api/config`);
         const d=await r.json();
         const CLOUD_ROOMS={
             'room-cockpit':'anthropic','room-code_team':'anthropic',
@@ -4285,7 +4402,7 @@ function loadVault(){
 }
 async function loadVaultHUD(){
     try{
-        const r=await fetch(`${A}/api/metrics`);
+        const r=await authFetch(`${A}/api/metrics`);
         const m=await r.json();
         const rev=document.getElementById('vh-revenue');
         if(rev)rev.textContent='$'+m.revenue.toLocaleString('en-US',{minimumFractionDigits:2});
@@ -4334,7 +4451,7 @@ async function loadVaultHUD(){
 async function loadVaultMetrics(){ await loadVaultHUD(); }
 async function connectPlaid(){
     try{
-        const r=await fetch(`${A}/api/plaid/link-token`,{method:'POST'});
+        const r=await authFetch(`${A}/api/plaid/link-token`,{method:'POST'});
         const d=await r.json();
         if(d.link_token){
             alert('Plaid Link token: '+d.link_token.substring(0,20)+'... (Plaid Link widget integration needed)');
@@ -4607,7 +4724,7 @@ async function wfSave(){
     const dag=wfToDAG();
     const name=prompt('Workflow name:',dag.name);if(!name)return;
     dag.name=name;WF.dagName=name;
-    const res=await fetch('/api/dag',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(dag)});
+    const res=await authFetch('/api/dag',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(dag)});
     const data=await res.json();
     if(data.status==='ok'){showToast('Workflow saved: '+name);wfLoadList()}
     else showToast('Error: '+(data.errors||data.message),'error');
@@ -4649,7 +4766,7 @@ function wfZoomFit(){
 
 async function wfLoadList(){
     try{
-        const res=await fetch('/api/dag');const data=await res.json();
+        const res=await authFetch('/api/dag');const data=await res.json();
         const list=document.getElementById('wf-dag-list');
         if(!list)return;
         list.innerHTML='';
@@ -4679,7 +4796,7 @@ let _warRoomActive=false;
 
 async function pollSpiderActivity(){
     try{
-        const r=await fetch(`${A}/api/spiders/activity`);
+        const r=await authFetch(`${A}/api/spiders/activity`);
         const d=await r.json();
         if(!d.spiders)return;
 
@@ -4793,7 +4910,7 @@ function setSpeed(s){
 
 async function pollMetrics(){
     try{
-        const r=await fetch(`${A}/api/metrics`);
+        const r=await authFetch(`${A}/api/metrics`);
         const m=await r.json();
         // Bridge stats
         const sp=document.getElementById('tb-spiders');
@@ -4836,9 +4953,9 @@ function showCommander(){
 
     // Fetch all data in parallel
     Promise.all([
-        fetch(`${A}/api/game/stats`).then(r=>r.json()).catch(()=>({})),
-        fetch(`${A}/api/spiders/activity`).then(r=>r.json()).catch(()=>({})),
-        fetch(`${A}/api/metrics`).then(r=>r.json()).catch(()=>({})),
+        authFetch(`${A}/api/game/stats`).then(r=>r.json()).catch(()=>({})),
+        authFetch(`${A}/api/spiders/activity`).then(r=>r.json()).catch(()=>({})),
+        authFetch(`${A}/api/metrics`).then(r=>r.json()).catch(()=>({})),
     ]).then(([s,activity,metrics])=>{
         // Level + XP
         const lv=document.getElementById('cmd-lv');if(lv)lv.textContent='LV.'+(s.level||0);
@@ -5017,7 +5134,7 @@ function treasuryTab(tab){
 
 // Load Treasury data
 function loadTreasury(){
-    fetch(`${A}/api/metrics`).then(r=>r.json()).then(m=>{
+    authFetch(`${A}/api/metrics`).then(r=>r.json()).then(m=>{
         const rev=document.getElementById('tr-revenue');if(rev)rev.textContent='$'+m.revenue.toLocaleString('en-US',{minimumFractionDigits:2});
         const costs=document.getElementById('tr-costs');if(costs)costs.textContent='$268.00';
         const trades=document.getElementById('tr-trades');if(trades)trades.textContent=m.trades;

@@ -63,7 +63,7 @@ def _launch_spider_web():
         # Start server in background
         subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "agentic_hub.main:app",
-             "--host", "0.0.0.0", "--port", "8420"],
+             "--host", "127.0.0.1", "--port", "8420"],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             start_new_session=True,
@@ -145,7 +145,7 @@ def index_command(
 
 @app.command("serve")
 def serve(
-    host: str = typer.Option("0.0.0.0", help="Host to bind to"),
+    host: str = typer.Option("127.0.0.1", help="Host to bind to (use 0.0.0.0 for LAN access)"),
     port: int = typer.Option(8420, help="Port to listen on"),
     reload: bool = typer.Option(False, help="Enable auto-reload for development"),
 ):

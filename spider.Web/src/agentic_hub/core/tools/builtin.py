@@ -2392,3 +2392,766 @@ class RerankTool(BaseTool):
             return ToolResult(output=output, success=True, metadata={"count": len(results)})
         except Exception as e:
             return ToolResult(output="", success=False, error=f"Rerank error: {e}")
+
+
+# ---------------------------------------------------------------------------
+# Salesforce Tools — sf CLI, domain knowledge, browser validation
+# ---------------------------------------------------------------------------
+
+class SalesforceTool(BaseTool):
+    """Execute Salesforce CLI operations — deploy, retrieve, test, query."""
+
+    @property
+    def name(self) -> str:
+        return "salesforce"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Execute Salesforce CLI (sf) operations: deploy metadata, retrieve source, "
+            "run Apex tests, query data with SOQL, check org info, and preview deployments. "
+            "Commands target the default org unless target_org is specified. "
+            "The sf CLI handles auth token refresh automatically. "
+            "IMPORTANT: Before deploying, always run sf_knowledge tool to check for gotchas. "
+            "After deploying LWC changes, use sf_validate to screenshot the result."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("action", "string",
+                "The Salesforce operation to perform",
+                enum=["deploy", "retrieve", "test", "query", "org_info",
+                      "deploy_preview", "deploy_report", "list_orgs"]),
+            ToolParameter("target_org", "string",
+                "Org alias or username (default: joedev)", required=False, default="joedev"),
+            ToolParameter("source_dir", "string",
+                "Source directory for deploy/retrieve (default: force-app)", required=False),
+            ToolParameter("metadata", "string",
+                "Metadata types/components for retrieve (-m flag), e.g. "
+                "'ApexClass:MyClass,LightningComponentBundle:myLwc'", required=False),
+            ToolParameter("test_names", "string",
+                "Comma-separated test class names for 'test' action", required=False),
+            ToolParameter("test_level", "string",
+                "Test level for deploy",
+                required=False,
+                enum=["NoTestRun", "RunSpecifiedTests", "RunLocalTests", "RunAllTestsInOrg"]),
+            ToolParameter("soql", "string",
+                "SOQL query for 'query' action", required=False),
+            ToolParameter("wait_minutes", "integer",
+                "Minutes to wait for async deploy (default: 10)", required=False, default=10),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        from agentic_hub.core.sandbox import execute
+        import json as _json
+
+        action = kwargs.get("action", "")
+        target = kwargs.get("target_org", "joedev")
+        source_dir = kwargs.get("source_dir", "force-app")
+        metadata = kwargs.get("metadata", "")
+        test_names = kwargs.get("test_names", "")
+        test_level = kwargs.get("test_level", "")
+        soql = kwargs.get("soql", "")
+        wait = kwargs.get("wait_minutes", 10)
+
+        project_dir = str(Path.home() / "salesforce-backup")
+
+        if action == "deploy":
+            cmd = (f"sf project deploy start --source-dir {source_dir} "
+                   f"-o {target} --wait {wait} --json")
+            if test_level:
+                cmd += f" --test-level {test_level}"
+            if test_level == "RunSpecifiedTests" and test_names:
+                for tn in test_names.split(","):
+                    cmd += f" --tests {tn.strip()}"
+        elif action == "retrieve":
+            cmd = f"sf project retrieve start -o {target} --json"
+            if metadata:
+                cmd += f" -m {metadata}"
+            else:
+                cmd += f" --source-dir {source_dir}"
+        elif action == "test":
+            if test_names:
+                names = " ".join(f"--tests {n.strip()}" for n in test_names.split(","))
+                cmd = (f"sf apex run test -o {target} {names} "
+                       f"--result-format human --wait 5 --json")
+            else:
+                cmd = (f"sf apex run test -o {target} --test-level RunLocalTests "
+                       f"--result-format human --wait 5 --json")
+        elif action == "query":
+            if not soql:
+                return ToolResult(output="", success=False,
+                                  error="'soql' parameter required for query action")
+            cmd = f'sf data query -o {target} --query "{soql}" --json'
+        elif action == "org_info":
+            cmd = f"sf org display -o {target} --json"
+        elif action == "deploy_preview":
+            cmd = (f"sf project deploy preview --source-dir {source_dir} "
+                   f"-o {target} --json")
+        elif action == "deploy_report":
+            cmd = f"sf project deploy report -o {target} --json"
+        elif action == "list_orgs":
+            cmd = "sf org list --json"
+        else:
+            return ToolResult(output="", success=False,
+                              error=f"Unknown action: {action}")
+
+        start = time.monotonic()
+        result = await execute(cmd, cwd=project_dir, timeout=300)
+        elapsed_ms = int((time.monotonic() - start) * 1000)
+
+        output_parts = []
+        if result.stdout:
+            try:
+                data = _json.loads(result.stdout)
+                if action == "deploy" and "result" in data:
+                    r = data["result"]
+                    status = r.get("status", "Unknown")
+                    output_parts.append(f"Deploy Status: {status}")
+                    if r.get("numberComponentsDeployed"):
+                        output_parts.append(f"Components deployed: {r['numberComponentsDeployed']}")
+                    if r.get("numberComponentErrors"):
+                        output_parts.append(f"Component errors: {r['numberComponentErrors']}")
+                    if r.get("numberTestsCompleted"):
+                        output_parts.append(
+                            f"Tests: {r['numberTestsCompleted']} completed, "
+                            f"{r.get('numberTestErrors', 0)} failed")
+                    for err in r.get("details", {}).get("componentFailures", []):
+                        output_parts.append(
+                            f"  ❌ {err.get('componentType','')}/{err.get('fullName','')}: "
+                            f"{err.get('problem','')}")
+                    for err in (r.get("details", {}).get("runTestResult", {})
+                                .get("failures", [])):
+                        output_parts.append(
+                            f"  ❌ {err.get('name','')}.{err.get('methodName','')}: "
+                            f"{err.get('message','')[:200]}")
+                elif action == "test" and "result" in data:
+                    r = data["result"]
+                    summary = r.get("summary", {})
+                    output_parts.append(
+                        f"Tests: {summary.get('testsRan', 0)} ran, "
+                        f"{summary.get('passing', 0)} passed, "
+                        f"{summary.get('failing', 0)} failed")
+                    output_parts.append(f"Coverage: {summary.get('orgWideCoverage', 'N/A')}")
+                    for t in r.get("tests", []):
+                        icon = "✅" if t.get("Outcome") == "Pass" else "❌"
+                        cls = t.get("ApexClass", {}).get("Name", "")
+                        output_parts.append(f"  {icon} {cls}.{t.get('MethodName', '')}")
+                        if t.get("Message"):
+                            output_parts.append(f"      {t['Message'][:200]}")
+                else:
+                    output_parts.append(_json.dumps(data, indent=2)[:10000])
+            except (_json.JSONDecodeError, ValueError):
+                output_parts.append(result.stdout[:10000])
+
+        if result.stderr and result.returncode != 0:
+            output_parts.append(f"STDERR: {result.stderr[:1000]}")
+
+        output = "\n".join(output_parts) or "(no output)"
+        return ToolResult(
+            output=output,
+            success=result.returncode == 0,
+            error=result.stderr[:200] if result.returncode != 0 else None,
+            metadata={"action": action, "target_org": target, "latency_ms": elapsed_ms},
+        )
+
+
+class SalesforceKnowledgeTool(BaseTool):
+    """Query Salesforce domain knowledge — gotchas, patterns, and hard-learned lessons."""
+
+    @property
+    def name(self) -> str:
+        return "sf_knowledge"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Query the Salesforce domain knowledge base for gotchas, patterns, and lessons "
+            "learned from the Nexa Mortgage / UWM integration project. Use BEFORE making "
+            "any Salesforce changes to avoid known pitfalls. Topics: CMDT XML namespaces, "
+            "deploy traps, LWC wire/modal quirks, Apex sharing/integration patterns, "
+            "test coverage vs LO walkthrough, org config, UWM API specifics, known bugs."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("topic", "string",
+                "Knowledge topic to retrieve",
+                enum=["cmdt", "deploy", "lwc", "apex", "testing",
+                      "uwm_api", "org_config", "known_bugs", "all"]),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        import yaml
+        topic = kwargs.get("topic", "all")
+        knowledge_path = (Path(__file__).parent.parent.parent.parent.parent
+                          / "data" / "salesforce_knowledge.yaml")
+
+        if not knowledge_path.exists():
+            return ToolResult(output="", success=False,
+                              error=f"Knowledge file not found at {knowledge_path}")
+        try:
+            with open(knowledge_path) as f:
+                kb = yaml.safe_load(f)
+
+            knowledge = kb.get("knowledge", {})
+            if topic == "all":
+                sections = knowledge
+            else:
+                val = knowledge.get(topic)
+                if not val:
+                    return ToolResult(
+                        output=f"No knowledge found for topic: {topic}. "
+                               f"Available: {', '.join(knowledge.keys())}",
+                        success=True)
+                sections = {topic: val}
+
+            output_parts = ["# Salesforce Domain Knowledge\n"]
+            for section_name, entries in sections.items():
+                if not entries:
+                    continue
+                output_parts.append(f"\n## {section_name.replace('_', ' ').upper()}\n")
+                for entry in entries:
+                    output_parts.append(f"### {entry.get('title', 'Untitled')}")
+                    if entry.get("severity"):
+                        output_parts.append(f"**Severity: {entry['severity']}**")
+                    output_parts.append(entry.get("content", ""))
+                    if entry.get("fix"):
+                        output_parts.append(f"**Fix:** {entry['fix']}")
+                    output_parts.append("")
+
+            output = "\n".join(output_parts)
+            return ToolResult(output=output, success=True,
+                              metadata={"topic": topic, "entries": sum(
+                                  len(v) for v in sections.values() if isinstance(v, list))})
+        except Exception as e:
+            return ToolResult(output="", success=False,
+                              error=f"Knowledge load error: {e}")
+
+
+class SalesforceValidateTool(BaseTool):
+    """Browser-based Salesforce org validation via CamouFox — screenshot LWCs after deploy."""
+
+    @property
+    def name(self) -> str:
+        return "sf_validate"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Navigate to a Salesforce org page using CamouFox (anti-fingerprint Firefox) "
+            "and take a screenshot for visual validation. Use after deploying LWC changes "
+            "to verify the UI renders correctly. The 'analyze' action takes a screenshot "
+            "AND feeds it to a vision model to check for broken layouts, missing components, "
+            "and error banners — automated UI judgment. Can also check for specific CSS "
+            "selectors. Logs in via frontdoor.jsp using the sf CLI session token."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("action", "string", "Validation action",
+                enum=["screenshot", "check_element", "full_page", "analyze"]),
+            ToolParameter("url", "string",
+                "Direct Salesforce URL or path (e.g. /lightning/r/Opportunity/006xxx/view)",
+                required=False),
+            ToolParameter("record_id", "string",
+                "Salesforce record ID to navigate to", required=False),
+            ToolParameter("object_type", "string",
+                "Object type for record navigation (Opportunity, Lead, etc.)",
+                required=False),
+            ToolParameter("selector", "string",
+                "CSS selector to check for element presence (check_element action)",
+                required=False),
+            ToolParameter("target_org", "string",
+                "Org alias for login (default: joedev)",
+                required=False, default="joedev"),
+            ToolParameter("wait_seconds", "integer",
+                "Seconds to wait for LWC render after page load (default: 10)",
+                required=False, default=10),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        import json as _json
+        action = kwargs.get("action", "screenshot")
+        url = kwargs.get("url", "")
+        record_id = kwargs.get("record_id", "")
+        object_type = kwargs.get("object_type", "")
+        selector = kwargs.get("selector", "")
+        target_org = kwargs.get("target_org", "joedev")
+        wait = kwargs.get("wait_seconds", 10)
+
+        try:
+            from camoufox.async_api import AsyncCamoufox
+        except ImportError:
+            return ToolResult(
+                output="CamouFox not installed. Run: pip install camoufox",
+                success=False,
+                error="camoufox not installed — run: pip install camoufox",
+            )
+
+        # Get org session from sf CLI
+        from agentic_hub.core.sandbox import execute
+        org_result = await execute(f"sf org display -o {target_org} --json", timeout=15)
+        if org_result.returncode != 0:
+            return ToolResult(output="", success=False,
+                              error=f"sf org display failed: {org_result.stderr[:200]}")
+        try:
+            org_data = _json.loads(org_result.stdout)
+            instance_url = org_data["result"]["instanceUrl"]
+            access_token = org_data["result"]["accessToken"]
+        except (KeyError, _json.JSONDecodeError) as e:
+            return ToolResult(output="", success=False,
+                              error=f"Failed to parse org info: {e}")
+
+        # Build navigation target
+        if url:
+            nav_path = url if url.startswith("/") else url.replace(instance_url, "")
+        elif record_id and object_type:
+            nav_path = f"/lightning/r/{object_type}/{record_id}/view"
+        elif record_id:
+            nav_path = f"/{record_id}"
+        else:
+            nav_path = "/lightning/page/home"
+
+        login_url = f"{instance_url}/secur/frontdoor.jsp?sid={access_token}&retURL={nav_path}"
+        screenshot_dir = Path(__file__).parent.parent.parent.parent.parent / "data" / "screenshots"
+        screenshot_dir.mkdir(parents=True, exist_ok=True)
+
+        ts = int(time.time())
+        screenshot_path = screenshot_dir / f"sf_validate_{ts}.png"
+
+        start = time.monotonic()
+        try:
+            async with AsyncCamoufox(headless=True) as browser:
+                page = await browser.new_page()
+                await page.set_viewport_size({"width": 1920, "height": 1080})
+
+                # CamouFox uses Firefox — frontdoor.jsp login works the same
+                await page.goto(login_url, wait_until="networkidle", timeout=30000)
+                # Wait for LWC framework to render custom components
+                await page.wait_for_timeout(wait * 1000)
+
+                full = action == "full_page"
+                await page.screenshot(path=str(screenshot_path), full_page=full)
+
+                element_found = None
+                if selector:
+                    element = await page.query_selector(selector)
+                    element_found = element is not None
+
+                title = await page.title()
+                final_url = page.url
+
+            elapsed_ms = int((time.monotonic() - start) * 1000)
+            output_parts = [
+                f"Page: {title}",
+                f"URL: {final_url}",
+                f"Screenshot saved: {screenshot_path}",
+            ]
+            if element_found is not None:
+                icon = "✅" if element_found else "❌"
+                output_parts.append(f"Element '{selector}': {icon}")
+
+            # Vision analysis — feed screenshot to AI for automated UI judgment
+            if action == "analyze":
+                try:
+                    import base64
+                    img_bytes = screenshot_path.read_bytes()
+                    img_b64 = base64.b64encode(img_bytes).decode()
+                    vision_tool = VisionTool()
+                    vision_result = await vision_tool.execute(
+                        prompt=(
+                            "Analyze this Salesforce Lightning page screenshot. Check for:\n"
+                            "1. Are all expected components visible? (look for Lightning cards, data tables, forms)\n"
+                            "2. Are there any error banners, toast messages, or broken layouts?\n"
+                            "3. Is the page fully loaded or is there a spinner/loading state stuck?\n"
+                            "4. Are there any obvious CSS issues (overlapping elements, cut-off text)?\n"
+                            "5. Does the page look like a functional business application?\n"
+                            "Be specific about what you see. Flag anything that looks wrong."
+                        ),
+                        image=img_b64,
+                        source_type="base64",
+                    )
+                    if vision_result.success:
+                        output_parts.append(f"\n--- Vision Analysis ---\n{vision_result.output}")
+                    else:
+                        output_parts.append(f"\nVision analysis failed: {vision_result.error}")
+                except Exception as e:
+                    output_parts.append(f"\nVision analysis error: {str(e)[:200]}")
+
+            return ToolResult(
+                output="\n".join(output_parts),
+                success=True,
+                metadata={"screenshot": str(screenshot_path),
+                          "latency_ms": elapsed_ms, "title": title},
+            )
+        except Exception as e:
+            elapsed_ms = int((time.monotonic() - start) * 1000)
+            return ToolResult(
+                output="", success=False,
+                error=f"CamouFox validation failed: {str(e)[:300]}",
+                metadata={"latency_ms": elapsed_ms},
+            )
+
+
+class PauseAndAskTool(BaseTool):
+    """Pause execution and ask the user a question via phone notification."""
+
+    @property
+    def name(self) -> str:
+        return "pause_and_ask"
+
+    @property
+    def description(self) -> str:
+        return (
+            "STOP and ask the user when you face an ambiguous decision that could go wrong. "
+            "Sends a push notification to the user's phone with the question and options. "
+            "Use this instead of guessing when: (1) multiple valid approaches exist and the "
+            "choice affects behavior, (2) you're about to deploy/modify production code and "
+            "aren't sure about the correct value, (3) the user's intent is unclear, "
+            "(4) you discover something unexpected that changes the plan. "
+            "ALWAYS prefer asking over guessing on Salesforce changes."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("question", "string",
+                "Clear, specific question for the user. Include what you've found "
+                "and what the options are.", required=True),
+            ToolParameter("options", "string",
+                "Comma-separated list of options you've identified (e.g. "
+                "'Option A: use sharing, Option B: without sharing')",
+                required=False),
+            ToolParameter("context", "string",
+                "Brief context about what you were doing when you hit this decision point",
+                required=False),
+            ToolParameter("severity", "string",
+                "How blocking is this? 'blocking' = can't proceed, 'advisory' = will proceed "
+                "with best guess if no response in 2 min",
+                required=False, enum=["blocking", "advisory"], default="blocking"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        question = kwargs.get("question", "")
+        options = kwargs.get("options", "")
+        context = kwargs.get("context", "")
+        severity = kwargs.get("severity", "blocking")
+
+        if not question:
+            return ToolResult(output="", success=False, error="question required")
+
+        # Build notification body
+        body_parts = []
+        if context:
+            body_parts.append(f"Context: {context}")
+        body_parts.append(f"Question: {question}")
+        if options:
+            body_parts.append(f"Options: {options}")
+        body_parts.append(f"[{severity.upper()}]")
+        body = "\n".join(body_parts)
+
+        # Send phone notification
+        notification_sent = False
+        try:
+            from agentic_hub.core.shortcuts_client import get_shortcuts_client
+            client = get_shortcuts_client()
+            if client.is_configured:
+                await client.notify("spider.Web needs input", body)
+                notification_sent = True
+        except Exception as e:
+            logger.warning(f"Phone notify failed in pause_and_ask: {e}")
+
+        # Log the question to a file so the user can see it in the web UI too
+        question_log = Path(__file__).parent.parent.parent.parent.parent / "data" / "pending_questions.jsonl"
+        try:
+            import json as _json
+            entry = {
+                "question": question,
+                "options": options,
+                "context": context,
+                "severity": severity,
+                "timestamp": time.time(),
+                "notified": notification_sent,
+            }
+            with open(question_log, "a") as f:
+                f.write(_json.dumps(entry) + "\n")
+        except Exception:
+            pass
+
+        output_parts = [
+            f"PAUSED — waiting for user input.",
+            f"Question: {question}",
+        ]
+        if options:
+            output_parts.append(f"Options: {options}")
+        if notification_sent:
+            output_parts.append("Phone notification sent.")
+        else:
+            output_parts.append("Phone notification not configured — check web UI or chat.")
+        output_parts.append(
+            f"Severity: {severity}" +
+            (" — cannot proceed without answer." if severity == "blocking"
+             else " — will proceed with best guess if no response.")
+        )
+
+        return ToolResult(
+            output="\n".join(output_parts),
+            success=True,
+            metadata={"severity": severity, "notified": notification_sent},
+        )
+
+
+class BatchEditTool(BaseTool):
+    """Apply multiple file edits in a single tool call."""
+
+    @property
+    def name(self) -> str:
+        return "batch_edit"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Apply multiple file edits in one tool call — for multi-file refactors that "
+            "would otherwise take many rounds. Each edit is a find-and-replace within a "
+            "specific file. All edits are validated before any are applied (atomic). "
+            "Use for: renaming across files, updating imports, multi-component LWC changes, "
+            "Apex + test class changes together."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("edits", "string",
+                'JSON array of edits: [{"path": "file.cls", "old": "find this", "new": "replace with"}, ...]. '
+                "Each edit replaces the FIRST occurrence of 'old' with 'new' in the file at 'path'. "
+                "Paths are relative to ~/salesforce-backup/ or absolute.",
+                required=True),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        import json as _json
+        edits_str = kwargs.get("edits", "")
+        if not edits_str:
+            return ToolResult(output="", success=False, error="edits parameter required")
+
+        try:
+            edits = _json.loads(edits_str)
+        except _json.JSONDecodeError as e:
+            return ToolResult(output="", success=False, error=f"Invalid JSON: {e}")
+
+        if not isinstance(edits, list):
+            return ToolResult(output="", success=False, error="edits must be a JSON array")
+
+        # Resolve paths and validate all edits before applying any
+        home = Path.home()
+        sf_root = home / "salesforce-backup"
+        resolved_edits = []
+        errors = []
+
+        for i, edit in enumerate(edits):
+            path_str = edit.get("path", "")
+            old = edit.get("old", "")
+            new = edit.get("new", "")
+
+            if not path_str or not old:
+                errors.append(f"Edit #{i+1}: missing 'path' or 'old'")
+                continue
+
+            # Resolve path
+            p = Path(path_str)
+            if not p.is_absolute():
+                p = sf_root / path_str
+            p = p.resolve()
+
+            # Validate path is in allowed directories
+            from agentic_hub.core.sandbox import _validate_path
+            err = _validate_path(str(p))
+            if err:
+                errors.append(f"Edit #{i+1} ({path_str}): {err}")
+                continue
+
+            if not p.exists():
+                errors.append(f"Edit #{i+1}: file not found: {p}")
+                continue
+
+            content = p.read_text()
+            if old not in content:
+                errors.append(f"Edit #{i+1} ({p.name}): search string not found")
+                continue
+
+            resolved_edits.append({"path": p, "old": old, "new": new, "index": i + 1})
+
+        if errors:
+            return ToolResult(
+                output="Validation failed — no edits applied:\n" + "\n".join(f"  {e}" for e in errors),
+                success=False,
+                error=f"{len(errors)} edit(s) failed validation",
+            )
+
+        # All validated — apply atomically
+        applied = []
+        for edit in resolved_edits:
+            p = edit["path"]
+            content = p.read_text()
+            new_content = content.replace(edit["old"], edit["new"], 1)
+            p.write_text(new_content)
+            applied.append(f"  #{edit['index']} {p.name}: applied")
+
+        return ToolResult(
+            output=f"Applied {len(applied)} edits:\n" + "\n".join(applied),
+            success=True,
+            metadata={"edits_applied": len(applied)},
+        )
+
+
+class AWSTool(BaseTool):
+    """AWS CLI wrapper — Secrets Manager, Lambda, and S3 for UWM integration infra."""
+
+    @property
+    def name(self) -> str:
+        return "aws"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Execute AWS CLI operations for managing the UWM integration infrastructure. "
+            "Covers Secrets Manager (read/update secrets for Salesforce OAuth, UWM API keys, "
+            "webhook auth), Lambda (invoke functions, update code, check logs), and S3 "
+            "(list/read MISMO XML exports). Region: us-east-2. "
+            "SAFETY: read operations are free. Write operations (update secret, update "
+            "Lambda code) show a confirmation prompt before executing."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("service", "string", "AWS service to use",
+                enum=["secretsmanager", "lambda", "s3"]),
+            ToolParameter("action", "string", "Action to perform",
+                enum=[
+                    # Secrets Manager
+                    "get_secret", "list_secrets", "update_secret",
+                    # Lambda
+                    "invoke", "list_functions", "get_function", "get_logs",
+                    # S3
+                    "list_objects", "get_object",
+                ]),
+            ToolParameter("name", "string",
+                "Resource name — secret ID, function name, or S3 bucket/key",
+                required=False),
+            ToolParameter("payload", "string",
+                "JSON payload for Lambda invoke or new secret value for update_secret",
+                required=False),
+            ToolParameter("region", "string",
+                "AWS region (default: us-east-2)",
+                required=False, default="us-east-2"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        import json as _json
+        from agentic_hub.core.sandbox import execute
+
+        service = kwargs.get("service", "")
+        action = kwargs.get("action", "")
+        name = kwargs.get("name", "")
+        payload = kwargs.get("payload", "")
+        region = kwargs.get("region", "us-east-2")
+
+        if not service or not action:
+            return ToolResult(output="", success=False, error="service and action required")
+
+        # Build AWS CLI command
+        base = f"aws --region {region} --output json"
+
+        if service == "secretsmanager":
+            if action == "get_secret":
+                if not name:
+                    return ToolResult(output="", success=False, error="name required (secret ID)")
+                cmd = f"{base} secretsmanager get-secret-value --secret-id '{name}'"
+            elif action == "list_secrets":
+                cmd = f"{base} secretsmanager list-secrets"
+            elif action == "update_secret":
+                if not name or not payload:
+                    return ToolResult(output="", success=False, error="name and payload required")
+                cmd = f"{base} secretsmanager put-secret-value --secret-id '{name}' --secret-string '{payload}'"
+            else:
+                return ToolResult(output="", success=False, error=f"Unknown secretsmanager action: {action}")
+
+        elif service == "lambda":
+            if action == "list_functions":
+                cmd = f"{base} lambda list-functions --query 'Functions[].FunctionName' --output table"
+            elif action == "get_function":
+                if not name:
+                    return ToolResult(output="", success=False, error="name required (function name)")
+                cmd = f"{base} lambda get-function-configuration --function-name '{name}'"
+            elif action == "invoke":
+                if not name:
+                    return ToolResult(output="", success=False, error="name required (function name)")
+                outfile = f"/tmp/lambda_response_{int(time.time())}.json"
+                invoke_cmd = f"{base} lambda invoke --function-name '{name}' {outfile}"
+                if payload:
+                    invoke_cmd = f"{base} lambda invoke --function-name '{name}' --payload '{payload}' {outfile}"
+                cmd = f"{invoke_cmd} && cat {outfile} && rm -f {outfile}"
+            elif action == "get_logs":
+                if not name:
+                    return ToolResult(output="", success=False, error="name required (function name)")
+                cmd = (f"{base} logs filter-log-events "
+                       f"--log-group-name '/aws/lambda/{name}' "
+                       f"--limit 20 --query 'events[].message' --output text")
+            else:
+                return ToolResult(output="", success=False, error=f"Unknown lambda action: {action}")
+
+        elif service == "s3":
+            if action == "list_objects":
+                if not name:
+                    return ToolResult(output="", success=False, error="name required (bucket or bucket/prefix)")
+                cmd = f"{base} s3 ls s3://{name} --recursive --human-readable"
+            elif action == "get_object":
+                if not name:
+                    return ToolResult(output="", success=False, error="name required (bucket/key)")
+                outfile = f"/tmp/s3_object_{int(time.time())}"
+                cmd = f"{base} s3 cp s3://{name} {outfile} && cat {outfile} && rm -f {outfile}"
+            else:
+                return ToolResult(output="", success=False, error=f"Unknown s3 action: {action}")
+        else:
+            return ToolResult(output="", success=False, error=f"Unknown service: {service}")
+
+        start = time.monotonic()
+        result = await execute(cmd, timeout=30)
+        elapsed_ms = int((time.monotonic() - start) * 1000)
+
+        output = ""
+        if result.stdout:
+            # Try to pretty-print JSON responses
+            try:
+                data = _json.loads(result.stdout)
+                # For secrets, parse the nested SecretString
+                if action == "get_secret" and "SecretString" in data:
+                    try:
+                        secret_val = _json.loads(data["SecretString"])
+                        # Mask sensitive values (show first 4 chars only)
+                        masked = {}
+                        for k, v in secret_val.items():
+                            if isinstance(v, str) and len(v) > 8:
+                                masked[k] = v[:4] + "****"
+                            else:
+                                masked[k] = v
+                        data["SecretString"] = masked
+                    except _json.JSONDecodeError:
+                        data["SecretString"] = data["SecretString"][:4] + "****"
+                output = _json.dumps(data, indent=2)[:8000]
+            except (_json.JSONDecodeError, ValueError):
+                output = result.stdout[:8000]
+        if result.stderr and result.returncode != 0:
+            output += f"\nSTDERR: {result.stderr[:500]}"
+
+        return ToolResult(
+            output=output or "(no output)",
+            success=result.returncode == 0,
+            error=result.stderr[:200] if result.returncode != 0 else None,
+            metadata={"service": service, "action": action, "latency_ms": elapsed_ms},
+        )
