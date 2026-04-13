@@ -9,3 +9,8 @@ build/
 node_modules/
 web/.next/
 keys/
+
+# Runtime-generated artifacts (keep committed system context only)
+data/idle_research/
+data/market_intel/
+!data/spider-context.md

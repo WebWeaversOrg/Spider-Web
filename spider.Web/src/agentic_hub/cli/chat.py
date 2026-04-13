@@ -13,6 +13,7 @@ from rich.panel import Panel
 from rich.text import Text
 
 from pathlib import Path
+import tempfile
 
 console = Console()
 
@@ -20,7 +21,7 @@ HUB_BASE = "http://localhost:8420"
 
 def _load_auth_headers() -> dict[str, str]:
     """Read auth token from server's token file."""
-    token_file = Path("/tmp/.spider-web-token")
+    token_file = Path(tempfile.gettempdir()) / ".spider-web-token"
     if token_file.exists():
         token = token_file.read_text().strip()
         if token:

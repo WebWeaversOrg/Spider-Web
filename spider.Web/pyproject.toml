@@ -29,6 +29,7 @@ dependencies = [
 
 [project.scripts]
 hub = "agentic_hub.cli.app:app"
+spiders = "agentic_hub.cli.app:app"
 
 [build-system]
 requires = ["hatchling"]

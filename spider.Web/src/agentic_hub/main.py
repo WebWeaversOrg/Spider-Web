@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import logging
 import secrets as _secrets
+import tempfile
+import os
 from contextlib import asynccontextmanager
 
 from pathlib import Path
@@ -42,9 +44,15 @@ async def lifespan(app: FastAPI):
     print(f"  ║  🔑 Auth Token (terminal only — not logged)      ║", flush=True)
     print(f"  ║  {AUTH_TOKEN}  ║", flush=True)
     print(f"  ╚══════════════════════════════════════════════════╝\n", flush=True)
-    # Also write token to a temp file so the `spiders` launcher can display it
-    Path("/tmp/.spider-web-token").write_text(AUTH_TOKEN)
-    Path("/tmp/.spider-web-token").chmod(0o600)
+    # Also write token to a temp file so launchers (and the UI) can display it.
+    # Use OS temp dir (Windows-safe) instead of hardcoding /tmp.
+    try:
+        token_path = Path(tempfile.gettempdir()) / ".spider-web-token"
+        token_path.write_text(AUTH_TOKEN)
+        if os.name != "nt":
+            token_path.chmod(0o600)
+    except Exception:
+        pass
 
     # System crawl — first launch or stale profile
     try:

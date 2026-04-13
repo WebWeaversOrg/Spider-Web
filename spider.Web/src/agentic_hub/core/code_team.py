@@ -289,6 +289,9 @@ class CodeTeam:
             "5. For LWC changes, use sf_validate to screenshot the result\n"
             "6. If you're unsure about a decision, use pause_and_ask\n\n"
             "DO NOT just output code as text. USE THE TOOLS to actually write files and deploy.\n"
+            "Only stop when the entire plan is fully executed. When (and only when) everything is done, "
+            "end your final message with the exact marker: EXECUTION_COMPLETE\n"
+            "If you are not done yet, continue calling tools. Do not end early with a summary.\n"
             "If the code doesn't need to be deployed (e.g., it's a script or config), "
             "just write it to the correct file."
             + domain_ctx
@@ -304,20 +307,38 @@ class CodeTeam:
             )},
         ]
 
+        def _execution_complete(text: str | None) -> bool:
+            return bool(text) and "EXECUTION_COMPLETE" in text.upper()
+
         tool_round = 0
         while tool_round < self.max_tool_rounds:
             yield f"§SPIDER:coder:🔧 Tool round {tool_round + 1}..."
 
             llm_result = await self._coder_execute(messages, tool_schemas, settings)
 
+            # Add assistant response to conversation (even if it made no tool calls).
+            messages.append({"role": "assistant", "content": llm_result.text or ""})
+
             if not llm_result.has_tool_calls:
-                # No more tool calls — execution complete
+                # Some models will stop "early" with a partial summary. Keep looping unless the model
+                # explicitly signals completion.
                 if llm_result.text:
                     yield llm_result.text
-                break
 
-            # Add assistant response to conversation
-            messages.append({"role": "assistant", "content": llm_result.text or ""})
+                if _execution_complete(llm_result.text):
+                    break
+
+                # Nudge: continue execution with tools until completion.
+                messages.append({
+                    "role": "user",
+                    "content": (
+                        "You are not done yet. Continue executing the plan using tools. "
+                        "Only respond without tool calls when finished, and end with EXECUTION_COMPLETE."
+                    ),
+                })
+                tool_round += 1
+                yield f"§META:exec_count:{tool_round}"
+                continue
 
             # Execute each tool call
             for tc in llm_result.tool_calls:
