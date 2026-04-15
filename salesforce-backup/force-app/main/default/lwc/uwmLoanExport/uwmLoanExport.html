@@ -10,24 +10,26 @@
             <div class="slds-p-horizontal_medium slds-p-bottom_medium">
                 <template if:false={hasLoanNumber}>
                     <p class="slds-text-color_error slds-m-bottom_small">
-                        <lightning-icon icon-name="utility:warning" size="x-small" variant="error" class="slds-m-right_x-small"></lightning-icon>
+                        <lightning-icon icon-name="utility:warning" size="x-small" variant="error"
+                                        class="slds-m-right_x-small"></lightning-icon>
                         No UWM Loan Number. Import the loan first.
                     </p>
                 </template>
 
                 <template if:true={hasLoanNumber}>
                     <p class="slds-m-bottom_small">
-                        <lightning-icon icon-name="utility:success" size="x-small" variant="success" class="slds-m-right_x-small"></lightning-icon>
+                        <lightning-icon icon-name="utility:success" size="x-small" variant="success"
+                                        class="slds-m-right_x-small"></lightning-icon>
                         Loan: <strong>{loanNumber}</strong>
                     </p>
                 </template>
 
                 <lightning-button
-                    variant="brand"
-                    label={buttonLabel}
-                    onclick={handleExport}
-                    disabled={exportDisabled}
-                    icon-name="utility:download">
+                        variant="brand"
+                        label={buttonLabel}
+                        onclick={handleExport}
+                        disabled={exportDisabled}
+                        icon-name="utility:download">
                 </lightning-button>
 
                 <template if:true={errorMessage}>

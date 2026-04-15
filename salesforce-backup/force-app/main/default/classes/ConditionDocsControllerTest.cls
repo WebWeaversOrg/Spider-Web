@@ -5,11 +5,11 @@ private class ConditionDocsControllerTest {
         Account acct = new Account(Name = 'Test Account');
         insert acct;
         Opportunity opp = new Opportunity(
-            Name            = 'Test Condition Docs',
-            AccountId       = acct.Id,
-            StageName       = 'Prospecting',
-            CloseDate       = Date.today().addDays(30),
-            UWM_Loan_Number__c = loanNumber
+        Name            = 'Test Condition Docs',
+        AccountId       = acct.Id,
+        StageName       = 'Prospecting',
+        CloseDate       = Date.today().addDays(30),
+        UWM_Loan_Number__c = loanNumber
         );
         insert opp;
         return opp;
@@ -19,10 +19,10 @@ private class ConditionDocsControllerTest {
         Account acct = new Account(Name = 'Test Account');
         insert acct;
         Opportunity opp = new Opportunity(
-            Name      = 'Test No Loan',
-            AccountId = acct.Id,
-            StageName = 'Prospecting',
-            CloseDate = Date.today().addDays(30)
+        Name      = 'Test No Loan',
+        AccountId = acct.Id,
+        StageName = 'Prospecting',
+        CloseDate = Date.today().addDays(30)
         );
         insert opp;
         return opp;
@@ -109,7 +109,7 @@ private class ConditionDocsControllerTest {
 
         Test.startTest();
         ConditionDocsController.SubmitResult r = ConditionDocsController.submitAttachments(
-            opp.Id, 'Underwriter II Conditions', '1234', '123456789_1_123', 'See page 3'
+        opp.Id, 'Underwriter II Conditions', '1234', '123456789_1_123', 'See page 3'
         );
         Test.stopTest();
 
@@ -127,7 +127,7 @@ private class ConditionDocsControllerTest {
 
         Test.startTest();
         ConditionDocsController.SubmitResult r = ConditionDocsController.submitAttachments(
-            opp.Id, 'Senior Underwriter Conditions', '5678', '987654321_1_321', null
+        opp.Id, 'Senior Underwriter Conditions', '5678', '987654321_1_321', null
         );
         Test.stopTest();
 
@@ -142,7 +142,7 @@ private class ConditionDocsControllerTest {
 
         Test.startTest();
         ConditionDocsController.SubmitResult r = ConditionDocsController.submitAttachments(
-            opp.Id, 'All Conditions', '1234', '123_1_1', null
+        opp.Id, 'All Conditions', '1234', '123_1_1', null
         );
         Test.stopTest();
 
@@ -156,7 +156,7 @@ private class ConditionDocsControllerTest {
 
         Test.startTest();
         ConditionDocsController.SubmitResult r = ConditionDocsController.submitAttachments(
-            opp.Id, 'Invalid Type', '1234', '123_1_1', null
+        opp.Id, 'Invalid Type', '1234', '123_1_1', null
         );
         Test.stopTest();
 
@@ -170,7 +170,7 @@ private class ConditionDocsControllerTest {
 
         Test.startTest();
         ConditionDocsController.SubmitResult r = ConditionDocsController.submitAttachments(
-            opp.Id, 'All Conditions', '', '123_1_1', null
+        opp.Id, 'All Conditions', '', '123_1_1', null
         );
         Test.stopTest();
 
@@ -184,7 +184,7 @@ private class ConditionDocsControllerTest {
 
         Test.startTest();
         ConditionDocsController.SubmitResult r = ConditionDocsController.submitAttachments(
-            opp.Id, 'All Conditions', '1234', '', null
+        opp.Id, 'All Conditions', '1234', '', null
         );
         Test.stopTest();
 
@@ -199,7 +199,7 @@ private class ConditionDocsControllerTest {
 
         Test.startTest();
         ConditionDocsController.SubmitResult r = ConditionDocsController.submitAttachments(
-            opp.Id, 'All Conditions', '1234', '123_1_1', null
+        opp.Id, 'All Conditions', '1234', '123_1_1', null
         );
         Test.stopTest();
 
@@ -215,7 +215,7 @@ private class ConditionDocsControllerTest {
 
         Test.startTest();
         ConditionDocsController.SubmitResult r = ConditionDocsController.submitAttachments(
-            opp.Id, 'All Conditions', '1234, 5678, 9012', '123_1_1, 456_2_2', 'Multiple docs'
+        opp.Id, 'All Conditions', '1234, 5678, 9012', '123_1_1, 456_2_2', 'Multiple docs'
         );
         Test.stopTest();
 

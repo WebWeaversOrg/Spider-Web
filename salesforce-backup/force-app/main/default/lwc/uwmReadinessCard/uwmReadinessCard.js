@@ -1,6 +1,6 @@
-import { LightningElement, api, wire } from 'lwc';
-import { getRecord } from 'lightning/uiRecordApi';
-import { refreshApex } from '@salesforce/apex';
+import {LightningElement, api, wire} from 'lwc';
+import {getRecord} from 'lightning/uiRecordApi';
+import {refreshApex} from '@salesforce/apex';
 import checkReadiness from '@salesforce/apex/UwmLoanCreateController.checkReadiness';
 
 const WATCHED_FIELDS = [
@@ -25,7 +25,7 @@ export default class UwmReadinessCard extends LightningElement {
     _wiredResult;
     _interval;
 
-    @wire(getRecord, { recordId: '$recordId', fields: WATCHED_FIELDS })
+    @wire(getRecord, {recordId: '$recordId', fields: WATCHED_FIELDS})
     wiredLead(result) {
         this._wiredResult = result;
         if (result.data) {
@@ -59,10 +59,10 @@ export default class UwmReadinessCard extends LightningElement {
         this.loading = true;
         this.error = null;
         try {
-            const r = await checkReadiness({ leadId: this.recordId });
+            const r = await checkReadiness({leadId: this.recordId});
             this.ready = r.ready;
             this.message = r.message || '';
-            this.checklist = (r.missing || []).map((m, i) => ({ id: i, label: m }));
+            this.checklist = (r.missing || []).map((m, i) => ({id: i, label: m}));
         } catch (e) {
             this.error = e?.body?.message || e?.message || 'Readiness check failed';
             this.ready = false;

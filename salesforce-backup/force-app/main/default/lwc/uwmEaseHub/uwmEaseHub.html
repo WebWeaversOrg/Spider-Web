@@ -17,12 +17,12 @@
                         the popout fallback below the iframe.
                     -->
                     <iframe
-                        src={iframeUrl}
-                        class="ease-iframe"
-                        title="UWM EASE Hub"
-                        loading="lazy"
-                        allow="clipboard-read; clipboard-write; fullscreen"
-                        referrerpolicy="no-referrer">
+                            src={iframeUrl}
+                            class="ease-iframe"
+                            title="UWM EASE Hub"
+                            loading="lazy"
+                            allow="clipboard-read; clipboard-write; fullscreen"
+                            referrerpolicy="no-referrer">
                     </iframe>
                     <div class="iframe-fallback">
                         Trouble loading?
@@ -39,9 +39,9 @@
             <template if:false={isReady}>
                 <div class="not-ready">
                     <lightning-icon
-                        icon-name="utility:info"
-                        size="x-small"
-                        class="slds-m-right_x-small"></lightning-icon>
+                            icon-name="utility:info"
+                            size="x-small"
+                            class="slds-m-right_x-small"></lightning-icon>
                     <span>{notReadyMessage}</span>
                 </div>
             </template>

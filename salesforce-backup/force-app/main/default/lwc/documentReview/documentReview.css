@@ -55,13 +55,29 @@
     z-index: 0;
 }
 
-.slider-pos-0 { transform: translateX(0%); }
-.slider-pos-1 { transform: translateX(100%); }
-.slider-pos-2 { transform: translateX(200%); }
+.slider-pos-0 {
+    transform: translateX(0%);
+}
 
-.slider-denied { background-color: #c23934; }
-.slider-pending { background-color: #f0ad4e; }
-.slider-approved { background-color: #2e844a; }
+.slider-pos-1 {
+    transform: translateX(100%);
+}
+
+.slider-pos-2 {
+    transform: translateX(200%);
+}
+
+.slider-denied {
+    background-color: #c23934;
+}
+
+.slider-pending {
+    background-color: #f0ad4e;
+}
+
+.slider-approved {
+    background-color: #2e844a;
+}
 
 .tri-label {
     flex: 1;

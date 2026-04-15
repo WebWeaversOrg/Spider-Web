@@ -1,11 +1,11 @@
 <template>
-  <template if:true={highlights}>
-    <div class="highlights-bar">
+    <template if:true={highlights}>
+        <div class="highlights-bar">
 
-      <!-- ── Loan / UWM fields ──────────────────────────────────── -->
-      <div class="hl-item hl-loan">
-        <span class="hl-label">Lender / Loan #</span>
-        <span class="hl-value">
+            <!-- ── Loan / UWM fields ──────────────────────────────────── -->
+            <div class="hl-item hl-loan">
+                <span class="hl-label">Lender / Loan #</span>
+                <span class="hl-value">
           <template if:true={highlights.hasLoan}>
             <template if:true={highlights.hasEaseHub}>
               <a href={highlights.easeHubUrl} target="_blank" class="hl-link">
@@ -18,58 +18,58 @@
           </template>
           <template if:false={highlights.hasLoan}>—</template>
         </span>
-      </div>
+            </div>
 
-      <div class="hl-sep"></div>
+            <div class="hl-sep"></div>
 
-      <div class="hl-item hl-address">
-        <span class="hl-label">Subject Property</span>
-        <span class="hl-value">{highlights.address}</span>
-      </div>
+            <div class="hl-item hl-address">
+                <span class="hl-label">Subject Property</span>
+                <span class="hl-value">{highlights.address}</span>
+            </div>
 
-      <div class="hl-sep"></div>
+            <div class="hl-sep"></div>
 
-      <div class="hl-item">
-        <span class="hl-label">Loan Amount</span>
-        <span class="hl-value">{highlights.loanAmount}</span>
-      </div>
+            <div class="hl-item">
+                <span class="hl-label">Loan Amount</span>
+                <span class="hl-value">{highlights.loanAmount}</span>
+            </div>
 
-      <div class="hl-sep"></div>
+            <div class="hl-sep"></div>
 
-      <div class="hl-item">
-        <span class="hl-label">Appraised Value</span>
-        <span class="hl-value">{highlights.appraisedValue}</span>
-      </div>
+            <div class="hl-item">
+                <span class="hl-label">Appraised Value</span>
+                <span class="hl-value">{highlights.appraisedValue}</span>
+            </div>
 
-      <div class="hl-sep"></div>
+            <div class="hl-sep"></div>
 
-      <div class="hl-item">
-        <span class="hl-label">LTV</span>
-        <span class="hl-value">{highlights.ltv}</span>
-      </div>
+            <div class="hl-item">
+                <span class="hl-label">LTV</span>
+                <span class="hl-value">{highlights.ltv}</span>
+            </div>
 
-      <div class="hl-sep"></div>
+            <div class="hl-sep"></div>
 
-      <div class="hl-item">
-        <span class="hl-label">FICO</span>
-        <span class="hl-value">{highlights.fico}</span>
-      </div>
+            <div class="hl-item">
+                <span class="hl-label">FICO</span>
+                <span class="hl-value">{highlights.fico}</span>
+            </div>
 
-      <div class="hl-sep"></div>
+            <div class="hl-sep"></div>
 
-      <div class="hl-item">
-        <span class="hl-label">Interest Rate</span>
-        <span class="hl-value">{highlights.interestRate}</span>
-      </div>
+            <div class="hl-item">
+                <span class="hl-label">Interest Rate</span>
+                <span class="hl-value">{highlights.interestRate}</span>
+            </div>
 
-      <div class="hl-sep"></div>
+            <div class="hl-sep"></div>
 
-      <div class="hl-item">
-        <span class="hl-label">DTI</span>
-        <span class="hl-value">{highlights.frontendDti} / {highlights.backendDti}</span>
-      </div>
+            <div class="hl-item">
+                <span class="hl-label">DTI</span>
+                <span class="hl-value">{highlights.frontendDti} / {highlights.backendDti}</span>
+            </div>
 
 
-    </div>
-  </template>
+        </div>
+    </template>
 </template>

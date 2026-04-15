@@ -1,6 +1,6 @@
-import { LightningElement, api, wire } from 'lwc';
-import { getRecord, updateRecord } from 'lightning/uiRecordApi';
-import { ShowToastEvent } from 'lightning/platformShowToastEvent';
+import {LightningElement, api, wire} from 'lwc';
+import {getRecord, updateRecord} from 'lightning/uiRecordApi';
+import {ShowToastEvent} from 'lightning/platformShowToastEvent';
 import STAGE_FIELD from '@salesforce/schema/Opportunity.StageName';
 
 const FIELDS = ['Opportunity.StageName'];
@@ -16,8 +16,8 @@ export default class SubmitToUwmButton extends LightningElement {
     stageName = '';
     submitting = false;
 
-    @wire(getRecord, { recordId: '$recordId', fields: FIELDS })
-    wiredOpp({ data }) {
+    @wire(getRecord, {recordId: '$recordId', fields: FIELDS})
+    wiredOpp({data}) {
         if (data) {
             this.stageName = data.fields.StageName.value || '';
         }

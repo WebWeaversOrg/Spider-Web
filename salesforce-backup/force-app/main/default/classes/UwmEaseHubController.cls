@@ -1,23 +1,23 @@
 /**
- * UwmEaseHubController
- *
- * Returns deep links into UWM's EASE LO portal for a given Opportunity. The
- * obfuscated lender database ID and obfuscated loan record ID are stored on
- * the Opportunity by createInUwm (UwmLoanCreateController) when the loan is
- * imported. From those two IDs we construct deterministic EASE URLs locally
- * — no callout required, no Lambda dependency on this read path. (There IS
- * a uwm-ease-links Lambda but it requires DynamoDB lookup configuration we
- * don't currently have, so we render URLs in Apex instead.)
- *
- * EASE URL format (per uwm-ease-links Lambda):
- *   {baseUrl}/Lending/Origination/Loan/{lenderDbId}/{loanRecordId}/LoanApplication
- *   plus a #url= fragment for AUS / Pricing / Conditions / LoanInfo deep links
- *
- * The LO uses these as a fallback when the corresponding LWC button (AUS,
- * Pricing, Conditions) is unavailable for any reason — for example, the
- * Order AUS button is currently waiting on UWM to ship the auth-code update,
- * so the EASE AUS link is the working path for AUS today.
- */
+* UwmEaseHubController
+*
+* Returns deep links into UWM's EASE LO portal for a given Opportunity. The
+* obfuscated lender database ID and obfuscated loan record ID are stored on
+* the Opportunity by createInUwm (UwmLoanCreateController) when the loan is
+* imported. From those two IDs we construct deterministic EASE URLs locally
+* — no callout required, no Lambda dependency on this read path. (There IS
+* a uwm-ease-links Lambda but it requires DynamoDB lookup configuration we
+* don't currently have, so we render URLs in Apex instead.)
+*
+* EASE URL format (per uwm-ease-links Lambda):
+*   {baseUrl}/Lending/Origination/Loan/{lenderDbId}/{loanRecordId}/LoanApplication
+*   plus a #url= fragment for AUS / Pricing / Conditions / LoanInfo deep links
+*
+* The LO uses these as a fallback when the corresponding LWC button (AUS,
+* Pricing, Conditions) is unavailable for any reason — for example, the
+* Order AUS button is currently waiting on UWM to ship the auth-code update,
+* so the EASE AUS link is the working path for AUS today.
+*/
 public with sharing class UwmEaseHubController {
 
     // Default to UWM prod EASE base URL. Can be overridden via a Custom Setting
@@ -34,8 +34,8 @@ public with sharing class UwmEaseHubController {
     public class EaseHubResult {
         @AuraEnabled public Boolean success;
         @AuraEnabled public Boolean ready;
-        @AuraEnabled public String  errorMessage;
-        @AuraEnabled public String  loanNumber;
+        @AuraEnabled public String errorMessage;
+        @AuraEnabled public String loanNumber;
         @AuraEnabled public List<EaseLink> links;
     }
 
@@ -54,14 +54,14 @@ public with sharing class UwmEaseHubController {
         Opportunity opp;
         try {
             opp = [
-                SELECT Id,
-                       UWM_Loan_Id__c,
-                       UWM_Loan_Number__c,
-                       Latest_UWM_Lender_Database_Id__c,
-                       Latest_UWM_Loan_Id__c
-                FROM Opportunity
-                WHERE Id = :opportunityId
-                LIMIT 1
+            SELECT Id,
+            UWM_Loan_Id__c,
+            UWM_Loan_Number__c,
+            Latest_UWM_Lender_Database_Id__c,
+            Latest_UWM_Loan_Id__c
+            FROM Opportunity
+            WHERE Id = :opportunityId
+            LIMIT 1
             ];
         } catch (QueryException e) {
             result.success = false;
@@ -71,8 +71,8 @@ public with sharing class UwmEaseHubController {
 
         // Surface a friendly loan number for the LWC header.
         result.loanNumber = String.isNotBlank(opp.UWM_Loan_Number__c)
-            ? opp.UWM_Loan_Number__c
-            : opp.UWM_Loan_Id__c;
+        ? opp.UWM_Loan_Number__c
+        : opp.UWM_Loan_Id__c;
 
         String lenderDbId  = opp.Latest_UWM_Lender_Database_Id__c;
         String loanRecordId = opp.Latest_UWM_Loan_Id__c;
@@ -93,7 +93,7 @@ public with sharing class UwmEaseHubController {
         if (String.isBlank(lenderDbId) || String.isBlank(loanRecordId)) {
             result.ready = true;
             result.errorMessage = 'Open EASE and search for loan #' + result.loanNumber
-                + '. Deep links will activate once UWM finishes indexing.';
+            + '. Deep links will activate once UWM finishes indexing.';
             result.links.add(buildLink('Open EASE Portal', 'easeLanding', EASE_BASE_URL + '/'));
             return result;
         }
@@ -102,11 +102,11 @@ public with sharing class UwmEaseHubController {
         result.ready = true;
 
         String base = EASE_BASE_URL
-            + '/Lending/Origination/Loan/'
-            + EncodingUtil.urlEncode(lenderDbId, 'UTF-8')
-            + '/'
-            + EncodingUtil.urlEncode(loanRecordId, 'UTF-8')
-            + '/LoanApplication';
+        + '/Lending/Origination/Loan/'
+        + EncodingUtil.urlEncode(lenderDbId, 'UTF-8')
+        + '/'
+        + EncodingUtil.urlEncode(loanRecordId, 'UTF-8')
+        + '/LoanApplication';
 
         result.links.add(buildLink('Open Loan in EASE',     'loanApplication', base));
         result.links.add(buildLink('Loan Information',      'loanInfo',        base + '#url=LoanInformation'));

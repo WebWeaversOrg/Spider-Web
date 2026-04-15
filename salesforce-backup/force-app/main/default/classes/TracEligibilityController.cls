@@ -1,16 +1,16 @@
 /**
- * TracEligibilityController
- *
- * Apex controller for the TRAC+ Eligibility LWC on Opportunity record pages.
- * Calls the trac-eligibility Lambda via UWMApiService to check whether a loan
- * qualifies for UWM TRAC / TRAC+ title services.
- *
- * Sources data from Opportunity first, falls back to converted Lead:
- *   loanAmount   -> Opp.Loan_Amount__c || Lead.New_Loan_Amount__c || Lead.Loan_Amount__c
- *   loanProgram  -> Opp.Loan_Program__c || Lead.Loan_Type__c
- *   propertyType -> Opp.Property_Type__c || Lead.Property_Type__c
- *   address/ZIP  -> Lead.Subject_Property_Address__PostalCode__s || extracted from Lead.Subject_Street_Address__c
- */
+* TracEligibilityController
+*
+* Apex controller for the TRAC+ Eligibility LWC on Opportunity record pages.
+* Calls the trac-eligibility Lambda via UWMApiService to check whether a loan
+* qualifies for UWM TRAC / TRAC+ title services.
+*
+* Sources data from Opportunity first, falls back to converted Lead:
+*   loanAmount -> Opp.Loan_Amount__c || Lead.New_Loan_Amount__c || Lead.Loan_Amount__c
+*   loanProgram -> Opp.Loan_Program__c || Lead.Loan_Type__c
+*   propertyType -> Opp.Property_Type__c || Lead.Property_Type__c
+*   address/ZIP -> Lead.Subject_Property_Address__PostalCode__s || extracted from Lead.Subject_Street_Address__c
+*/
 public with sharing class TracEligibilityController {
 
     // ── UWM Loan Type ID mapping ──────────────────────────────────────────
@@ -46,35 +46,35 @@ public with sharing class TracEligibilityController {
 
     public class EligibilityResult {
         @AuraEnabled public Boolean success;
-        @AuraEnabled public String  correlationId;
-        @AuraEnabled public String  errorMessage;
+        @AuraEnabled public String correlationId;
+        @AuraEnabled public String errorMessage;
 
         // TRAC fields
         @AuraEnabled public Boolean tracEligibility;
-        @AuraEnabled public String  tracIneligibleReason;
+        @AuraEnabled public String tracIneligibleReason;
         @AuraEnabled public Decimal tracFeeAmount;
 
         // TRAC+ fields
         @AuraEnabled public Boolean tracPlusEligibility;
-        @AuraEnabled public String  tracPlusIneligibleReason;
+        @AuraEnabled public String tracPlusIneligibleReason;
         @AuraEnabled public Decimal tracPlusFeeAmount;
         @AuraEnabled public Decimal tracPlusCreditAmount;
         @AuraEnabled public Decimal tracPlusExpectedSavings;
 
         // Additional
-        @AuraEnabled public String  county;
-        @AuraEnabled public String  loIncentive;
-        @AuraEnabled public String  estTitleDocTurnTime;
+        @AuraEnabled public String county;
+        @AuraEnabled public String loIncentive;
+        @AuraEnabled public String estTitleDocTurnTime;
     }
 
     public class ReadinessResult {
         @AuraEnabled public Boolean ready;
-        @AuraEnabled public String  missingFields;
-        @AuraEnabled public String  loanProgram;
-        @AuraEnabled public String  propertyType;
+        @AuraEnabled public String missingFields;
+        @AuraEnabled public String loanProgram;
+        @AuraEnabled public String propertyType;
         @AuraEnabled public Decimal loanAmount;
-        @AuraEnabled public String  zipCode;
-        @AuraEnabled public String  address;
+        @AuraEnabled public String zipCode;
+        @AuraEnabled public String address;
     }
 
     // ── Public Methods ────────────────────────────────────────────────────
@@ -85,10 +85,10 @@ public with sharing class TracEligibilityController {
         List<String> missing = new List<String>();
 
         Opportunity opp = [
-            SELECT Id, Loan_Program__c, Property_Type__c, Loan_Amount__c
-            FROM Opportunity
-            WHERE Id = :opportunityId
-            LIMIT 1
+        SELECT Id, Loan_Program__c, Property_Type__c, Loan_Amount__c
+        FROM Opportunity
+        WHERE Id = :opportunityId
+        LIMIT 1
         ];
 
         // Query converted Lead for fallback values
@@ -143,7 +143,7 @@ public with sharing class TracEligibilityController {
         if (String.isBlank(r.propertyType))              missing.add('Property Type');
         if (r.loanAmount == null || r.loanAmount <= 0)   missing.add('Loan Amount');
         if (String.isBlank(r.zipCode) && String.isBlank(r.address))
-            missing.add('Subject Property Address with ZIP');
+        missing.add('Subject Property Address with ZIP');
 
         // Validate mappings
         if (String.isNotBlank(r.loanProgram) && !LOAN_TYPE_MAP.containsKey(r.loanProgram)) {
@@ -248,24 +248,24 @@ public with sharing class TracEligibilityController {
 
     private static Lead getConvertedLead(Id opportunityId) {
         List<Lead> leads = [
-            SELECT Subject_Property_Address__PostalCode__s,
-                   Subject_Street_Address__c,
-                   Property_Type__c,
-                   Loan_Type__c,
-                   Loan_Req_Type__c,
-                   Loan_Amount__c,
-                   New_Loan_Amount__c
-            FROM Lead
-            WHERE ConvertedOpportunityId = :opportunityId
-              AND IsConverted = true
-            LIMIT 1
+        SELECT Subject_Property_Address__PostalCode__s,
+        Subject_Street_Address__c,
+        Property_Type__c,
+        Loan_Type__c,
+        Loan_Req_Type__c,
+        Loan_Amount__c,
+        New_Loan_Amount__c
+        FROM Lead
+        WHERE ConvertedOpportunityId = :opportunityId
+        AND IsConverted = true
+        LIMIT 1
         ];
         return leads.isEmpty() ? null : leads[0];
     }
 
     /**
-     * Extract a 5-digit (or 5+4) ZIP code from a free-text address string.
-     */
+    * Extract a 5-digit (or 5+4) ZIP code from a free-text address string.
+    */
     private static String extractZip(String address) {
         if (String.isBlank(address)) return null;
         // Match 5-digit ZIP, optionally followed by -XXXX

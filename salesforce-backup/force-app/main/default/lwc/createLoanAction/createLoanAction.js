@@ -1,16 +1,16 @@
-import { LightningElement, api, wire } from 'lwc';
-import { getRecord } from 'lightning/uiRecordApi';
-import { CloseActionScreenEvent } from 'lightning/actions';
+import {LightningElement, api, wire} from 'lwc';
+import {getRecord} from 'lightning/uiRecordApi';
+import {CloseActionScreenEvent} from 'lightning/actions';
 import checkReadiness from '@salesforce/apex/UwmLoanCreateController.checkReadiness';
 
 const LENDER_OPTIONS = [
-    { label: 'UWM',          value: 'uwm' },
-    { label: 'UWM (HELOC)',  value: 'uwm-heloc' },
-    { label: 'EPM',          value: 'epm' },
-    { label: 'PennyMac',     value: 'pennymac' },
-    { label: 'SpringEQ',     value: 'springeq' },
-    { label: 'Figure',       value: 'figure' },
-    { label: 'Other',        value: 'other' }
+    {label: 'UWM', value: 'uwm'},
+    {label: 'UWM (HELOC)', value: 'uwm-heloc'},
+    {label: 'EPM', value: 'epm'},
+    {label: 'PennyMac', value: 'pennymac'},
+    {label: 'SpringEQ', value: 'springeq'},
+    {label: 'Figure', value: 'figure'},
+    {label: 'Other', value: 'other'}
 ];
 
 const WATCHED_FIELDS = [
@@ -32,11 +32,26 @@ export default class CreateLoanAction extends LightningElement {
     ready = false;
     readinessMessage = '';
     missing = [];
-    get lenderOptions() { return LENDER_OPTIONS; }
-    get showPicker() { return this.screen === 'picker'; }
-    get showUwm()    { return this.screen === 'uwm'; }
-    get showOther()  { return this.screen === 'other'; }
-    get isHeloc() { return this.lender === 'uwm-heloc'; }
+
+    get lenderOptions() {
+        return LENDER_OPTIONS;
+    }
+
+    get showPicker() {
+        return this.screen === 'picker';
+    }
+
+    get showUwm() {
+        return this.screen === 'uwm';
+    }
+
+    get showOther() {
+        return this.screen === 'other';
+    }
+
+    get isHeloc() {
+        return this.lender === 'uwm-heloc';
+    }
 
     get continueDisabled() {
         return !this.lender || !this.ready;
@@ -46,14 +61,14 @@ export default class CreateLoanAction extends LightningElement {
         return this.missing.length > 0 && !this.ready;
     }
 
-    @wire(getRecord, { recordId: '$recordId', fields: WATCHED_FIELDS })
-    wiredLead({ data }) {
+    @wire(getRecord, {recordId: '$recordId', fields: WATCHED_FIELDS})
+    wiredLead({data}) {
         if (data) this._checkReady();
     }
 
     async _checkReady() {
         try {
-            const r = await checkReadiness({ leadId: this.recordId });
+            const r = await checkReadiness({leadId: this.recordId});
             this.ready = !!r?.ready;
             this.missing = r?.missing || [];
             this.readinessMessage = r?.message || '';

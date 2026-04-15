@@ -1,22 +1,22 @@
 /**
- * InsightsController
- *
- * Queries UWM Insights API (GraphQL) via the insights-query Lambda.
- * The Lambda handles Microsoft OAuth (Azure AD) internally.
- *
- * Objects: Loans, LoanOfficers, SubjectProperties, LoansByStatus
- * Supports conditional queries with where/and/or operators.
- * Data refreshes every ~15 minutes on UWM's side.
- */
+* InsightsController
+*
+* Queries UWM Insights API (GraphQL) via the insights-query Lambda.
+* The Lambda handles Microsoft OAuth (Azure AD) internally.
+*
+* Objects: Loans, LoanOfficers, SubjectProperties, LoansByStatus
+* Supports conditional queries with where/and/or operators.
+* Data refreshes every ~15 minutes on UWM's side.
+*/
 public with sharing class InsightsController {
 
     // ── DTOs ──────────────────────────────────────────────────────────────
 
     public class InsightsResult {
         @AuraEnabled public Boolean success;
-        @AuraEnabled public String  correlationId;
-        @AuraEnabled public String  errorMessage;
-        @AuraEnabled public String  rawData;
+        @AuraEnabled public String correlationId;
+        @AuraEnabled public String errorMessage;
+        @AuraEnabled public String rawData;
         @AuraEnabled public Boolean hasGraphQLErrors;
         @AuraEnabled public Integer errorCount;
     }
@@ -127,12 +127,12 @@ public with sharing class InsightsController {
     // ── Private Helpers ───────────────────────────────────────────────────
 
     /**
-     * Allowlist of GraphQL root objects the Insights API exposes.
-     * Custom queries must start with one of these — anything else gets
-     * rejected before we hand the query to the Lambda. Prevents users
-     * from issuing arbitrary GraphQL like `{ Users { ... } }` against
-     * UWM's GraphQL endpoint.
-     */
+    * Allowlist of GraphQL root objects the Insights API exposes.
+    * Custom queries must start with one of these — anything else gets
+    * rejected before we hand the query to the Lambda. Prevents users
+    * from issuing arbitrary GraphQL like `{ Users { ... } }` against
+    * UWM's GraphQL endpoint.
+    */
     private static final Set<String> ALLOWED_GRAPHQL_ROOTS = new Set<String>{
         'Loans', 'LoanOfficers', 'SubjectProperties', 'LoansByStatus'
     };
@@ -146,64 +146,64 @@ public with sharing class InsightsController {
             Matcher m = p.matcher(customQuery);
             if (!m.find() || !ALLOWED_GRAPHQL_ROOTS.contains(m.group(1))) {
                 throw new AuraHandledException(
-                    'Custom Insights query must start with one of: '
-                    + String.join(new List<String>(ALLOWED_GRAPHQL_ROOTS), ', ')
+                'Custom Insights query must start with one of: '
+                + String.join(new List<String>(ALLOWED_GRAPHQL_ROOTS), ', ')
                 );
             }
-            return customQuery;
-        }
+                return customQuery;
+            }
 
-        if (queryType == 'loan_summary') {
-            // Get the loan number from the Opportunity. createInUwm writes to UWM_Loan_Id__c;
-            // UWM_Loan_Number__c is a legacy/alternate field. Read whichever is populated.
-            Opportunity opp = [
+            if (queryType == 'loan_summary') {
+                // Get the loan number from the Opportunity. createInUwm writes to UWM_Loan_Id__c;
+                // UWM_Loan_Number__c is a legacy/alternate field. Read whichever is populated.
+                Opportunity opp = [
                 SELECT UWM_Loan_Number__c, UWM_Loan_Id__c
                 FROM Opportunity
                 WHERE Id = :opportunityId
                 LIMIT 1
-            ];
-            String rawLoanNumber = String.isNotBlank(opp.UWM_Loan_Number__c)
+                ];
+                String rawLoanNumber = String.isNotBlank(opp.UWM_Loan_Number__c)
                 ? opp.UWM_Loan_Number__c
                 : opp.UWM_Loan_Id__c;
-            if (String.isBlank(rawLoanNumber)) {
-                return null;
-            }
-            // Sanitize loan number — alphanumeric + hyphens only to prevent GraphQL injection
-            String safeLoanNumber = rawLoanNumber.replaceAll('[^A-Za-z0-9\\-]', '');
-            // Field names per UWM Insights API V7 doc page 27: LoanRate (not InterestRate),
-            // LoanType (string), BaseLoanAmount (decimal). All confirmed against the live schema.
-            return '{ Loans (where : { LoanId: {eq: "' +
+                if (String.isBlank(rawLoanNumber)) {
+                    return null;
+                }
+                // Sanitize loan number — alphanumeric + hyphens only to prevent GraphQL injection
+                String safeLoanNumber = rawLoanNumber.replaceAll('[^A-Za-z0-9\\-]', '');
+                // Field names per UWM Insights API V7 doc page 27: LoanRate (not InterestRate),
+                // LoanType (string), BaseLoanAmount (decimal). All confirmed against the live schema.
+                return '{ Loans (where : { LoanId: {eq: "' +
                 safeLoanNumber +
                 '"}}) { LoanId PrimaryBorrowerFirstName PrimaryBorrowerLastName ' +
                 'BaseLoanAmount LoanRate LoanType } }';
+            }
+
+            if (queryType == 'loan_officers') {
+                return '{ LoanOfficers { FirstName LastName NMLS Email ActiveFlag } }';
+            }
+
+            return customQuery;
+            }
+
+            private static Boolean toBool(Object val) {
+                if (val == null) return null;
+                if (val instanceof Boolean) return (Boolean) val;
+                return Boolean.valueOf(String.valueOf(val));
+            }
+
+            private static Integer toInteger(Object val) {
+                if (val == null) return null;
+                if (val instanceof Integer) return (Integer) val;
+                if (val instanceof Decimal) return ((Decimal) val).intValue();
+                try {
+                    return Integer.valueOf(String.valueOf(val));
+                } catch (Exception e) {
+                    return null;
+                }
+            }
+
+            private static String truncate(String s, Integer maxLen) {
+                if (s == null) return null;
+                return s.length() <= maxLen ? s : s.substring(0, maxLen) + '...';
+            }
         }
-
-        if (queryType == 'loan_officers') {
-            return '{ LoanOfficers { FirstName LastName NMLS Email ActiveFlag } }';
-        }
-
-        return customQuery;
-    }
-
-    private static Boolean toBool(Object val) {
-        if (val == null) return null;
-        if (val instanceof Boolean) return (Boolean) val;
-        return Boolean.valueOf(String.valueOf(val));
-    }
-
-    private static Integer toInteger(Object val) {
-        if (val == null) return null;
-        if (val instanceof Integer) return (Integer) val;
-        if (val instanceof Decimal) return ((Decimal) val).intValue();
-        try {
-            return Integer.valueOf(String.valueOf(val));
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private static String truncate(String s, Integer maxLen) {
-        if (s == null) return null;
-        return s.length() <= maxLen ? s : s.substring(0, maxLen) + '...';
-    }
-}

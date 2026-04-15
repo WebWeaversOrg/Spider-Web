@@ -4,8 +4,8 @@
             <!-- Initial load spinner -->
             <template if:true={showSpinner}>
                 <lightning-spinner
-                    alternative-text="Loading UWM status"
-                    size="small">
+                        alternative-text="Loading UWM status"
+                        size="small">
                 </lightning-spinner>
             </template>
 
@@ -75,27 +75,27 @@
             <!-- Action buttons -->
             <div class="actions slds-m-top_medium">
                 <lightning-button
-                    label={refreshButtonLabel}
-                    onclick={handleManualRefresh}
-                    disabled={disableRefresh}>
+                        label={refreshButtonLabel}
+                        onclick={handleManualRefresh}
+                        disabled={disableRefresh}>
                 </lightning-button>
 
                 <template if:true={hasUwmLoanNumber}>
                     <lightning-button
-                        class="slds-m-left_small"
-                        variant="brand"
-                        label={syncButtonLabel}
-                        onclick={handleSyncFromUwm}
-                        disabled={disableSync}>
+                            class="slds-m-left_small"
+                            variant="brand"
+                            label={syncButtonLabel}
+                            onclick={handleSyncFromUwm}
+                            disabled={disableSync}>
                     </lightning-button>
                 </template>
 
                 <template if:true={hasLoanUrl}>
                     <lightning-button
-                        class="slds-m-left_small"
-                        variant="brand-outline"
-                        label="Open in UWM"
-                        onclick={handleOpenLoanUrl}>
+                            class="slds-m-left_small"
+                            variant="brand-outline"
+                            label="Open in UWM"
+                            onclick={handleOpenLoanUrl}>
                     </lightning-button>
                 </template>
             </div>

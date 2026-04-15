@@ -1,7 +1,7 @@
-import { LightningElement, api, wire } from 'lwc';
-import { getRecord } from 'lightning/uiRecordApi';
-import { ShowToastEvent } from 'lightning/platformShowToastEvent';
-import { refreshApex } from '@salesforce/apex';
+import {LightningElement, api, wire} from 'lwc';
+import {getRecord} from 'lightning/uiRecordApi';
+import {ShowToastEvent} from 'lightning/platformShowToastEvent';
+import {refreshApex} from '@salesforce/apex';
 
 const TEAM_FIELDS = [
     'OwnerId', 'Owner.Name',
@@ -25,10 +25,15 @@ export default class LoanTeamManager extends LightningElement {
     teamMembers = [];
     isEditing = null;
 
-    get isLead() { return this.objectApiName === 'Lead'; }
-    get wireFields() { return this.isLead ? LEAD_FIELDS : OPP_FIELDS; }
+    get isLead() {
+        return this.objectApiName === 'Lead';
+    }
 
-    @wire(getRecord, { recordId: '$recordId', optionalFields: '$wireFields' })
+    get wireFields() {
+        return this.isLead ? LEAD_FIELDS : OPP_FIELDS;
+    }
+
+    @wire(getRecord, {recordId: '$recordId', optionalFields: '$wireFields'})
     wiredRecord(result) {
         this._wiredResult = result;
         if (result.data) {
@@ -38,7 +43,9 @@ export default class LoanTeamManager extends LightningElement {
         }
     }
 
-    get hasTeam() { return this.teamMembers.length > 0; }
+    get hasTeam() {
+        return this.teamMembers.length > 0;
+    }
 
     get enrichedTeam() {
         return this.teamMembers.map(m => ({
@@ -60,13 +67,18 @@ export default class LoanTeamManager extends LightningElement {
     _buildTeam(data) {
         // Roles match the custom profiles built for the org
         const roles = [
-            { key: 'jloa',             role: 'Jr LOA',             field: 'Junior_LO__c',        rel: 'Junior_LO__r' },
-            { key: 'loa',              role: 'LOA',                field: 'LOA__c',              rel: 'LOA__r' },
-            { key: 'lo',               role: 'LO',                field: 'LO__c',               rel: 'LO__r' },
-            { key: 'salesDirector',    role: 'Sales Director',     field: 'Sales_Director__c',   rel: 'Sales_Director__r' },
-            { key: 'pipelineDirector', role: 'Pipeline Director',  field: 'Pipeline_Director__c',rel: 'Pipeline_Director__r' },
-            { key: 'processor',        role: 'Processor',          field: 'Processor__c',        rel: 'Processor__r' },
-            { key: 'closer',           role: 'Closer',             field: 'Closer__c',           rel: 'Closer__r' }
+            {key: 'jloa', role: 'Jr LOA', field: 'Junior_LO__c', rel: 'Junior_LO__r'},
+            {key: 'loa', role: 'LOA', field: 'LOA__c', rel: 'LOA__r'},
+            {key: 'lo', role: 'LO', field: 'LO__c', rel: 'LO__r'},
+            {key: 'salesDirector', role: 'Sales Director', field: 'Sales_Director__c', rel: 'Sales_Director__r'},
+            {
+                key: 'pipelineDirector',
+                role: 'Pipeline Director',
+                field: 'Pipeline_Director__c',
+                rel: 'Pipeline_Director__r'
+            },
+            {key: 'processor', role: 'Processor', field: 'Processor__c', rel: 'Processor__r'},
+            {key: 'closer', role: 'Closer', field: 'Closer__c', rel: 'Closer__r'}
         ];
 
         return roles

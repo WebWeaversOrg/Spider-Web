@@ -3,7 +3,9 @@
     <apiVersion>66.0</apiVersion>
     <isExposed>true</isExposed>
     <masterLabel>Opportunity / Pricing Split</masterLabel>
-    <description>Split-screen wrapper. Renders Loan Info and Pricing side-by-side; click a panel to expand it and collapse the other to a strip.</description>
+    <description>Split-screen wrapper. Renders Loan Info and Pricing side-by-side; click a panel to expand it and
+        collapse the other to a strip.
+    </description>
     <targets>
         <target>lightning__RecordPage</target>
     </targets>

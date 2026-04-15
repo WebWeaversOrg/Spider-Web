@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>AUSController</members>
+        <members>AUSControllerTest</members>
+        <members>ConditionDocsController</members>
+        <members>ConditionDocsControllerTest</members>
+        <members>DocumentReviewController</members>
+        <members>DocumentReviewControllerTest</members>
+        <members>InsightsController</members>
+        <members>InsightsControllerTest</members>
+        <members>LoanExportController</members>
+        <members>LoanExportControllerTest</members>
+        <members>LoanHighlightsController</members>
+        <members>LoanHighlightsControllerTest</members>
+        <members>NexaDocHubController</members>
+        <members>NexaDocHubControllerTest</members>
+        <members>PricingController</members>
+        <members>PricingControllerTest</members>
+        <members>TracEligibilityController</members>
+        <members>TracEligibilityControllerTest</members>
+        <members>UwmEaseHubController</members>
+        <members>UwmEaseHubControllerTest</members>
+        <members>UWMApiService</members>
+        <name>ApexClass</name>
+    </types>
+    <version>66.0</version>
+</Package>

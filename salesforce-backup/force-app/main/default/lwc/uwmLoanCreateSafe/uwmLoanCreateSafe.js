@@ -1,10 +1,10 @@
-import { LightningElement, api, wire } from 'lwc';
-import { getRecord } from 'lightning/uiRecordApi';
+import {LightningElement, api, wire} from 'lwc';
+import {getRecord} from 'lightning/uiRecordApi';
 import checkReadiness from '@salesforce/apex/ButtonController.checkReadiness';
 import createInUwmApex from '@salesforce/apex/ButtonController.createInUwm';
-import { ShowToastEvent } from 'lightning/platformShowToastEvent';
-import { CloseActionScreenEvent } from 'lightning/actions';
-import { NavigationMixin } from 'lightning/navigation';
+import {ShowToastEvent} from 'lightning/platformShowToastEvent';
+import {CloseActionScreenEvent} from 'lightning/actions';
+import {NavigationMixin} from 'lightning/navigation';
 
 // Reactively watch these fields — checklist re-runs when any changes
 // Mirrors the fields the prod NewLeadPage actually edits. Subject_Property_Address__c
@@ -41,8 +41,8 @@ export default class UwmLoanCreateSafe extends NavigationMixin(LightningElement)
         return this.submitting ? 'Submitting...' : 'Create in UWM';
     }
 
-    @wire(getRecord, { recordId: '$recordId', fields: WATCHED_FIELDS })
-    wiredLead({ data }) {
+    @wire(getRecord, {recordId: '$recordId', fields: WATCHED_FIELDS})
+    wiredLead({data}) {
         if (data) {
             this.refreshReadiness();
         }

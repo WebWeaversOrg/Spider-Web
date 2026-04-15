@@ -1,4 +1,4 @@
-import { LightningElement, api, wire } from 'lwc';
+import {LightningElement, api, wire} from 'lwc';
 import getEaseLinks from '@salesforce/apex/UwmEaseHubController.getEaseLinks';
 
 export default class UwmEaseHub extends LightningElement {
@@ -7,7 +7,7 @@ export default class UwmEaseHub extends LightningElement {
     result = null;
     error = null;
 
-    @wire(getEaseLinks, { opportunityId: '$recordId' })
+    @wire(getEaseLinks, {opportunityId: '$recordId'})
     wiredLinks(wireResult) {
         if (wireResult.data) {
             this.result = wireResult.data;
@@ -64,6 +64,10 @@ export default class UwmEaseHub extends LightningElement {
         if (Array.isArray(err.body)) return err.body.map((e) => e.message).join(', ');
         if (err.body && err.body.message) return err.body.message;
         if (err.message) return err.message;
-        try { return JSON.stringify(err); } catch (e) { return 'Unknown error'; }
+        try {
+            return JSON.stringify(err);
+        } catch (e) {
+            return 'Unknown error';
+        }
     }
 }

@@ -2,17 +2,12 @@
 <FlexiPage xmlns="http://soap.sforce.com/2006/04/metadata">
     <flexiPageRegions>
         <itemInstances>
-            <!-- loanHighlights replaces the compact layout fields row.
-                 Compact Layout in Setup should be set to empty so
-                 force:highlightsPanel only renders the action buttons. -->
             <componentInstance>
                 <componentName>loanHighlights</componentName>
                 <identifier>c_loanHighlights</identifier>
             </componentInstance>
         </itemInstances>
         <itemInstances>
-            <!-- Keep force:highlightsPanel for action buttons only.
-                 NewTask removed. Send SMS kept for now per user request. -->
             <componentInstance>
                 <componentInstanceProperties>
                     <name>actionNames</name>
@@ -24,13 +19,13 @@
                             <value>Delete</value>
                         </valueListItems>
                         <valueListItems>
-                            <value>Global.SendEmail</value>
-                        </valueListItems>
-                        <valueListItems>
                             <value>Global.LogACall</value>
                         </valueListItems>
                         <valueListItems>
                             <value>Global.NewEvent</value>
+                        </valueListItems>
+                        <valueListItems>
+                            <value>ChangeOwnerOne</value>
                         </valueListItems>
                     </valueList>
                 </componentInstanceProperties>
@@ -68,7 +63,7 @@
             <componentInstance>
                 <componentInstanceProperties>
                     <name>hideUpdateButton</name>
-                    <value>true</value>
+                    <value>false</value>
                 </componentInstanceProperties>
                 <componentName>runtime_sales_pathassistant:pathAssistant</componentName>
                 <identifier>runtime_sales_pathassistant_pathAssistant</identifier>

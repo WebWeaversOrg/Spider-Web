@@ -1,0 +1,24 @@
+<template>
+    <lightning-card title="AUS" icon-name="utility:rocket">
+        <div class="slds-p-around_small">
+            <lightning-combobox
+                    name="ausType"
+                    label="AUS Type"
+                    value={ausType}
+                    options={ausOptions}
+                    onchange={handleTypeChange}>
+            </lightning-combobox>
+
+            <div class="slds-m-top_small">
+                <lightning-button variant="brand" label="Run AUS" onclick={handleRun}
+                                  disabled={isBusy}></lightning-button>
+                <lightning-button class="slds-m-left_x-small" variant="neutral" label="Re-run AUS" onclick={handleRun}
+                                  disabled={isBusy}></lightning-button>
+            </div>
+
+            <template if:true={statusMessage}>
+                <p class="slds-m-top_small">{statusMessage}</p>
+            </template>
+        </div>
+    </lightning-card>
+</template>

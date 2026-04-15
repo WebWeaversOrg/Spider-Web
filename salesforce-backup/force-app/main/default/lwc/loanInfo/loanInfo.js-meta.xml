@@ -3,7 +3,9 @@
     <apiVersion>66.0</apiVersion>
     <isExposed>true</isExposed>
     <masterLabel>Loan Info</masterLabel>
-    <description>Compact Loan Info panel for the Opportunity record page. Surfaces the loan, borrower, property, and UWM milestone fields the LO needs at a glance, grouped into four logical sections.</description>
+    <description>Compact Loan Info panel for the Opportunity record page. Surfaces the loan, borrower, property, and UWM
+        milestone fields the LO needs at a glance, grouped into four logical sections.
+    </description>
     <targets>
         <target>lightning__RecordPage</target>
     </targets>

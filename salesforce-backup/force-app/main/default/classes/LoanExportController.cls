@@ -1,21 +1,21 @@
 /**
- * LoanExportController
- *
- * Downloads the latest ULAD XML export for a loan from S3.
- * UWM pushes exports via webhook on every loan status change.
- * The webhook Lambda stores them in S3 at exports/{loanNumber}/latest.xml.
- * This controller fetches the latest file and returns it for browser download.
- */
+* LoanExportController
+*
+* Downloads the latest ULAD XML export for a loan from S3.
+* UWM pushes exports via webhook on every loan status change.
+* The webhook Lambda stores them in S3 at exports/{loanNumber}/latest.xml.
+* This controller fetches the latest file and returns it for browser download.
+*/
 public with sharing class LoanExportController {
 
     public class ExportResult {
         @AuraEnabled public Boolean success;
-        @AuraEnabled public String  errorMessage;
-        @AuraEnabled public String  loanNumber;
-        @AuraEnabled public String  format;
+        @AuraEnabled public String errorMessage;
+        @AuraEnabled public String loanNumber;
+        @AuraEnabled public String format;
         @AuraEnabled public Integer sizeBytes;
-        @AuraEnabled public String  filename;
-        @AuraEnabled public String  downloadUrl;       // presigned S3 URL — short TTL
+        @AuraEnabled public String filename;
+        @AuraEnabled public String downloadUrl; // presigned S3 URL — short TTL
         @AuraEnabled public Integer expiresInSeconds;
     }
 
@@ -25,10 +25,10 @@ public with sharing class LoanExportController {
 
         try {
             Opportunity opp = [
-                SELECT Id, UWM_Loan_Number__c
-                FROM Opportunity
-                WHERE Id = :opportunityId
-                LIMIT 1
+            SELECT Id, UWM_Loan_Number__c
+            FROM Opportunity
+            WHERE Id = :opportunityId
+            LIMIT 1
             ];
 
             if (String.isBlank(opp.UWM_Loan_Number__c)) {
@@ -41,7 +41,7 @@ public with sharing class LoanExportController {
 
             // Fetch latest export from S3 via download Lambda
             UWMApiService.ApiResult apiResult = UWMApiService.getJson(
-                '/loans/' + EncodingUtil.urlEncode(opp.UWM_Loan_Number__c, 'UTF-8') + '/export-download'
+            '/loans/' + EncodingUtil.urlEncode(opp.UWM_Loan_Number__c, 'UTF-8') + '/export-download'
             );
 
             if (apiResult.statusCode == 404) {

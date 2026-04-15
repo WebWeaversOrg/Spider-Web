@@ -1,6 +1,6 @@
-import { LightningElement, api, wire } from 'lwc';
-import { getRecord, getFieldValue } from 'lightning/uiRecordApi';
-import { ShowToastEvent } from 'lightning/platformShowToastEvent';
+import {LightningElement, api, wire} from 'lwc';
+import {getRecord, getFieldValue} from 'lightning/uiRecordApi';
+import {ShowToastEvent} from 'lightning/platformShowToastEvent';
 import exportLoan from '@salesforce/apex/LoanExportController.exportLoan';
 import LOAN_NUM_FIELD from '@salesforce/schema/Opportunity.UWM_Loan_Number__c';
 
@@ -11,8 +11,8 @@ export default class UwmLoanExport extends LightningElement {
     loading = false;
     errorMessage = null;
 
-    @wire(getRecord, { recordId: '$recordId', fields: [LOAN_NUM_FIELD] })
-    wiredOpp({ data }) {
+    @wire(getRecord, {recordId: '$recordId', fields: [LOAN_NUM_FIELD]})
+    wiredOpp({data}) {
         if (data) {
             this.loanNumber = getFieldValue(data, LOAN_NUM_FIELD) || '';
         }
@@ -23,7 +23,7 @@ export default class UwmLoanExport extends LightningElement {
         this.errorMessage = null;
 
         try {
-            const r = await exportLoan({ opportunityId: this.recordId });
+            const r = await exportLoan({opportunityId: this.recordId});
 
             if (r.success && r.downloadUrl) {
                 // The presigned URL has Content-Disposition: attachment baked in,
@@ -54,9 +54,17 @@ export default class UwmLoanExport extends LightningElement {
         }
     }
 
-    get hasLoanNumber() { return !!this.loanNumber; }
-    get exportDisabled() { return !this.hasLoanNumber || this.loading; }
-    get buttonLabel() { return this.loading ? 'Downloading...' : 'Download ULAD Export'; }
+    get hasLoanNumber() {
+        return !!this.loanNumber;
+    }
+
+    get exportDisabled() {
+        return !this.hasLoanNumber || this.loading;
+    }
+
+    get buttonLabel() {
+        return this.loading ? 'Downloading...' : 'Download ULAD Export';
+    }
 
     formatBytes(bytes) {
         if (!bytes) return '0 B';

@@ -3,11 +3,11 @@ public with sharing class DocumentReviewController {
     @AuraEnabled
     public static String getDecision(String contentDocumentId) {
         List<Document_Review__c> existing = [
-            SELECT Decision__c
-            FROM Document_Review__c
-            WHERE Content_Document_Id__c = :contentDocumentId
-              AND Is_Decision__c = true
-            LIMIT 1
+        SELECT Decision__c
+        FROM Document_Review__c
+        WHERE Content_Document_Id__c = :contentDocumentId
+        AND Is_Decision__c = true
+        LIMIT 1
         ];
         return existing.isEmpty() ? 'Pending' : (existing[0].Decision__c != null ? existing[0].Decision__c : 'Pending');
     }
@@ -15,11 +15,11 @@ public with sharing class DocumentReviewController {
     @AuraEnabled
     public static void setDecision(String contentDocumentId, String decision) {
         List<Document_Review__c> existing = [
-            SELECT Id, Decision__c
-            FROM Document_Review__c
-            WHERE Content_Document_Id__c = :contentDocumentId
-              AND Is_Decision__c = true
-            LIMIT 1
+        SELECT Id, Decision__c
+        FROM Document_Review__c
+        WHERE Content_Document_Id__c = :contentDocumentId
+        AND Is_Decision__c = true
+        LIMIT 1
         ];
         if (!existing.isEmpty()) {
             existing[0].Decision__c = decision;
@@ -38,12 +38,12 @@ public with sharing class DocumentReviewController {
     @AuraEnabled(cacheable=true)
     public static List<Document_Review__c> getNotes(String contentDocumentId) {
         return [
-            SELECT Id, Note__c, Reviewer__c, Reviewer__r.Name, CreatedDate
-            FROM Document_Review__c
-            WHERE Content_Document_Id__c = :contentDocumentId
-              AND Is_Decision__c = false
-            ORDER BY CreatedDate DESC
-            LIMIT 100
+        SELECT Id, Note__c, Reviewer__c, Reviewer__r.Name, CreatedDate
+        FROM Document_Review__c
+        WHERE Content_Document_Id__c = :contentDocumentId
+        AND Is_Decision__c = false
+        ORDER BY CreatedDate DESC
+        LIMIT 100
         ];
     }
 

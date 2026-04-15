@@ -1,5 +1,5 @@
-import { LightningElement, api, wire } from 'lwc';
-import { getRecord, getFieldValue } from 'lightning/uiRecordApi';
+import {LightningElement, api, wire} from 'lwc';
+import {getRecord, getFieldValue} from 'lightning/uiRecordApi';
 
 import UWM_LOAN_NUMBER from '@salesforce/schema/Opportunity.UWM_Loan_Number__c';
 import UWM_LOAN_ID from '@salesforce/schema/Opportunity.UWM_Loan_ID__c';
@@ -35,8 +35,8 @@ export default class LoanInfo extends LightningElement {
     _lenderDbId = '';
     _loanRecordId = '';
 
-    @wire(getRecord, { recordId: '$recordId', fields: FIELDS })
-    wiredOpp({ data }) {
+    @wire(getRecord, {recordId: '$recordId', fields: FIELDS})
+    wiredOpp({data}) {
         if (!data) return;
         // Prefer UWM_Loan_Number__c (the legacy display field), fall back
         // to UWM_Loan_ID__c (the newer field populated by the createInUwm

@@ -1,0 +1,187 @@
+<template>
+    <lightning-card title="AUS Workspace" icon-name="standard:ai_accelerator_card">
+        <div slot="actions">
+            <span class={statusBadgeClass}>{statusLabel}</span>
+        </div>
+
+        <div class="slds-p-around_medium">
+            <!-- No Loan Number Warning -->
+            <template if:false={hasLoanNumber}>
+                <div class="slds-notify slds-notify_alert slds-alert_warning slds-m-bottom_medium" role="alert">
+                    <p>No UWM Loan Number on this Opportunity. Complete Loan Import first.</p>
+                </div>
+            </template>
+
+            <!-- Configuration Section -->
+            <template if:true={hasLoanNumber}>
+                <div class="slds-grid slds-gutters slds-wrap slds-m-bottom_medium">
+                    <div class="slds-col slds-size_1-of-3">
+                        <lightning-radio-group
+                                name="ausType"
+                                label="Underwriting Method"
+                                options={ausTypeOptions}
+                                value={ausType}
+                                type="button"
+                                onchange={handleTypeChange}>
+                        </lightning-radio-group>
+                    </div>
+                    <div class="slds-col slds-size_1-of-3">
+                        <lightning-combobox
+                                name="ausCreditType"
+                                label="Credit Type"
+                                options={ausCreditTypeOptions}
+                                value={ausCreditType}
+                                onchange={handleCreditTypeChange}>
+                        </lightning-combobox>
+                    </div>
+                    <div class="slds-col slds-size_1-of-3 slds-grid slds-grid_vertical-align-end">
+                        <div>
+                            <lightning-input
+                                    type="checkbox"
+                                    label="Use Free Hard Credit Report"
+                                    checked={useFreeHardCredit}
+                                    onchange={handleFreeHardCreditToggle}>
+                            </lightning-input>
+                            <span class="slds-text-body_small slds-text-color_weak">
+                                Loan: {loanNumber}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="slds-m-bottom_medium">
+                    <lightning-button
+                            variant="brand"
+                            label="Order AUS"
+                            onclick={handleOrderAUS}
+                            disabled={disableOrder}
+                            class="slds-m-right_small">
+                    </lightning-button>
+                    <lightning-button
+                            variant="neutral"
+                            label="Check Credentials"
+                            onclick={handleCheckCredentials}
+                            disabled={disableOrder}
+                            class="slds-m-right_small">
+                    </lightning-button>
+                    <lightning-button
+                            variant="neutral"
+                            label="Select DU/LP Method"
+                            onclick={handleSelectMethod}
+                            disabled={disableOrder}>
+                    </lightning-button>
+                </div>
+
+                <!-- Credentials Status -->
+                <template if:true={credentialsChecked}>
+                    <div class="slds-box slds-box_x-small slds-m-bottom_medium slds-theme_shade">
+                        <p>
+                            Account Credentials: <strong>{hasAccountCredentials}</strong> |
+                            Individual Credentials: <strong>{hasIndividualCredentials}</strong>
+                        </p>
+                    </div>
+                </template>
+            </template>
+
+            <!-- Spinners -->
+            <template if:true={isPolling}>
+                <div class="slds-m-vertical_medium slds-grid slds-grid_align-center">
+                    <lightning-spinner alternative-text="Processing" size="medium"></lightning-spinner>
+                    <span class="slds-m-left_small">AUS processing... (attempt {pollAttempts})</span>
+                </div>
+            </template>
+
+            <template if:true={isOrdering}>
+                <div class="slds-m-vertical_medium slds-grid slds-grid_align-center">
+                    <lightning-spinner alternative-text="Submitting" size="small"></lightning-spinner>
+                    <span class="slds-m-left_small">{statusLabel}</span>
+                </div>
+            </template>
+
+            <!-- Error -->
+            <template if:true={errorMessage}>
+                <div class="slds-notify slds-notify_alert slds-alert_error slds-m-vertical_medium" role="alert">
+                    <p>{errorMessage}</p>
+                </div>
+            </template>
+
+            <!-- Results Panel -->
+            <template if:true={hasResults}>
+                <div class="slds-box slds-m-vertical_medium slds-theme_shade">
+                    <h3 class="slds-text-heading_small slds-m-bottom_small">AUS Results</h3>
+
+                    <div class="slds-grid slds-gutters slds-wrap">
+                        <div class="slds-col slds-size_1-of-2 slds-m-bottom_small">
+                            <dt class="slds-text-title_caps">Decision</dt>
+                            <dd class="slds-text-heading_small">{decision}</dd>
+                        </div>
+                        <template if:true={caseNumber}>
+                            <div class="slds-col slds-size_1-of-2 slds-m-bottom_small">
+                                <dt class="slds-text-title_caps">Case Number</dt>
+                                <dd>{caseNumber}</dd>
+                            </div>
+                        </template>
+                        <template if:true={borrowersNames}>
+                            <div class="slds-col slds-size_1-of-2 slds-m-bottom_small">
+                                <dt class="slds-text-title_caps">Borrowers</dt>
+                                <dd>{borrowersNames}</dd>
+                            </div>
+                        </template>
+                        <template if:true={requestId}>
+                            <div class="slds-col slds-size_1-of-2 slds-m-bottom_small">
+                                <dt class="slds-text-title_caps">Request ID</dt>
+                                <dd class="slds-text-body_small">{requestId}</dd>
+                            </div>
+                        </template>
+                    </div>
+
+                    <!-- Findings & Report Actions -->
+                    <div class="slds-m-top_medium">
+                        <lightning-button
+                                variant="neutral"
+                                label="View Findings"
+                                onclick={handleViewFindings}
+                                class="slds-m-right_small">
+                        </lightning-button>
+                        <lightning-button
+                                variant="neutral"
+                                label="EZ Findings PDF"
+                                onclick={handleViewEZFindings}
+                                class="slds-m-right_small">
+                        </lightning-button>
+                        <lightning-button
+                                variant="neutral"
+                                label="Credit Report"
+                                onclick={handleViewCreditReport}>
+                        </lightning-button>
+                    </div>
+
+                    <!-- Credit Report Links -->
+                    <template if:true={hasCreditReportLinks}>
+                        <div class="slds-m-top_small">
+                            <template for:each={creditReportLinksFormatted} for:item="link">
+                                <p key={link.key}>
+                                    <a href={link.url} target="_blank">{link.label}</a>
+                                </p>
+                            </template>
+                        </div>
+                    </template>
+                </div>
+            </template>
+
+            <!-- AUS History -->
+            <template if:true={hasHistory}>
+                <div class="slds-m-top_large">
+                    <h3 class="slds-text-heading_small slds-m-bottom_small">AUS History</h3>
+                    <lightning-datatable
+                            key-field="Id"
+                            data={ausHistory}
+                            columns={historyColumns}
+                            hide-checkbox-column>
+                    </lightning-datatable>
+                </div>
+            </template>
+        </div>
+    </lightning-card>
+</template>

@@ -5,11 +5,11 @@ private class LoanExportControllerTest {
         Account acct = new Account(Name = 'Test Account');
         insert acct;
         Opportunity opp = new Opportunity(
-            Name               = 'Test Loan Export',
-            AccountId          = acct.Id,
-            StageName          = 'Prospecting',
-            CloseDate          = Date.today().addDays(30),
-            UWM_Loan_Number__c = loanNumber
+        Name               = 'Test Loan Export',
+        AccountId          = acct.Id,
+        StageName          = 'Prospecting',
+        CloseDate          = Date.today().addDays(30),
+        UWM_Loan_Number__c = loanNumber
         );
         insert opp;
         return opp;
@@ -19,21 +19,21 @@ private class LoanExportControllerTest {
         Account acct = new Account(Name = 'Test Account');
         insert acct;
         Opportunity opp = new Opportunity(
-            Name      = 'Test No Loan',
-            AccountId = acct.Id,
-            StageName = 'Prospecting',
-            CloseDate = Date.today().addDays(30)
+        Name      = 'Test No Loan',
+        AccountId = acct.Id,
+        StageName = 'Prospecting',
+        CloseDate = Date.today().addDays(30)
         );
         insert opp;
         return opp;
     }
 
     /**
-     * Mocks the loan-export-download Lambda which now returns a presigned S3 URL
-     * instead of inline content. Shape:
-     *   { success, loanNumber, format, filename, sizeBytes, contentType,
-     *     downloadUrl, expiresInSeconds, metadata }
-     */
+    * Mocks the loan-export-download Lambda which now returns a presigned S3 URL
+    * instead of inline content. Shape:
+    *   { success, loanNumber, format, filename, sizeBytes, contentType,
+    *     downloadUrl, expiresInSeconds, metadata }
+    */
     private class ExportMockSuccess implements HttpCalloutMock {
         public HTTPResponse respond(HTTPRequest req) {
             HttpResponse res = new HttpResponse();

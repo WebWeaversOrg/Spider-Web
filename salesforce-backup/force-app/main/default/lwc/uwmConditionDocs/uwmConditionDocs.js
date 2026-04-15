@@ -1,6 +1,6 @@
-import { LightningElement, api, wire } from 'lwc';
-import { getRecord } from 'lightning/uiRecordApi';
-import { ShowToastEvent } from 'lightning/platformShowToastEvent';
+import {LightningElement, api, wire} from 'lwc';
+import {getRecord} from 'lightning/uiRecordApi';
+import {ShowToastEvent} from 'lightning/platformShowToastEvent';
 import getDocumentTypes from '@salesforce/apex/ConditionDocsController.getDocumentTypes';
 import submitAttachments from '@salesforce/apex/ConditionDocsController.submitAttachments';
 
@@ -22,8 +22,8 @@ export default class UwmConditionDocs extends LightningElement {
     result = null;
     errorMessage = null;
 
-    @wire(getRecord, { recordId: '$recordId', fields: FIELDS })
-    wiredOpp({ data, error }) {
+    @wire(getRecord, {recordId: '$recordId', fields: FIELDS})
+    wiredOpp({data, error}) {
         if (data) {
             const legacy = data.fields.UWM_Loan_Number__c;
             const idField = data.fields.UWM_Loan_ID__c;
@@ -32,19 +32,30 @@ export default class UwmConditionDocs extends LightningElement {
     }
 
     @wire(getDocumentTypes)
-    wiredTypes({ data }) {
+    wiredTypes({data}) {
         if (data) {
-            this.docTypeOptions = data.map(t => ({ label: t, value: t }));
+            this.docTypeOptions = data.map(t => ({label: t, value: t}));
             if (this.docTypeOptions.length > 0 && !this.selectedDocType) {
                 this.selectedDocType = this.docTypeOptions[0].value;
             }
         }
     }
 
-    handleDocTypeChange(event) { this.selectedDocType = event.detail.value; }
-    handleDocIdsChange(event) { this.documentIds = event.detail.value; }
-    handleCondIdsChange(event) { this.conditionIds = event.detail.value; }
-    handleCommentsChange(event) { this.comments = event.detail.value; }
+    handleDocTypeChange(event) {
+        this.selectedDocType = event.detail.value;
+    }
+
+    handleDocIdsChange(event) {
+        this.documentIds = event.detail.value;
+    }
+
+    handleCondIdsChange(event) {
+        this.conditionIds = event.detail.value;
+    }
+
+    handleCommentsChange(event) {
+        this.comments = event.detail.value;
+    }
 
     async handleSubmit() {
         this.loading = true;
@@ -67,7 +78,7 @@ export default class UwmConditionDocs extends LightningElement {
                 const msg = r.fullySubmitted
                     ? 'Condition attachments submitted to Underwriting.'
                     : `Submitted with ${r.errorCount} error(s).`;
-                this.dispatchEvent(new ShowToastEvent({ title, message: msg, variant }));
+                this.dispatchEvent(new ShowToastEvent({title, message: msg, variant}));
             } else {
                 this.errorMessage = r.errorMessage;
             }
@@ -78,18 +89,26 @@ export default class UwmConditionDocs extends LightningElement {
         }
     }
 
-    get hasLoanNumber() { return !!this.loanNumber; }
+    get hasLoanNumber() {
+        return !!this.loanNumber;
+    }
 
     get submitDisabled() {
         return this.loading || !this.hasLoanNumber || !this.selectedDocType ||
-               !this.documentIds.trim() || !this.conditionIds.trim();
+            !this.documentIds.trim() || !this.conditionIds.trim();
     }
 
-    get buttonLabel() { return this.loading ? 'Submitting...' : 'Submit to Underwriting'; }
+    get buttonLabel() {
+        return this.loading ? 'Submitting...' : 'Submit to Underwriting';
+    }
 
-    get hasResult() { return this.result && this.result.success; }
+    get hasResult() {
+        return this.result && this.result.success;
+    }
 
-    get hasErrors() { return this.result && this.result.errors && this.result.errors.length > 0; }
+    get hasErrors() {
+        return this.result && this.result.errors && this.result.errors.length > 0;
+    }
 
     get resultStatusLabel() {
         if (!this.result) return '';

@@ -1,4 +1,4 @@
-import { LightningElement, api } from 'lwc';
+import {LightningElement, api} from 'lwc';
 
 /**
  * Opportunity / Pricing Split
@@ -29,9 +29,17 @@ export default class OppPricingSplit extends LightningElement {
     activePanel = null; // null | 'opp' | 'pricing'
 
     // ─── Click handlers ──────────────────────────────────────────────
-    expandOpp()       { this.activePanel = 'opp'; }
-    expandPricing()   { this.activePanel = 'pricing'; }
-    showBoth()        { this.activePanel = null; }
+    expandOpp() {
+        this.activePanel = 'opp';
+    }
+
+    expandPricing() {
+        this.activePanel = 'pricing';
+    }
+
+    showBoth() {
+        this.activePanel = null;
+    }
 
     // ─── Layout class getters ────────────────────────────────────────
     // The wrapper grid columns shift based on activePanel:
@@ -39,27 +47,41 @@ export default class OppPricingSplit extends LightningElement {
     //   'opp':     1fr 60px (opp full, pricing collapsed strip)
     //   'pricing': 60px 1fr (opp collapsed strip, pricing full)
     get gridClass() {
-        if (this.activePanel === 'opp')     return 'grid grid-opp';
+        if (this.activePanel === 'opp') return 'grid grid-opp';
         if (this.activePanel === 'pricing') return 'grid grid-pricing';
         return 'grid grid-both';
     }
 
     get oppPanelClass() {
-        if (this.activePanel === 'opp')     return 'panel panel-expanded';
+        if (this.activePanel === 'opp') return 'panel panel-expanded';
         if (this.activePanel === 'pricing') return 'panel panel-collapsed';
         return 'panel panel-preview';
     }
 
     get pricingPanelClass() {
         if (this.activePanel === 'pricing') return 'panel panel-expanded';
-        if (this.activePanel === 'opp')     return 'panel panel-collapsed';
+        if (this.activePanel === 'opp') return 'panel panel-collapsed';
         return 'panel panel-preview';
     }
 
     // ─── State checks for the template ───────────────────────────────
-    get isOppExpanded()       { return this.activePanel === 'opp'; }
-    get isPricingExpanded()   { return this.activePanel === 'pricing'; }
-    get isOppCollapsed()      { return this.activePanel === 'pricing'; }
-    get isPricingCollapsed()  { return this.activePanel === 'opp'; }
-    get isPreviewMode()       { return this.activePanel === null; }
+    get isOppExpanded() {
+        return this.activePanel === 'opp';
+    }
+
+    get isPricingExpanded() {
+        return this.activePanel === 'pricing';
+    }
+
+    get isOppCollapsed() {
+        return this.activePanel === 'pricing';
+    }
+
+    get isPricingCollapsed() {
+        return this.activePanel === 'opp';
+    }
+
+    get isPreviewMode() {
+        return this.activePanel === null;
+    }
 }

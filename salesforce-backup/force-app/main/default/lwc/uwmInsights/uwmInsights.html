@@ -12,31 +12,31 @@
 
                 <!-- Query Selector -->
                 <lightning-combobox
-                    label="Query"
-                    value={selectedQuery}
-                    options={queryOptions}
-                    onchange={handleQueryChange}
-                    class="slds-m-bottom_small">
+                        label="Query"
+                        value={selectedQuery}
+                        options={queryOptions}
+                        onchange={handleQueryChange}
+                        class="slds-m-bottom_small">
                 </lightning-combobox>
 
                 <!-- Custom Query Input -->
                 <template if:true={isCustom}>
                     <lightning-textarea
-                        label="GraphQL Query"
-                        value={customQuery}
-                        onchange={handleCustomQueryChange}
-                        placeholder="Example: Loans (where: ...) with LoanId, BaseLoanAmount fields"
-                        class="slds-m-bottom_small">
+                            label="GraphQL Query"
+                            value={customQuery}
+                            onchange={handleCustomQueryChange}
+                            placeholder="Example: Loans (where: ...) with LoanId, BaseLoanAmount fields"
+                            class="slds-m-bottom_small">
                     </lightning-textarea>
                 </template>
 
                 <!-- Run Button -->
                 <div class="slds-m-bottom_medium">
                     <lightning-button
-                        variant="brand"
-                        label={buttonLabel}
-                        onclick={handleRunQuery}
-                        disabled={runDisabled}>
+                            variant="brand"
+                            label={buttonLabel}
+                            onclick={handleRunQuery}
+                            disabled={runDisabled}>
                     </lightning-button>
                 </div>
 

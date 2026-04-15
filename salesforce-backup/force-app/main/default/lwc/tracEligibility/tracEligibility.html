@@ -16,7 +16,8 @@
                     <template if:true={isReady}>
                         <div class="slds-box slds-theme_shade slds-m-bottom_small">
                             <p class="slds-text-body_regular">
-                                <lightning-icon icon-name="utility:success" size="x-small" variant="success" class="slds-m-right_x-small"></lightning-icon>
+                                <lightning-icon icon-name="utility:success" size="x-small" variant="success"
+                                                class="slds-m-right_x-small"></lightning-icon>
                                 Ready to check: <strong>{readiness.loanProgram}</strong> &bull;
                                 <strong>{readiness.propertyType}</strong> &bull;
                                 ${formattedLoanAmount} &bull;
@@ -27,7 +28,8 @@
                     <template if:false={isReady}>
                         <div class="slds-box slds-theme_shade slds-m-bottom_small">
                             <p class="slds-text-body_regular slds-text-color_error">
-                                <lightning-icon icon-name="utility:warning" size="x-small" variant="error" class="slds-m-right_x-small"></lightning-icon>
+                                <lightning-icon icon-name="utility:warning" size="x-small" variant="error"
+                                                class="slds-m-right_x-small"></lightning-icon>
                                 Missing: {readiness.missingFields}
                             </p>
                         </div>
@@ -37,10 +39,10 @@
                 <!-- Action Button -->
                 <div class="slds-m-bottom_medium">
                     <lightning-button
-                        variant="brand"
-                        label="Check TRAC+ Eligibility"
-                        onclick={handleCheck}
-                        disabled={checkDisabled}>
+                            variant="brand"
+                            label="Check TRAC+ Eligibility"
+                            onclick={handleCheck}
+                            disabled={checkDisabled}>
                     </lightning-button>
                 </div>
 
@@ -65,7 +67,8 @@
                                 </template>
                                 <template if:false={result.tracEligibility}>
                                     <lightning-badge label="Ineligible"></lightning-badge>
-                                    <p class="slds-m-top_x-small slds-text-color_error">{result.tracIneligibleReason}</p>
+                                    <p class="slds-m-top_x-small slds-text-color_error">
+                                        {result.tracIneligibleReason}</p>
                                 </template>
                             </div>
                         </div>
@@ -82,7 +85,8 @@
                                 </template>
                                 <template if:false={result.tracPlusEligibility}>
                                     <lightning-badge label="Ineligible"></lightning-badge>
-                                    <p class="slds-m-top_x-small slds-text-color_error">{result.tracPlusIneligibleReason}</p>
+                                    <p class="slds-m-top_x-small slds-text-color_error">
+                                        {result.tracPlusIneligibleReason}</p>
                                 </template>
                             </div>
                         </div>

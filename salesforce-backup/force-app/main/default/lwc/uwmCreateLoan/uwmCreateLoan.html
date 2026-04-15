@@ -1,0 +1,22 @@
+<!-- uwmCreateLoan.html -->
+<template>
+    <lightning-button
+            label="Create UWM Loan"
+            onclick={handleCreateLoan}
+            disabled={loading}>
+    </lightning-button>
+
+    <template if:true={loading}>
+        <p>Submitting to UWM...</p>
+    </template>
+
+    <template if:true={result}>
+        <p>Loan ID: {result.uwmLoanId}</p>
+        <p>Opportunity ID: {result.opportunityId}</p>
+        <p>Status: {result.message}</p>
+    </template>
+
+    <template if:true={error}>
+        <p style="color:red">Error: {error.body ? error.body.message : error}</p>
+    </template>
+</template>

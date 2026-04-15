@@ -1,7 +1,7 @@
-import { LightningElement, api, wire } from 'lwc';
-import { getRecord, getFieldValue } from 'lightning/uiRecordApi';
-import { refreshApex } from '@salesforce/apex';
-import { ShowToastEvent } from 'lightning/platformShowToastEvent';
+import {LightningElement, api, wire} from 'lwc';
+import {getRecord, getFieldValue} from 'lightning/uiRecordApi';
+import {refreshApex} from '@salesforce/apex';
+import {ShowToastEvent} from 'lightning/platformShowToastEvent';
 import syncStatus from '@salesforce/apex/LoanStatusController.syncStatus';
 
 import TXN_FIELD from '@salesforce/schema/Opportunity.UWM_Transaction_Id__c';
@@ -47,10 +47,10 @@ export default class UwmOpportunityStatus extends LightningElement {
     isPolling = false;
     lastError = '';
 
-    @wire(getRecord, { recordId: '$recordId', fields: FIELDS })
+    @wire(getRecord, {recordId: '$recordId', fields: FIELDS})
     wiredOpp(result) {
         this.wiredResult = result;
-        const { data, error } = result;
+        const {data, error} = result;
         if (data) {
             this.isFirstLoad = false;
             this.wireErrorMessage = '';
@@ -118,7 +118,7 @@ export default class UwmOpportunityStatus extends LightningElement {
         if (!this.recordId || !this.uwmLoanNumber) return;
         this.isSyncing = true;
         try {
-            const r = await syncStatus({ opportunityId: this.recordId });
+            const r = await syncStatus({opportunityId: this.recordId});
             if (r.success) {
                 this.lastError = '';
                 await refreshApex(this.wiredResult);
@@ -150,7 +150,7 @@ export default class UwmOpportunityStatus extends LightningElement {
         this.isSyncing = true;
         this.syncResultMessage = '';
         try {
-            const r = await syncStatus({ opportunityId: this.recordId });
+            const r = await syncStatus({opportunityId: this.recordId});
             if (r.success) {
                 const statusText = r.mappedStatus || r.currentStatus || 'Unknown';
                 this.showToast('UWM Status Synced', `Current status: ${statusText}`, 'success');
@@ -171,22 +171,53 @@ export default class UwmOpportunityStatus extends LightningElement {
         if (this.loanUrl) window.open(this.loanUrl, '_blank');
     }
 
-    get showSpinner() { return this.isFirstLoad; }
-    get disableRefresh() { return this.isRefreshing; }
-    get disableSync() { return this.isSyncing || !this.uwmLoanNumber; }
-    get syncButtonLabel() { return this.isSyncing ? 'Syncing...' : 'Sync from UWM'; }
-    get refreshButtonLabel() { return this.isRefreshing ? 'Refreshing...' : 'Refresh Now'; }
-    get hasLoanUrl() { return !!this.loanUrl; }
-    get hasUwmLoanNumber() { return !!this.uwmLoanNumber; }
-    get hasSyncError() { return !!this.syncResultMessage; }
+    get showSpinner() {
+        return this.isFirstLoad;
+    }
+
+    get disableRefresh() {
+        return this.isRefreshing;
+    }
+
+    get disableSync() {
+        return this.isSyncing || !this.uwmLoanNumber;
+    }
+
+    get syncButtonLabel() {
+        return this.isSyncing ? 'Syncing...' : 'Sync from UWM';
+    }
+
+    get refreshButtonLabel() {
+        return this.isRefreshing ? 'Refreshing...' : 'Refresh Now';
+    }
+
+    get hasLoanUrl() {
+        return !!this.loanUrl;
+    }
+
+    get hasUwmLoanNumber() {
+        return !!this.uwmLoanNumber;
+    }
+
+    get hasSyncError() {
+        return !!this.syncResultMessage;
+    }
+
     // The HTML's "Last Error" panel was already wired to {hasLastError} +
     // {lastError} but the JS never defined them — adding this getter (and
     // the lastError field above) lights up that template region for the
     // background polling errors that silentSyncFromUwm captures.
-    get hasLastError() { return !!this.lastError; }
+    get hasLastError() {
+        return !!this.lastError;
+    }
 
-    get isSuccessStatus() { return !!this.loanNumber; }
-    get isPendingStatus() { return !!this.transactionId && !this.loanNumber; }
+    get isSuccessStatus() {
+        return !!this.loanNumber;
+    }
+
+    get isPendingStatus() {
+        return !!this.transactionId && !this.loanNumber;
+    }
 
     get statusPillLabel() {
         if (this.wireErrorMessage) return 'Error';
@@ -210,11 +241,26 @@ export default class UwmOpportunityStatus extends LightningElement {
         return 'UWM status loaded.';
     }
 
-    get displayTransactionId() { return this.transactionId || '—'; }
-    get displayLoanNumber() { return this.loanNumber || (this.isPendingStatus ? 'Pending webhook' : '—'); }
-    get displayUwmLoanNumber() { return this.uwmLoanNumber || '—'; }
-    get displayUwmStatus() { return this.uwmStatus || '—'; }
-    get displayUwmLastSync() { return this.formatDateTime(this.uwmLastSync) || '—'; }
+    get displayTransactionId() {
+        return this.transactionId || '—';
+    }
+
+    get displayLoanNumber() {
+        return this.loanNumber || (this.isPendingStatus ? 'Pending webhook' : '—');
+    }
+
+    get displayUwmLoanNumber() {
+        return this.uwmLoanNumber || '—';
+    }
+
+    get displayUwmStatus() {
+        return this.uwmStatus || '—';
+    }
+
+    get displayUwmLastSync() {
+        return this.formatDateTime(this.uwmLastSync) || '—';
+    }
+
     get displaySubmissionStatus() {
         if (this.isSuccessStatus) return 'Success';
         if (this.isPendingStatus) return 'Pending webhook';
@@ -228,10 +274,12 @@ export default class UwmOpportunityStatus extends LightningElement {
                 year: 'numeric', month: 'short', day: '2-digit',
                 hour: 'numeric', minute: '2-digit', second: '2-digit'
             }).format(new Date(value));
-        } catch { return value; }
+        } catch {
+            return value;
+        }
     }
 
     showToast(title, message, variant) {
-        this.dispatchEvent(new ShowToastEvent({ title, message, variant }));
+        this.dispatchEvent(new ShowToastEvent({title, message, variant}));
     }
 }

@@ -1,59 +1,62 @@
 <template>
-  <lightning-card>
+    <lightning-card>
 
-    <!-- Screen 1: Lender picker -->
-    <template if:true={showPicker}>
-      <div class="slds-p-around_medium">
-        <p class="slds-m-bottom_medium slds-text-body_regular">Which lender are you creating this loan with?</p>
-        <lightning-radio-group
-          name="lender"
-          label="Lender"
-          options={lenderOptions}
-          value={lender}
-          type="radio"
-          onchange={handleLenderChange}>
-        </lightning-radio-group>
+        <!-- Screen 1: Lender picker -->
+        <template if:true={showPicker}>
+            <div class="slds-p-around_medium">
+                <p class="slds-m-bottom_medium slds-text-body_regular">Which lender are you creating this loan with?</p>
+                <lightning-radio-group
+                        name="lender"
+                        label="Lender"
+                        options={lenderOptions}
+                        value={lender}
+                        type="radio"
+                        onchange={handleLenderChange}>
+                </lightning-radio-group>
 
-        <template if:true={hasMissing}>
-          <div class="slds-m-top_small slds-box slds-theme_shade slds-text-body_small">
-            <p class="slds-text-color_error slds-m-bottom_xx-small"><strong>Missing required fields:</strong></p>
-            <ul class="slds-list_dotted slds-text-color_error">
-              <template for:each={missing} for:item="m">
-                <li key={m}>{m}</li>
-              </template>
-            </ul>
-          </div>
+                <template if:true={hasMissing}>
+                    <div class="slds-m-top_small slds-box slds-theme_shade slds-text-body_small">
+                        <p class="slds-text-color_error slds-m-bottom_xx-small"><strong>Missing required
+                            fields:</strong></p>
+                        <ul class="slds-list_dotted slds-text-color_error">
+                            <template for:each={missing} for:item="m">
+                                <li key={m}>{m}</li>
+                            </template>
+                        </ul>
+                    </div>
+                </template>
+
+                <div class="slds-m-top_medium slds-text-align_right">
+                    <lightning-button label="Cancel" onclick={handleClose}
+                                      class="slds-m-right_small"></lightning-button>
+                    <lightning-button
+                            label="Continue"
+                            variant="brand"
+                            disabled={continueDisabled}
+                            onclick={handleContinue}>
+                    </lightning-button>
+                </div>
+            </div>
         </template>
 
-        <div class="slds-m-top_medium slds-text-align_right">
-          <lightning-button label="Cancel" onclick={handleClose} class="slds-m-right_small"></lightning-button>
-          <lightning-button
-            label="Continue"
-            variant="brand"
-            disabled={continueDisabled}
-            onclick={handleContinue}>
-          </lightning-button>
-        </div>
-      </div>
-    </template>
+        <!-- Screen 2a: UWM — embed existing createInUwmAction component -->
+        <template if:true={showUwm}>
+            <c-create-in-uwm-action record-id={recordId} is-heloc={isHeloc}></c-create-in-uwm-action>
+        </template>
 
-    <!-- Screen 2a: UWM — embed existing createInUwmAction component -->
-    <template if:true={showUwm}>
-      <c-create-in-uwm-action record-id={recordId} is-heloc={isHeloc}></c-create-in-uwm-action>
-    </template>
+        <!-- Screen 2b: Other Lender — MISMO stub -->
+        <template if:true={showOther}>
+            <div class="slds-p-around_medium">
+                <div class="slds-box slds-theme_shade slds-m-bottom_medium">
+                    <p class="slds-text-heading_small slds-m-bottom_x-small">MISMO Form — Coming Soon</p>
+                    <p class="slds-text-body_regular">Non-UWM loan creation via MISMO form is under development. Please
+                        create the loan manually in your LOS and update the Opportunity record.</p>
+                </div>
+                <div class="slds-text-align_right">
+                    <lightning-button label="Close" variant="brand" onclick={handleClose}></lightning-button>
+                </div>
+            </div>
+        </template>
 
-    <!-- Screen 2b: Other Lender — MISMO stub -->
-    <template if:true={showOther}>
-      <div class="slds-p-around_medium">
-        <div class="slds-box slds-theme_shade slds-m-bottom_medium">
-          <p class="slds-text-heading_small slds-m-bottom_x-small">MISMO Form — Coming Soon</p>
-          <p class="slds-text-body_regular">Non-UWM loan creation via MISMO form is under development. Please create the loan manually in your LOS and update the Opportunity record.</p>
-        </div>
-        <div class="slds-text-align_right">
-          <lightning-button label="Close" variant="brand" onclick={handleClose}></lightning-button>
-        </div>
-      </div>
-    </template>
-
-  </lightning-card>
+    </lightning-card>
 </template>

@@ -1,0 +1,271 @@
+<template>
+    <lightning-card title="Create in UWM" icon-name="standard:lead">
+        <div class="container slds-p-around_medium">
+
+            <div class="topbar">
+                <div class="topbar-left">
+                    <div class="headline">Lead Submission Workspace</div>
+                    <div class="subheadline">
+                        Validate the 1003, create the loan in UWM, convert the Lead, and move directly into the
+                        Opportunity workflow.
+                    </div>
+                </div>
+
+                <div class="topbar-right">
+                    <span class={statusClass}>{statusLabel}</span>
+                </div>
+            </div>
+
+            <template if:true={showSummary}>
+                <div class="summary-card slds-m-top_medium">
+                    <div class="section-header">
+                        <div class="section-title">Submission Summary</div>
+                        <lightning-button
+                                variant="base"
+                                label={summaryToggleLabel}
+                                onclick={toggleSummary}>
+                        </lightning-button>
+                    </div>
+
+                    <div class="summary-grid">
+                        <div class="summary-item">
+                            <div class="summary-label">Status</div>
+                            <div class="summary-value">{statusLabel}</div>
+                        </div>
+                        <div class="summary-item">
+                            <div class="summary-label">Checklist Score</div>
+                            <div class="summary-value">{passedCount} / {totalCount}</div>
+                        </div>
+                        <div class="summary-item">
+                            <div class="summary-label">Failed Items</div>
+                            <div class="summary-value">{failedCount}</div>
+                        </div>
+                        <div class="summary-item">
+                            <div class="summary-label">Ready %</div>
+                            <div class="summary-value">{readinessPercent}%</div>
+                        </div>
+                    </div>
+
+                    <div class="progress-wrap slds-m-top_small">
+                        <div class="progress-bar">
+                            <div class="progress-bar-fill" style={readinessPercentStyle}></div>
+                        </div>
+                    </div>
+
+                    <div class="summary-text slds-m-top_small">
+                        {summaryText}
+                    </div>
+
+                    <div class="help-text slds-m-top_x-small">
+                        {actionHelpText}
+                    </div>
+
+                    <template if:true={hasLastRefreshAt}>
+                        <div class="timestamp slds-m-top_small">
+                            Last Checklist Refresh: {formattedLastRefreshAt}
+                        </div>
+                    </template>
+
+                    <template if:true={hasLastSubmitAt}>
+                        <div class="timestamp slds-m-top_x-small">
+                            Last Submit Attempt: {formattedLastSubmitAt}
+                        </div>
+                    </template>
+                </div>
+            </template>
+
+            <template if:false={showSummary}>
+                <div class="section-toggle-row slds-m-top_medium">
+                    <lightning-button
+                            variant="base"
+                            label={summaryToggleLabel}
+                            onclick={toggleSummary}>
+                    </lightning-button>
+                </div>
+            </template>
+
+            <template if:true={showErrorBanner}>
+                <div class="banner error slds-m-top_medium">
+                    <div class="banner-title">Submission Error</div>
+                    <div class="banner-body">{errorMessage}</div>
+                </div>
+            </template>
+
+            <template if:true={showSuccessBanner}>
+                <div class="banner success slds-m-top_medium">
+                    <div class="banner-title">Submission Success</div>
+                    <div class="banner-body">{successMessage}</div>
+                </div>
+            </template>
+
+            <div class="section-card slds-m-top_medium">
+                <div class="section-header">
+                    <div class="section-title">Readiness Checklist</div>
+                    <lightning-button
+                            variant="base"
+                            label={checklistToggleLabel}
+                            onclick={toggleChecklist}>
+                    </lightning-button>
+                </div>
+
+                <template if:true={showChecklistSection}>
+                    <div class="checklist-box slds-m-top_small">
+                        <template for:each={checklistRows} for:item="item">
+                            <div key={item.rowKey} class={item.rowClass}>
+                                <div class="row-left">
+                                    <lightning-icon
+                                            icon-name={item.iconName}
+                                            variant={item.iconVariant}
+                                            size="x-small">
+                                    </lightning-icon>
+
+                                    <div class="row-text">
+                                        <div class="row-label">{item.label}</div>
+                                        <div class="row-help">{item.help}</div>
+                                    </div>
+                                </div>
+
+                                <div class="row-right">
+                                    <span class={item.statusClass}>{item.statusText}</span>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+
+                <template if:false={showChecklistSection}>
+                    <div class="collapsed-message slds-m-top_small">
+                        Checklist is hidden.
+                    </div>
+                </template>
+            </div>
+
+            <div class="section-card slds-m-top_medium">
+                <div class="section-header">
+                    <div class="section-title">Submission Result</div>
+                    <lightning-button
+                            variant="base"
+                            label={submissionToggleLabel}
+                            onclick={toggleSubmission}>
+                    </lightning-button>
+                </div>
+
+                <template if:true={showSubmissionSection}>
+                    <template if:true={hasSubmissionResult}>
+                        <div class="result-box slds-m-top_small">
+                            <template for:each={resultRows} for:item="row">
+                                <div key={row.key} class="result-row">
+                                    <div class="result-label">{row.label}</div>
+                                    <div class="result-value">{row.value}</div>
+                                </div>
+                            </template>
+
+                            <div class="result-actions slds-m-top_medium">
+                                <template if:true={loanNumber}>
+                                    <lightning-button
+                                            label="Copy Loan Number"
+                                            onclick={handleCopyLoanNumber}>
+                                    </lightning-button>
+                                </template>
+
+                                <template if:true={requestId}>
+                                    <lightning-button
+                                            class="slds-m-left_small"
+                                            label="Copy Request ID"
+                                            onclick={handleCopyRequestId}>
+                                    </lightning-button>
+                                </template>
+
+                                <template if:true={transactionId}>
+                                    <lightning-button
+                                            class="slds-m-left_small"
+                                            label="Copy Transaction ID"
+                                            onclick={handleCopyTransactionId}>
+                                    </lightning-button>
+                                </template>
+
+                                <template if:true={opportunityId}>
+                                    <lightning-button
+                                            class="slds-m-left_small"
+                                            label="Copy Opportunity ID"
+                                            onclick={handleCopyOpportunityId}>
+                                    </lightning-button>
+
+                                    <lightning-button
+                                            variant="brand-outline"
+                                            class="slds-m-left_small"
+                                            label="Open Opportunity"
+                                            onclick={handleNavigateToOpportunity}>
+                                    </lightning-button>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+
+                    <template if:false={hasSubmissionResult}>
+                        <div class="empty-state slds-m-top_small">
+                            No submission result yet.
+                        </div>
+                    </template>
+                </template>
+
+                <template if:false={showSubmissionSection}>
+                    <div class="collapsed-message slds-m-top_small">
+                        Submission result is hidden.
+                    </div>
+                </template>
+            </div>
+
+            <div class="section-card slds-m-top_medium">
+                <div class="section-header">
+                    <div class="section-title">Advanced Controls</div>
+                    <lightning-button
+                            variant="base"
+                            label={debugToggleLabel}
+                            onclick={toggleDebug}>
+                    </lightning-button>
+                </div>
+
+                <template if:true={showDebug}>
+                    <div class="advanced-grid slds-m-top_small">
+                        <lightning-input
+                                type="toggle"
+                                label="Enable Debug Mode"
+                                checked={debugMode}
+                                onchange={handleDebugModeChange}>
+                        </lightning-input>
+                    </div>
+
+                    <template if:true={debugMessage}>
+                        <div class="debug-box slds-m-top_small">
+                            {debugMessage}
+                        </div>
+                    </template>
+                </template>
+            </div>
+
+            <div class="footer-actions slds-m-top_large">
+                <lightning-button
+                        label={refreshLabel}
+                        onclick={handleRefreshChecklist}
+                        disabled={disableRefresh}>
+                </lightning-button>
+
+                <lightning-button
+                        class="slds-m-left_small"
+                        label="Reload All"
+                        onclick={handleReloadAll}
+                        disabled={disableRefresh}>
+                </lightning-button>
+
+                <lightning-button
+                        variant="brand"
+                        class="slds-m-left_small"
+                        label={createLabel}
+                        onclick={handleCreate}
+                        disabled={disableCreate}>
+                </lightning-button>
+            </div>
+        </div>
+    </lightning-card>
+</template>

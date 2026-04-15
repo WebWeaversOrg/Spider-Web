@@ -9,7 +9,10 @@
     -ms-overflow-style: none;
     white-space: nowrap;
 }
-.path-wrap::-webkit-scrollbar { display: none; }
+
+.path-wrap::-webkit-scrollbar {
+    display: none;
+}
 
 .stage-group {
     display: flex;
@@ -56,17 +59,45 @@
 }
 
 /* ── Done (completed stages) ── */
-.stage.done .dot  { background: #39b061; border: 2px solid #39b061; }
-.stage.done .lbl  { color: #39b061; }
-.conn.done        { background: #39b061; }
+.stage.done .dot {
+    background: #39b061;
+    border: 2px solid #39b061;
+}
+
+.stage.done .lbl {
+    color: #39b061;
+}
+
+.conn.done {
+    background: #39b061;
+}
 
 /* ── Current stage ── */
-.stage.current .dot  { background: #03c78d; border: 2px solid #03c78d;
-                        box-shadow: 0 0 0 3px rgba(3,199,141,0.3); }
-.stage.current .lbl  { color: #03c78d; font-weight: 800; }
-.conn.current        { background: rgba(255,255,255,0.2); }
+.stage.current .dot {
+    background: #03c78d;
+    border: 2px solid #03c78d;
+    box-shadow: 0 0 0 3px rgba(3, 199, 141, 0.3);
+}
+
+.stage.current .lbl {
+    color: #03c78d;
+    font-weight: 800;
+}
+
+.conn.current {
+    background: rgba(255, 255, 255, 0.2);
+}
 
 /* ── Future stages ── */
-.stage.future .dot { background: transparent; border: 2px solid rgba(255,255,255,0.25); }
-.stage.future .lbl { color: rgba(255,255,255,0.4); }
-.conn.future       { background: rgba(255,255,255,0.15); }
+.stage.future .dot {
+    background: transparent;
+    border: 2px solid rgba(255, 255, 255, 0.25);
+}
+
+.stage.future .lbl {
+    color: rgba(255, 255, 255, 0.4);
+}
+
+.conn.future {
+    background: rgba(255, 255, 255, 0.15);
+}

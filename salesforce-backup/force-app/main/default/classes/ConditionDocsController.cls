@@ -1,17 +1,17 @@
 /**
- * ConditionDocsController
- *
- * Submits condition attachments to UWM Underwriting via the attachment-submit Lambda.
- * This handles step 4 of UWM's Condition Documents Workflow:
- *   1. View Loan Conditions (EASE / View Conditions API)
- *   2. Upload documents (Documents API → returns documentId)
- *   3. Associate documents to conditions
- *   4. Submit attachments to Underwriting (this controller)
- *
- * The user provides UWM documentId(s) and conditionId(s) from EASE.
- * Once Phase 7 (conditions webhook) is deployed, conditionIds will
- * auto-populate from UWM_Condition__c records in Salesforce.
- */
+* ConditionDocsController
+*
+* Submits condition attachments to UWM Underwriting via the attachment-submit Lambda.
+* This handles step 4 of UWM's Condition Documents Workflow:
+*   1. View Loan Conditions (EASE / View Conditions API)
+*   2. Upload documents (Documents API → returns documentId)
+*   3. Associate documents to conditions
+*   4. Submit attachments to Underwriting (this controller)
+*
+* The user provides UWM documentId(s) and conditionId(s) from EASE.
+* Once Phase 7 (conditions webhook) is deployed, conditionIds will
+* auto-populate from UWM_Condition__c records in Salesforce.
+*/
 public with sharing class ConditionDocsController {
 
     private static final List<String> ALLOWED_DOC_TYPES = new List<String>{
@@ -27,8 +27,8 @@ public with sharing class ConditionDocsController {
 
     public class SubmitResult {
         @AuraEnabled public Boolean success;
-        @AuraEnabled public String  correlationId;
-        @AuraEnabled public String  errorMessage;
+        @AuraEnabled public String correlationId;
+        @AuraEnabled public String errorMessage;
         @AuraEnabled public Boolean fullySubmitted;
         @AuraEnabled public Boolean partiallySubmitted;
         @AuraEnabled public Boolean rejected;
@@ -45,21 +45,21 @@ public with sharing class ConditionDocsController {
     }
 
     /**
-     * Submit condition attachments to UWM.
-     *
-     * @param opportunityId   The Opportunity record ID
-     * @param documentType    One of the 6 allowed document types
-     * @param documentIds     Comma-separated UWM document IDs (integers from Documents API)
-     * @param conditionIds    Comma-separated UWM condition IDs (e.g. "123456789_1_123")
-     * @param comments        Optional comments for the underwriter
-     */
+    * Submit condition attachments to UWM.
+    *
+    * @param opportunityId The Opportunity record ID
+    * @param documentType One of the 6 allowed document types
+    * @param documentIds Comma-separated UWM document IDs (integers from Documents API)
+    * @param conditionIds Comma-separated UWM condition IDs (e.g. "123456789_1_123")
+    * @param comments Optional comments for the underwriter
+    */
     @AuraEnabled
     public static SubmitResult submitAttachments(
-        Id opportunityId,
-        String documentType,
-        String documentIds,
-        String conditionIds,
-        String comments
+    Id opportunityId,
+    String documentType,
+    String documentIds,
+    String conditionIds,
+    String comments
     ) {
         SubmitResult result = new SubmitResult();
         result.errors = new List<String>();
@@ -68,15 +68,15 @@ public with sharing class ConditionDocsController {
             // Validate Opportunity has loan number. createInUwm writes to
             // UWM_Loan_Id__c; UWM_Loan_Number__c is a legacy/alternate field.
             Opportunity opp = [
-                SELECT Id, UWM_Loan_Number__c, UWM_Loan_Id__c
-                FROM Opportunity
-                WHERE Id = :opportunityId
-                LIMIT 1
+            SELECT Id, UWM_Loan_Number__c, UWM_Loan_Id__c
+            FROM Opportunity
+            WHERE Id = :opportunityId
+            LIMIT 1
             ];
 
             String loanNumber = String.isNotBlank(opp.UWM_Loan_Number__c)
-                ? opp.UWM_Loan_Number__c
-                : opp.UWM_Loan_Id__c;
+            ? opp.UWM_Loan_Number__c
+            : opp.UWM_Loan_Id__c;
 
             if (String.isBlank(loanNumber)) {
                 result.success = false;

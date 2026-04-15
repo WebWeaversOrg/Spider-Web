@@ -1,0 +1,23 @@
+.rate-box {
+    background: #f8f9fb;
+    border-radius: 16px;
+    padding: 20px;
+    text-align: center;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+}
+
+.rate {
+    font-size: 48px;
+    font-weight: bold;
+    margin: 0;
+}
+
+.label {
+    font-size: 14px;
+    color: gray;
+}
+
+.details {
+    margin-top: 15px;
+    font-size: 15px;
+}

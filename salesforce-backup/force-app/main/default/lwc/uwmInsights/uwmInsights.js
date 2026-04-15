@@ -1,5 +1,5 @@
-import { LightningElement, api, wire } from 'lwc';
-import { ShowToastEvent } from 'lightning/platformShowToastEvent';
+import {LightningElement, api, wire} from 'lwc';
+import {ShowToastEvent} from 'lightning/platformShowToastEvent';
 import getQueryOptions from '@salesforce/apex/InsightsController.getQueryOptions';
 import runQuery from '@salesforce/apex/InsightsController.runQuery';
 
@@ -14,7 +14,7 @@ export default class UwmInsights extends LightningElement {
     errorMessage = null;
 
     @wire(getQueryOptions)
-    wiredOptions({ data, error }) {
+    wiredOptions({data, error}) {
         if (data) {
             this.queryOptions = data.map(opt => ({
                 label: opt.label,

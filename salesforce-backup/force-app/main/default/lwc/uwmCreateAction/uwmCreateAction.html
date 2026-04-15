@@ -1,0 +1,25 @@
+<template>
+    <lightning-quick-action-panel header="Create in UWM">
+
+        <template if:true={loading}>
+            <div class="loading-overlay">
+                <div class="spinner"></div>
+                <span class="loading-text">Processing...</span>
+            </div>
+        </template>
+
+        <template if:false={loading}>
+            <div class="cyberpanel">
+                <div class="cyberpanel-header">Loan / Opportunity</div>
+                <div class="cyberpanel-body">
+                    <span class="glitch-text">{combinedIds}</span>
+                </div>
+            </div>
+
+            <div class="slds-m-top_medium slds-grid slds-grid_align-end slds-gap_small">
+                <lightning-button label="Cancel" onclick={handleCancel}></lightning-button>
+            </div>
+        </template>
+
+    </lightning-quick-action-panel>
+</template>

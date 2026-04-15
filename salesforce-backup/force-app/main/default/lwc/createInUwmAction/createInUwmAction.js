@@ -1,10 +1,10 @@
-import { LightningElement, api, wire } from 'lwc';
-import { getRecord } from 'lightning/uiRecordApi';
+import {LightningElement, api, wire} from 'lwc';
+import {getRecord} from 'lightning/uiRecordApi';
 import checkReadiness from '@salesforce/apex/UwmLoanCreateController.checkReadiness';
 import createInUwmApex from '@salesforce/apex/UwmLoanCreateController.createInUwm';
-import { ShowToastEvent } from 'lightning/platformShowToastEvent';
-import { CloseActionScreenEvent } from 'lightning/actions';
-import { NavigationMixin } from 'lightning/navigation';
+import {ShowToastEvent} from 'lightning/platformShowToastEvent';
+import {CloseActionScreenEvent} from 'lightning/actions';
+import {NavigationMixin} from 'lightning/navigation';
 
 const WATCHED_FIELDS = [
     'Lead.App_FName__c', 'Lead.App_LName__c',
@@ -27,6 +27,7 @@ export default class CreateInUwmAction extends NavigationMixin(LightningElement)
     readinessMessage = '';
     ready = false;
     submitting = false;
+
     get submitDisabled() {
         return this.submitting || !this.ready;
     }
@@ -39,8 +40,8 @@ export default class CreateInUwmAction extends NavigationMixin(LightningElement)
         return this.missing.length > 0;
     }
 
-    @wire(getRecord, { recordId: '$recordId', fields: WATCHED_FIELDS })
-    wiredLead({ data }) {
+    @wire(getRecord, {recordId: '$recordId', fields: WATCHED_FIELDS})
+    wiredLead({data}) {
         if (data) {
             this.refreshReadiness();
         }
@@ -48,7 +49,7 @@ export default class CreateInUwmAction extends NavigationMixin(LightningElement)
 
     async refreshReadiness() {
         try {
-            const r = await checkReadiness({ leadId: this.recordId });
+            const r = await checkReadiness({leadId: this.recordId});
             this.ready = !!r?.ready;
             this.missing = r?.missing || [];
             this.readinessMessage = r?.message || '';
@@ -117,7 +118,7 @@ export default class CreateInUwmAction extends NavigationMixin(LightningElement)
     }
 
     toast(title, message, variant) {
-        this.dispatchEvent(new ShowToastEvent({ title, message, variant }));
+        this.dispatchEvent(new ShowToastEvent({title, message, variant}));
     }
 
     reduceError(error) {

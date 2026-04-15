@@ -14,7 +14,8 @@
                 <template if:false={hasLoanNumber}>
                     <div class="slds-box slds-theme_shade slds-m-bottom_small">
                         <p class="slds-text-color_error">
-                            <lightning-icon icon-name="utility:warning" size="x-small" variant="error" class="slds-m-right_x-small"></lightning-icon>
+                            <lightning-icon icon-name="utility:warning" size="x-small" variant="error"
+                                            class="slds-m-right_x-small"></lightning-icon>
                             No UWM Loan Number. Import the loan first.
                         </p>
                     </div>
@@ -23,47 +24,47 @@
                 <!-- Form -->
                 <template if:true={hasLoanNumber}>
                     <lightning-combobox
-                        label="Document Type"
-                        value={selectedDocType}
-                        options={docTypeOptions}
-                        onchange={handleDocTypeChange}
-                        class="slds-m-bottom_small"
-                        required>
+                            label="Document Type"
+                            value={selectedDocType}
+                            options={docTypeOptions}
+                            onchange={handleDocTypeChange}
+                            class="slds-m-bottom_small"
+                            required>
                     </lightning-combobox>
 
                     <lightning-input
-                        label="UWM Document ID(s)"
-                        value={documentIds}
-                        onchange={handleDocIdsChange}
-                        placeholder="1234, 5678"
-                        field-level-help="Comma-separated document IDs from UWM Documents API / EASE"
-                        class="slds-m-bottom_small"
-                        required>
+                            label="UWM Document ID(s)"
+                            value={documentIds}
+                            onchange={handleDocIdsChange}
+                            placeholder="1234, 5678"
+                            field-level-help="Comma-separated document IDs from UWM Documents API / EASE"
+                            class="slds-m-bottom_small"
+                            required>
                     </lightning-input>
 
                     <lightning-input
-                        label="Condition ID(s)"
-                        value={conditionIds}
-                        onchange={handleCondIdsChange}
-                        placeholder="123456789_1_123, 987654321_1_321"
-                        field-level-help="Comma-separated condition IDs from EASE"
-                        class="slds-m-bottom_small"
-                        required>
+                            label="Condition ID(s)"
+                            value={conditionIds}
+                            onchange={handleCondIdsChange}
+                            placeholder="123456789_1_123, 987654321_1_321"
+                            field-level-help="Comma-separated condition IDs from EASE"
+                            class="slds-m-bottom_small"
+                            required>
                     </lightning-input>
 
                     <lightning-textarea
-                        label="Comments (optional)"
-                        value={comments}
-                        onchange={handleCommentsChange}
-                        placeholder="Notes for the underwriter"
-                        class="slds-m-bottom_medium">
+                            label="Comments (optional)"
+                            value={comments}
+                            onchange={handleCommentsChange}
+                            placeholder="Notes for the underwriter"
+                            class="slds-m-bottom_medium">
                     </lightning-textarea>
 
                     <lightning-button
-                        variant="brand"
-                        label={buttonLabel}
-                        onclick={handleSubmit}
-                        disabled={submitDisabled}>
+                            variant="brand"
+                            label={buttonLabel}
+                            onclick={handleSubmit}
+                            disabled={submitDisabled}>
                     </lightning-button>
                 </template>
 
@@ -80,7 +81,8 @@
                         <div class="slds-grid slds-gutters">
                             <div class="slds-col slds-size_1-of-2">
                                 <p class="slds-text-title_caps">Status</p>
-                                <lightning-badge label={resultStatusLabel} class="slds-m-top_xx-small"></lightning-badge>
+                                <lightning-badge label={resultStatusLabel}
+                                                 class="slds-m-top_xx-small"></lightning-badge>
                             </div>
                             <div class="slds-col slds-size_1-of-2">
                                 <p class="slds-text-title_caps">Correlation ID</p>

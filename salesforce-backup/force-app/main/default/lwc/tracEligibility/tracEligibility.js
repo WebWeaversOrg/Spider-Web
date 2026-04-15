@@ -1,5 +1,5 @@
-import { LightningElement, api, wire, track } from 'lwc';
-import { getRecord } from 'lightning/uiRecordApi';
+import {LightningElement, api, wire, track} from 'lwc';
+import {getRecord} from 'lightning/uiRecordApi';
 import checkReadiness from '@salesforce/apex/TracEligibilityController.checkReadiness';
 import checkEligibility from '@salesforce/apex/TracEligibilityController.checkEligibility';
 
@@ -23,7 +23,7 @@ export default class TracEligibility extends LightningElement {
 
     async loadReadiness() {
         try {
-            this.readiness = await checkReadiness({ opportunityId: this.recordId });
+            this.readiness = await checkReadiness({opportunityId: this.recordId});
         } catch (error) {
             this.errorMessage = this.extractError(error);
         }
@@ -35,7 +35,7 @@ export default class TracEligibility extends LightningElement {
         this.result = null;
 
         try {
-            this.result = await checkEligibility({ opportunityId: this.recordId });
+            this.result = await checkEligibility({opportunityId: this.recordId});
             if (!this.result.success) {
                 this.errorMessage = this.result.errorMessage;
             }
