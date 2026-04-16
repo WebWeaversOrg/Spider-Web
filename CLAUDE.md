@@ -68,6 +68,31 @@ Open in Godot 4.6 editor. Export preset configured for Windows Desktop.
 - **archive_sentinel_anime** follows a multi-stage pipeline defined in `registry.yaml`: ingest, normalize, extract, index, then RAG-powered search/chat.
 - **Root `package.json`** exists at `~/package.json` with shared deps (axios, dotenv, xmlbuilder2, nodemon) — this is separate from per-project package.json files.
 
+## Toolchain
+
+Python is managed with **pyenv** (installed via `pacman -S pyenv`) so the
+system interpreter is not shadowed.
+
+- **System Python**: 3.14.x at `/usr/bin/python3`. `pyenv global` stays `system`
+  — never override globally or pacman hooks break.
+- **Managed Python**: 3.12.9 under `~/.pyenv/versions/3.12.9/`. Activate
+  per-session with `pyenv shell 3.12.9`, or per-project with `pyenv local 3.12.9`
+  inside a subdirectory (never at repo root).
+- **Shell init**: sentinel-guarded block (`# >>> pyenv init (Spider-Web Step 1) >>>`)
+  lives in the user's shell rc (`~/.bashrc` / `~/.zshrc` / `~/.config/fish/config.fish`).
+- **Why 3.12**: Aider (see Step 3 in the cost-optimization rollout) requires
+  Python ≤3.12; 3.14 is too new for its deps as of April 2026.
+- **Required build deps** (installed once, for pyenv to build CPython with full
+  stdlib): `base-devel openssl zlib xz tk libffi readline ncurses sqlite bzip2 gdbm`.
+
+Verify end-to-end:
+```bash
+pyenv versions                              # lists * system and 3.12.9
+pyenv global                                # should print: system
+pyenv shell 3.12.9 && python --version      # 3.12.9
+pyenv shell --unset && python3 --version    # 3.14.x
+```
+
 ## Git Conventions
 
 - Single branch (`main`), single remote
