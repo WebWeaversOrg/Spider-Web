@@ -371,3 +371,22 @@ providers:
   xai:
     base_url: https://api.x.ai/v1
     env_key: XAI_API_KEY
+
+# ── Hermes Bridge ──────────────────────────────────────────────────
+# Spider Web -> Hermes: handled by core/hermes/ (ACP over subprocess)
+# Hermes -> Spider Web: declare Spider Web's MCP server below so Hermes
+#   can discover all 50+ tools (shell, salesforce, trading, HF, etc.)
+#
+# To enable: add this to ~/.hermes/config.yaml under mcp_servers:
+#   spider_web:
+#     command: python
+#     args: ["-m", "agentic_hub.core.mcp.server"]
+#     env:
+#       PYTHONPATH: /home/bobbyblowssmoke/spider.Web/src
+hermes_bridge:
+  enabled: true
+  hermes_binary: hermes       # or absolute path
+  acp_timeout: 300             # seconds per prompt call
+  circuit_breaker:
+    max_failures: 3
+    cooldown_seconds: 300
