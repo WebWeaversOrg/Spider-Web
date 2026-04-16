@@ -4,6 +4,9 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
+import re
+import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -15,8 +18,17 @@ DATA_DIR = Path(__file__).parent.parent.parent.parent / "data"
 CONV_DIR = DATA_DIR / "conversations"
 INDEX_FILE = CONV_DIR / "index.json"
 
+_SAFE_ID = re.compile(r"^[a-zA-Z0-9_\-]{1,128}$")
+
 _index_lock = asyncio.Lock()
 _file_locks: dict[str, asyncio.Lock] = {}
+
+
+def _sanitize_id(conversation_id: str) -> str:
+    """Validate and return a safe conversation ID, or raise ValueError."""
+    if not _SAFE_ID.match(conversation_id):
+        raise ValueError(f"Invalid conversation ID: {conversation_id!r}")
+    return conversation_id
 
 
 def _get_lock(conversation_id: str) -> asyncio.Lock:
@@ -31,6 +43,22 @@ def _now_iso() -> str:
 
 def _ensure_dirs() -> None:
     CONV_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _atomic_write(path: Path, content: str) -> None:
+    """Write content to path atomically via temp file + rename."""
+    _ensure_dirs()
+    fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(content)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def _read_index() -> dict[str, Any]:
@@ -51,9 +79,8 @@ def _read_index() -> dict[str, Any]:
 
 
 def _write_index(index: dict[str, Any]) -> None:
-    _ensure_dirs()
     index["updated_at"] = _now_iso()
-    INDEX_FILE.write_text(json.dumps(index, indent=2, default=str))
+    _atomic_write(INDEX_FILE, json.dumps(index, indent=2, default=str))
 
 
 def _safe_preview(text: str, limit: int = 140) -> str:
@@ -115,7 +142,7 @@ class ConversationMemory:
     """
 
     def __init__(self, conversation_id: str, max_messages: int = 50):
-        self.conversation_id = conversation_id
+        self.conversation_id = _sanitize_id(conversation_id)
         self.max_messages = max_messages
         self._messages: list[Message] = []
         self._redis = None
@@ -267,19 +294,21 @@ def list_conversations(limit: int = 50) -> list[dict[str, Any]]:
 
 
 def get_conversation_meta(session_id: str) -> dict[str, Any]:
+    session_id = _sanitize_id(session_id)
     index = _read_index()
     return dict(index.get("conversations", {}).get(session_id, {}) or {})
 
 
 def load_conversation_messages(session_id: str, limit: int = 0) -> list[dict[str, Any]]:
     """Load messages for a persisted conversation from disk."""
-    path = CONV_DIR / f"{session_id}.jsonl"
+    session_id = _sanitize_id(session_id)
     mem = ConversationMemory(session_id)
     msgs = mem.load_all_messages(limit=limit)
     return [m.__dict__ for m in msgs]
 
 
 async def set_conversation_title(session_id: str, title: str) -> dict[str, Any]:
+    session_id = _sanitize_id(session_id)
     t = (title or "").strip()[:120]
     if not t:
         t = "New conversation"

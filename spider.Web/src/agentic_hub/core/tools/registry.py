@@ -288,6 +288,13 @@ def _register_builtins(registry: ToolRegistry) -> None:
     except Exception:
         pass  # Trading dependencies optional
 
+    # Hermes bridge — delegate tasks to Hermes Agent via ACP
+    try:
+        from agentic_hub.core.hermes.tool import HermesTaskTool
+        registry.register(HermesTaskTool())  # unrestricted: all spiders can delegate
+    except Exception as e:
+        logger.warning(f"Hermes bridge tool registration failed (non-fatal): {e}")
+
     # Load YAML overrides if available
     try:
         from agentic_hub.config import load_models_config

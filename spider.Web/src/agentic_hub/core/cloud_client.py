@@ -136,9 +136,14 @@ class AnthropicClient:
             raise
 
     async def _stream(self, kwargs: dict) -> AsyncIterator[str]:
-        async with self._client.messages.stream(**kwargs) as stream:
-            async for text in stream.text_stream:
-                yield text
+        try:
+            async with self._client.messages.stream(**kwargs) as stream:
+                async for text in stream.text_stream:
+                    yield text
+            cloud_circuit_record_success(self._provider_name)
+        except anthropic.RateLimitError:
+            cloud_circuit_record_failure(self._provider_name)
+            raise
 
     # ── Chat Completion (structured response + tools) ──────────────
 
@@ -820,11 +825,16 @@ class OpenAIClient:
         )
 
     async def _stream(self, kwargs: dict) -> AsyncIterator[str]:
-        kwargs["stream"] = True
-        stream = await self._client.chat.completions.create(**kwargs)
-        async for chunk in stream:
-            if chunk.choices and chunk.choices[0].delta.content:
-                yield chunk.choices[0].delta.content
+        try:
+            kwargs["stream"] = True
+            stream = await self._client.chat.completions.create(**kwargs)
+            async for chunk in stream:
+                if chunk.choices and chunk.choices[0].delta.content:
+                    yield chunk.choices[0].delta.content
+            cloud_circuit_record_success(self._provider_name)
+        except openai.RateLimitError:
+            cloud_circuit_record_failure(self._provider_name)
+            raise
 
     # ── Structured Outputs ───────────────────────────────────────
     # Spider: Router (guaranteed JSON classification), ALL spiders

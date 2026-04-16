@@ -143,7 +143,7 @@ def hermes_command(
         c.print("[dim]Install it (example):[/dim]")
         c.print("  [bold]cd ~/work/hermes-agent && python -m venv .venv && source .venv/bin/activate && pip install -e .[/bold]")
         raise typer.Exit(1)
-    passthrough = list(args or [])
+    passthrough = list(ctx.args or []) + list(args or [])
     if not passthrough:
         passthrough = ["--help"]
     raise typer.Exit(subprocess.call([exe, *passthrough]))
