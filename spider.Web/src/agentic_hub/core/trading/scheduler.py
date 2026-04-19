@@ -20,6 +20,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from agentic_hub.core.fs_safety import atomic_write
+
 logger = logging.getLogger(__name__)
 
 DATA_DIR = Path(__file__).parent.parent.parent.parent.parent / "data"
@@ -155,9 +157,9 @@ class StrategyScheduler:
 
     def _save_strategies(self):
         """Save strategies to disk."""
-        STRATEGIES_FILE.parent.mkdir(parents=True, exist_ok=True)
-        STRATEGIES_FILE.write_text(
-            json.dumps([s.to_dict() for s in self._strategies], indent=2)
+        atomic_write(
+            STRATEGIES_FILE,
+            json.dumps([s.to_dict() for s in self._strategies], indent=2),
         )
 
     def add_strategy(self, strategy: Strategy) -> None:

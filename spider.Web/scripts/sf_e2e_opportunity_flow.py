@@ -110,6 +110,13 @@ async def run(target_org: str, keep_open: bool) -> int:
     user_id = org.get("userId") or org.get("id")  # org display returns org id as "id" too
     # If sf didn't include userId, we still can use 'recent' list views.
 
+    # Lookup query for the "LO = current user" step. Salesforce User lookups
+    # match against Name; the local-part of the username (before "@" and the
+    # first ".") is a usable starting query for orgs where username is
+    # firstname.lastname@domain. Falls back to full username, then "User".
+    username = (org.get("username") or "").strip()
+    lo_lookup_query = (username.split("@")[0].split(".")[0] or username) or "User"
+
     list_path = "/lightning/o/Opportunity/list?filterName=Recent"
     login_url = (
         f"{instance_url}/secur/frontdoor.jsp?"
@@ -190,7 +197,7 @@ async def run(target_org: str, keep_open: bool) -> int:
             lo_set = False
             for lab in lo_labels:
                 try:
-                    await _pick_lookup(page, lab, "John", f"LO field ({lab})")
+                    await _pick_lookup(page, lab, lo_lookup_query, f"LO field ({lab})")
                     lo_set = True
                     break
                 except Exception:

@@ -19,6 +19,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from agentic_hub.core.fs_safety import atomic_write
+
 logger = logging.getLogger(__name__)
 
 DATA_DIR = Path(__file__).parent.parent.parent.parent / "data"
@@ -67,7 +69,7 @@ def _save_research(spider: str, data: dict):
     data["timestamp"] = datetime.now().isoformat()
     data["spider"] = spider
     filepath = RESEARCH_DIR / f"{spider}_latest.json"
-    filepath.write_text(json.dumps(data, indent=2, default=str))
+    atomic_write(filepath, json.dumps(data, indent=2, default=str))
 
     # Rolling log
     log_file = RESEARCH_DIR / f"{spider}_log.jsonl"
@@ -77,7 +79,7 @@ def _save_research(spider: str, data: dict):
     try:
         lines = log_file.read_text().strip().split("\n")
         if len(lines) > 100:
-            log_file.write_text("\n".join(lines[-100:]) + "\n")
+            atomic_write(log_file, "\n".join(lines[-100:]) + "\n")
     except Exception:
         pass
 

@@ -5,6 +5,8 @@ import json
 import logging
 from pathlib import Path
 
+from agentic_hub.core.fs_safety import atomic_write
+
 logger = logging.getLogger(__name__)
 
 PREFS_FILE = Path(__file__).parent.parent.parent.parent / "data" / "preferences.json"
@@ -61,9 +63,7 @@ def load_prefs() -> dict:
 
 def save_prefs(prefs: dict) -> None:
     """Save preferences to disk."""
-    PREFS_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with open(PREFS_FILE, "w") as f:
-        json.dump(prefs, f, indent=2)
+    atomic_write(PREFS_FILE, json.dumps(prefs, indent=2))
 
 
 def get_agent_context(prefs: dict) -> str:

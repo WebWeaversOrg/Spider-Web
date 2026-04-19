@@ -19,6 +19,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from agentic_hub.core.fs_safety import atomic_write
+
 logger = logging.getLogger(__name__)
 
 # Daemon uptime tracking (for achievement: cron_overlord)
@@ -55,9 +57,9 @@ def _save_intel(category: str, data: dict):
 
     # Current snapshot
     data["timestamp"] = datetime.now().isoformat()
-    filepath.write_text(json.dumps(data, indent=2, default=str))
+    atomic_write(filepath, json.dumps(data, indent=2, default=str))
 
-    # Append to rolling history (keep last 200 entries)
+    # Append to rolling history
     with open(history_file, "a") as f:
         f.write(json.dumps(data, default=str) + "\n")
 
@@ -65,7 +67,7 @@ def _save_intel(category: str, data: dict):
     try:
         lines = history_file.read_text().strip().split("\n")
         if len(lines) > 200:
-            history_file.write_text("\n".join(lines[-200:]) + "\n")
+            atomic_write(history_file, "\n".join(lines[-200:]) + "\n")
     except Exception:
         pass
 
@@ -312,7 +314,7 @@ def _save_state(key: str, state: dict) -> None:
     _ensure_dirs()
     path = STATE_DIR / f"{key}.json"
     try:
-        path.write_text(json.dumps(state, indent=2, default=str))
+        atomic_write(path, json.dumps(state, indent=2, default=str))
     except Exception:
         pass
 

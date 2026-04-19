@@ -24,6 +24,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from agentic_hub.core.fs_safety import atomic_write
+
 logger = logging.getLogger(__name__)
 
 DATA_DIR = Path(__file__).parent.parent.parent.parent / "data"
@@ -140,7 +142,7 @@ class ScoreDB:
         }
         try:
             SCORES_FILE.parent.mkdir(parents=True, exist_ok=True)
-            SCORES_FILE.write_text(json.dumps(data, indent=2))
+            atomic_write(SCORES_FILE, json.dumps(data, indent=2))
         except Exception as e:
             logger.warning(f"Score DB: can't save: {e}")
 
@@ -365,8 +367,7 @@ async def scout_models() -> dict:
     }
 
     try:
-        SUGGESTIONS_FILE.parent.mkdir(parents=True, exist_ok=True)
-        SUGGESTIONS_FILE.write_text(json.dumps(result, indent=2, default=str))
+        atomic_write(SUGGESTIONS_FILE, json.dumps(result, indent=2, default=str))
     except Exception as e:
         logger.warning(f"Scout: can't write suggestions: {e}")
 

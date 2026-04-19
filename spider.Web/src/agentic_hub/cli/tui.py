@@ -20,7 +20,6 @@ from rich.table import Table
 
 from pathlib import Path
 import tempfile
-import os
 
 console = Console()
 HUB_BASE = "http://localhost:8420"
@@ -409,3 +408,6 @@ async def tui_chat():
             console.print(f"\n[red]Error: {e}[/red]")
 
         console.print()
+
+if __name__ == "__main__":
+    asyncio.run(tui_chat())

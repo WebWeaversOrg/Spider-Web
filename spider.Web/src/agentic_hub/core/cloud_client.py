@@ -1719,6 +1719,17 @@ class GoogleClient:
     - batch → Cron (Automator)
     """
 
+    _provider_name: str = "google"
+
+    @staticmethod
+    def _is_rate_limit(exc: BaseException) -> bool:
+        """Best-effort 429 detection — Google SDKs vary (google-genai vs api_core)."""
+        name = type(exc).__name__
+        if name in ("ResourceExhausted", "TooManyRequests"):
+            return True
+        msg = str(exc).lower()
+        return any(k in msg for k in ("429", "resource_exhausted", "rate limit", "quota"))
+
     def __init__(self):
         from google import genai as _genai
         from google.genai import types as _types
@@ -1745,15 +1756,23 @@ class GoogleClient:
     async def chat(self, messages: list[dict], model: str = "gemini-3.1-pro",
                    max_tokens: int = 4096, temperature: float = 0.7, stream: bool = False) -> str:
         """Generate text from a conversation. Returns str."""
+        if cloud_circuit_open(self._provider_name):
+            raise CloudCircuitOpenError(self._provider_name)
         contents, system_text = self._to_contents(messages)
         config = self._types.GenerateContentConfig(
             temperature=temperature, max_output_tokens=max_tokens,
         )
         if system_text:
             config.system_instruction = system_text
-        resp = self._client.models.generate_content(
-            model=model, contents=contents, config=config,
-        )
+        try:
+            resp = self._client.models.generate_content(
+                model=model, contents=contents, config=config,
+            )
+        except Exception as e:
+            if self._is_rate_limit(e):
+                cloud_circuit_record_failure(self._provider_name)
+            raise
+        cloud_circuit_record_success(self._provider_name)
         return resp.text or ""
 
     async def chat_completion(
@@ -1761,6 +1780,8 @@ class GoogleClient:
         tools: list[dict] | None = None, max_tokens: int = 4096, temperature: float = 0.7,
     ) -> LLMResponse:
         """Chat with structured response — supports function calling."""
+        if cloud_circuit_open(self._provider_name):
+            raise CloudCircuitOpenError(self._provider_name)
         contents, system_text = self._to_contents(messages)
         config = self._types.GenerateContentConfig(
             temperature=temperature, max_output_tokens=max_tokens,
@@ -1777,9 +1798,15 @@ class GoogleClient:
                 ))
             config.tools = [self._types.Tool(function_declarations=gemini_tools)]
 
-        resp = self._client.models.generate_content(
-            model=model, contents=contents, config=config,
-        )
+        try:
+            resp = self._client.models.generate_content(
+                model=model, contents=contents, config=config,
+            )
+        except Exception as e:
+            if self._is_rate_limit(e):
+                cloud_circuit_record_failure(self._provider_name)
+            raise
+        cloud_circuit_record_success(self._provider_name)
         text_parts = []
         tool_calls_out = []
         for part in resp.candidates[0].content.parts:

@@ -1,5 +1,5 @@
 {
-  "crawled_at": "2026-04-15T08:19:42.529090",
+  "crawled_at": "2026-04-19T14:56:35.971311",
   "cpu": {
     "model": "AMD Ryzen 7 7735HS with Radeon Graphics",
     "cores": 16,
@@ -19,14 +19,14 @@
   },
   "disk": {
     "total_gb": 252,
-    "used_gb": 186,
-    "free_gb": 65,
+    "used_gb": 211,
+    "free_gb": 40,
     "filesystem": "/"
   },
   "os": {
     "name": "cachyos",
     "version": "",
-    "kernel": "6.19.12-1-cachyos",
+    "kernel": "7.0.0-1-cachyos",
     "distro": "CachyOS",
     "package_manager": "pacman",
     "shell": "/usr/bin/bash",
@@ -37,7 +37,7 @@
   },
   "tools": {
     "python": "Python 3.14.4",
-    "node": "v20.20.2",
+    "node": "v25.9.0",
     "npm": "11.12.1",
     "rust": "rustc 1.94.1 (e408947bf 2026-03-25) (Arch Linux rust 1:1.94.1-1.1)",
     "docker": "Docker version 29.4.0, build 9d7ad9ff18",
@@ -46,10 +46,10 @@
     "gcc": "gcc (GCC) 15.2.1 20260209",
     "make": "GNU Make 4.4.1",
     "cargo": "cargo 1.94.1 (29ea6fb6a 2026-03-24) (Arch Linux rust 1:1.94.1-1.1)",
-    "pip": "pip 25.3 from /home/bobbyblowssmoke/spider.Web/.venv/lib/python3.14/site-packages/pip (python 3.14)",
+    "pip": "pip 26.0.1 from /home/bobbyblowssmoke/spider.Web/.venv/lib/python3.14/site-packages/pip (python 3.14)",
     "godot": "4.6.2.stable.arch_linux.001aa128b",
     "dotnet": "10.0.104",
-    "jq": "jq-1.8.1",
+    "jq": "jq-1.8.1-dirty",
     "yq": "yq 3.4.3",
     "httpie": "3.2.4",
     "ripgrep": "ripgrep 15.1.0",
@@ -59,7 +59,7 @@
     "pgcli": "Version: 4.4.0",
     "redis-cli": "valkey-cli 9.0.3 (git:6e63ad9c-dirty)",
     "fzf": "0.71.0 (62899fd7)",
-    "lazygit": "commit=v0.61.0, build date=2026-04-06T23:07:52Z, build source=binaryRelease, version=0.61.0, os=linux, arch=amd64, git v",
+    "lazygit": "commit=v0.61.1, build date=2026-04-13T22:00:19Z, build source=binaryRelease, version=0.61.1, os=linux, arch=amd64, git v",
     "delta": "delta 0.19.2"
   },
   "ollama_models": [
@@ -72,12 +72,12 @@
       "size": "4.7 GB"
     },
     {
-      "name": "qwen-fast-hermes:latest",
-      "size": "6.6 GB"
-    },
-    {
       "name": "deepseek-r1-16k-hermes:latest",
       "size": "4.7 GB"
+    },
+    {
+      "name": "qwen-fast-hermes:latest",
+      "size": "6.6 GB"
     },
     {
       "name": "deepseek-r1-16k:latest",

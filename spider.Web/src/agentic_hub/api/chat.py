@@ -57,29 +57,42 @@ def _get_or_create_session(session_id: str | None) -> tuple[str, ConversationMem
 async def list_conversations(limit: int = 50):
     """List persisted conversations (server-side)."""
     from agentic_hub.core.memory import list_conversations as _list
-    return {"conversations": _list(limit=limit)}
+    # Off-load sync disk I/O so the event loop stays responsive under load.
+    convs = await asyncio.to_thread(_list, limit=limit)
+    return {"conversations": convs}
 
 
 @router.get("/conversations/{session_id}")
 async def get_conversation(session_id: str):
-    """Get conversation metadata."""
+    """Get conversation metadata. Bad IDs return an empty conversation, not 500."""
     from agentic_hub.core.memory import get_conversation_meta
-    return {"conversation": get_conversation_meta(session_id)}
+    try:
+        meta = await asyncio.to_thread(get_conversation_meta, session_id)
+    except ValueError:
+        meta = {}
+    return {"conversation": meta}
 
 
 @router.get("/conversations/{session_id}/messages")
 async def get_conversation_messages(session_id: str, limit: int = 0):
-    """Load conversation messages from disk (limit=0 → all)."""
+    """Load conversation messages from disk (limit=0 → all). Bad IDs return [], not 500."""
     from agentic_hub.core.memory import load_conversation_messages
-    msgs = load_conversation_messages(session_id, limit=limit)
+    # Long conversations can read MB of JSONL — off-load to a thread.
+    try:
+        msgs = await asyncio.to_thread(load_conversation_messages, session_id, limit)
+    except ValueError:
+        msgs = []
     return {"session_id": session_id, "messages": msgs}
 
 
 @router.post("/conversations/{session_id}/title")
 async def set_conversation_title(session_id: str, req: ConversationTitleRequest):
-    """Set a conversation title (server-side index only)."""
+    """Set a conversation title (server-side index only). Bad IDs are no-ops, not 500."""
     from agentic_hub.core.memory import set_conversation_title as _set
-    meta = await _set(session_id, req.title)
+    try:
+        meta = await _set(session_id, req.title)
+    except ValueError:
+        return {"status": "ignored", "conversation": {}}
     return {"status": "ok", "conversation": meta}
 
 

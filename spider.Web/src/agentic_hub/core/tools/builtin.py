@@ -3007,13 +3007,18 @@ class BatchEditTool(BaseTool):
                 error=f"{len(errors)} edit(s) failed validation",
             )
 
-        # All validated — apply atomically
+        # Per-file atomic writes. NOTE: this is NOT transactionally atomic
+        # across the batch — if the process dies partway through, earlier
+        # edits are durable on disk while later ones aren't. Each individual
+        # file is crash-safe (via atomic_write: fsync + os.replace + dir fsync).
+        # For true cross-file atomicity we'd need a WAL or per-edit snapshots.
+        from agentic_hub.core.fs_safety import atomic_write
         applied = []
         for edit in resolved_edits:
             p = edit["path"]
             content = p.read_text()
             new_content = content.replace(edit["old"], edit["new"], 1)
-            p.write_text(new_content)
+            atomic_write(p, new_content)
             applied.append(f"  #{edit['index']} {p.name}: applied")
 
         return ToolResult(

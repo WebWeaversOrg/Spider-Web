@@ -18,6 +18,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from agentic_hub.core.fs_safety import atomic_write
+
 logger = logging.getLogger(__name__)
 
 DATA_DIR = Path(__file__).parent.parent.parent.parent.parent / "data"
@@ -61,8 +63,7 @@ class HustleEngine:
                 self._opportunities = []
 
     def _save_opportunities(self):
-        OPPORTUNITIES_FILE.parent.mkdir(parents=True, exist_ok=True)
-        OPPORTUNITIES_FILE.write_text(json.dumps(self._opportunities, indent=2))
+        atomic_write(OPPORTUNITIES_FILE, json.dumps(self._opportunities, indent=2))
 
     def add_opportunity(self, opp: Opportunity) -> None:
         """Track a new opportunity."""

@@ -6,11 +6,12 @@ import json
 import logging
 import os
 import re
-import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+from agentic_hub.core.fs_safety import atomic_write
 
 logger = logging.getLogger(__name__)
 
@@ -45,21 +46,6 @@ def _ensure_dirs() -> None:
     CONV_DIR.mkdir(parents=True, exist_ok=True)
 
 
-def _atomic_write(path: Path, content: str) -> None:
-    """Write content to path atomically via temp file + rename."""
-    _ensure_dirs()
-    fd, tmp = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(content)
-        os.replace(tmp, path)
-    except BaseException:
-        try:
-            os.unlink(tmp)
-        except OSError:
-            pass
-        raise
-
 
 def _read_index() -> dict[str, Any]:
     _ensure_dirs()
@@ -80,7 +66,7 @@ def _read_index() -> dict[str, Any]:
 
 def _write_index(index: dict[str, Any]) -> None:
     index["updated_at"] = _now_iso()
-    _atomic_write(INDEX_FILE, json.dumps(index, indent=2, default=str))
+    atomic_write(INDEX_FILE, json.dumps(index, indent=2, default=str))
 
 
 def _safe_preview(text: str, limit: int = 140) -> str:

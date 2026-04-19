@@ -12,6 +12,8 @@ import re
 import uuid
 from dataclasses import dataclass
 
+from agentic_hub.core.fs_safety import atomic_write
+
 logger = logging.getLogger(__name__)
 
 TIMEOUT = 120  # 2 minutes — agents do real work
@@ -378,8 +380,7 @@ async def write_file(path: str, content: str) -> str:
     if err:
         return err
     try:
-        with open(path, "w") as f:
-            f.write(content)
+        atomic_write(path, content)
         return f"Written {len(content)} bytes to {path}"
     except Exception as e:
         return f"Error writing {path}: {e}"

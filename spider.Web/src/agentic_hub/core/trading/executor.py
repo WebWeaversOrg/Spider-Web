@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from agentic_hub.core.fs_safety import atomic_write
 from agentic_hub.core.trading.risk import (
     RiskGuardrails, TradeRequest, GuardrailResult, get_risk_engine,
 )
@@ -67,8 +68,7 @@ class TradeExecutor:
     def _save_approved_strategies(self):
         """Persist approved strategies."""
         path = DATA_DIR / "approved_strategies.json"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(list(self._approved_strategies)))
+        atomic_write(path, json.dumps(list(self._approved_strategies)))
 
     async def execute(
         self,

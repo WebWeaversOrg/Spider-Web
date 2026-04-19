@@ -7,6 +7,9 @@ WebSocket. The token is:
 
 Persisting the token avoids "token changes every restart" issues on Windows and
 stops browser sessions from bouncing between 200 and 401 after server restarts.
+
+Token writes go through `atomic_write` — a non-atomic crash mid-write would
+leave the token file empty and self-DoS the whole API until manually cleared.
 """
 from __future__ import annotations
 
@@ -14,6 +17,8 @@ import os
 import secrets
 import tempfile
 from pathlib import Path
+
+from agentic_hub.core.fs_safety import atomic_write
 
 
 def token_paths() -> list[Path]:
@@ -39,13 +44,7 @@ def _read_existing_token() -> str:
 def _write_token(token: str) -> None:
     for p in token_paths():
         try:
-            p.write_text(token)
-            # Best-effort permissions on POSIX
-            if os.name != "nt":
-                try:
-                    p.chmod(0o600)
-                except Exception:
-                    pass
+            atomic_write(p, token, mode=(None if os.name == "nt" else 0o600))
         except Exception:
             continue
 
