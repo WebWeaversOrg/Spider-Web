@@ -1,27 +1,49 @@
 # Ignore everything by default
 *
 
-# Allow Git to see directories
+# Allow Git to see directories (needed for traversing into whitelisted folders)
 !*/
 
-# Whitelist only the project directories you actually want
-!uwm-stub/
-!hello/
-!hello_api/
-!hello_cross/
+# Whitelist specific directories and their contents
+# Project files you actually want to track
 !project/
+!project/**/
 !test/
+!test/**/
 !spider.Web/
-!spider.Web/**
-!salesforce-backup/
-!salesforce-backup/**
+!spider.Web/**/
 
-# Whitelist specific files if needed
+# Additionally whitelist specific root files if needed
 !app32.exe
 !app64.exe
-!hello.exe
-spider.Web/data/rag.db
-spider.Web/data/rag.db-journal
-spider.Web/desktop/target/
-spider.Web/docs/anthropic/cookbook/
-spider.Web/docs/anthropic/sdk-python/
+!spider.Web/data/rag.db
+!spider.Web/data/rag.db-journal
+!.gemini/
+!.claude/
+!.claude/commands/
+!.claude/agents/
+# Whitelist specific files under spider.Web (previously missing !)
+!spider.Web/data/rag.db
+!spider.Web/data/rag.db-journal
+!spider.Web/desktop/target/
+!spider.Web/docs/anthropic/cookbook/
+!spider.Web/docs/anthropic/sdk-python/
+!spider.Web/docs/workspace-recovery-runbook.md
+.aider*
+
+# Build artifacts and dependencies
+**/node_modules/
+**/dist/
+**/build/
+**/.pytest_cache/
+**/.venv/
+**/.ruff_cache/
+**/.mypy_cache/
+**/__pycache__/
+
+# Logs and secrets
+*.log
+.env
+.env.*
+!.env.example
+uwm-integration/src/functions/nexa-hub-api/node_modules/

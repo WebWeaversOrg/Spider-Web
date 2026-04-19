@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository Overview
 
-This is a **personal workspace** — the home directory (`/home/bobbyblowssmoke`) is itself a git repo hosting several independent projects across different stacks. The root `.gitignore` uses a **whitelist approach** (`* ` + `!dir/`): everything is ignored unless explicitly allowed, so a new project directory must be added to the whitelist before it can be tracked. Only `project/`, `test/`, and `spider.Web/` are currently whitelisted — everything else in the project map below lives on disk as untracked working copies.
+This is a **personal workspace** located at `~/Desktop/Agents Downloads/` (previously the home directory itself was the git repo — it was moved here). The root `.gitignore` uses a **whitelist approach** (`*` + `!dir/`): everything is ignored unless explicitly allowed, so a new project directory must be added to the whitelist before it can be tracked. Only `project/`, `test/`, and `spider.Web/` are currently whitelisted — everything else in the project map below lives on disk as untracked working copies.
 
 When a project has its own `CLAUDE.md` (e.g. `spider.Web/CLAUDE.md`, `claude-agent-app/CLAUDE.md`) or `AGENTS.md` (`hermes-agent/AGENTS.md`, root `AGENTS.md`), **that file is authoritative for that sub-project** — prefer it over this file for per-project commands, architecture, and pitfalls.
 
@@ -51,7 +51,7 @@ sudo pacman -S --needed pyenv
 
 # Block 4 — pick up the new env
 source ~/.bashrc                # or ~/.zshrc / exec fish
-pyenv root                      # should print: /home/bobbyblowssmoke/.pyenv
+pyenv root                      # should print the PYENV_ROOT path (see ~/.bashrc)
 
 # Block 5 — install the interpreter (5–10 min compile)
 pyenv install 3.12.9
@@ -157,7 +157,7 @@ Open in Godot 4.6. Export preset is configured for Windows Desktop.
 - **uwm-integration** uses `run-local.js` as a harness that loads event JSON files from `events/` and routes to a handler — mimicking a serverless invocation pattern locally. Scripts in `package.json` are thin wrappers around this.
 - **spider.Web ↔ hermes-agent** are wired via an ACP (Agentic Client Protocol) bridge with a circuit breaker (see recent commit `c62f51b feat(spider.Web): wire Hermes ACP bridge with circuit breaker`); the circuit-breaker rules in `spider.Web/CLAUDE.md` (2× 429 → 5 min cooldown) are authoritative — do not retry-loop around it.
 - **archive_sentinel_anime** follows the 11-step pipeline in `registry.yaml`; steps are linear, and `pointer_only: true` sources (e.g. `discord`) must not be snapshotted locally.
-- **Root `package.json`** at `~/package.json` has shared deps (`axios`, `dotenv`, `xmlbuilder2`, `@openai/codex`, `nodemon`, stylelint) — it is **not** a project of its own; per-project `package.json` files take precedence.
+- **Root `package.json`** (at the repo root) has shared deps (`axios`, `dotenv`, `xmlbuilder2`, `@openai/codex`, `nodemon`, stylelint) — it is **not** a project of its own; per-project `package.json` files take precedence.
 - **Root `AGENTS.md`** was written for the removed `salesforce-backup/`. Its guidance (commit style, prettier-as-source-of-truth, `SF_USE_GENERIC_UNIX_KEYCHAIN=true`, don't commit large `.retrieved/` outputs) now applies to `sf-prod/`.
 
 ## Cross-cutting Rules
@@ -169,7 +169,7 @@ Open in Godot 4.6. Export preset is configured for Windows Desktop.
 
 ## Git Conventions
 
-- Single branch (`main`), single remote. Current working branch: `post-core-cleanup`.
+- Single branch (`main`), single remote.
 - `.gitignore` is a whitelist — to track a new project directory, add `!<dir>/` (and usually `!<dir>/**`) explicitly. Currently whitelisted: `project/`, `test/`, `spider.Web/`.
 - Commit-subject style varies by sub-project. For `sf-prod/` follow the short prefixed style documented in `AGENTS.md` (`SF: …`, `backup: …`, `deps: …`); `spider.Web/` uses Conventional Commits (`feat(spider.Web): …`, `fix: …`).
 - Git user: `emperorabraxas` (email `bobbywolf24@gmail.com` in `.gitconfig`). `pull.rebase = true`, `rerere.enabled = true`, delta is the pager with side-by-side diffs.
