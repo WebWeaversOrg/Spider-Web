@@ -1719,14 +1719,36 @@ class GoogleClient:
     - batch → Cron (Automator)
     """
 
+    _provider_name: str = "google"
+
     def __init__(self):
         from google import genai as _genai
         from google.genai import types as _types
         settings = get_settings()
-        self._api_key = getattr(settings, 'google_api_key', '') or ''
-        self._client = _genai.Client(api_key=self._api_key)
+        api_key = getattr(settings, 'google_api_key', '') or ''
+        self._client = _genai.Client(api_key=api_key)
         self._types = _types
         self._genai = _genai
+
+    def _call_with_breaker(self, fn, *args, **kwargs):
+        """Execute a google-genai API call under the cloud circuit breaker.
+
+        google-genai's sync SDK raises `google.genai.errors.ClientError` on
+        4xx responses, carrying the HTTP status on `.code`. A 429 is the
+        signal that UWM / Google is asking us to back off — record a
+        failure so the breaker can trip (2× 429 → 5-min cooldown, matching
+        the Anthropic + OpenAI clients above).
+        """
+        if cloud_circuit_open(self._provider_name):
+            raise CloudCircuitOpenError(self._provider_name)
+        try:
+            result = fn(*args, **kwargs)
+            cloud_circuit_record_success(self._provider_name)
+            return result
+        except self._genai.errors.ClientError as e:
+            if getattr(e, 'code', None) == 429:
+                cloud_circuit_record_failure(self._provider_name)
+            raise
 
     def _to_contents(self, messages: list[dict]) -> tuple[list, str]:
         """Convert OpenAI-format messages to Gemini contents + system instruction."""
@@ -1751,7 +1773,8 @@ class GoogleClient:
         )
         if system_text:
             config.system_instruction = system_text
-        resp = self._client.models.generate_content(
+        resp = self._call_with_breaker(
+            self._client.models.generate_content,
             model=model, contents=contents, config=config,
         )
         return resp.text or ""
@@ -1777,7 +1800,8 @@ class GoogleClient:
                 ))
             config.tools = [self._types.Tool(function_declarations=gemini_tools)]
 
-        resp = self._client.models.generate_content(
+        resp = self._call_with_breaker(
+            self._client.models.generate_content,
             model=model, contents=contents, config=config,
         )
         text_parts = []
