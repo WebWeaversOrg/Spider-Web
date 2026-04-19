@@ -262,6 +262,19 @@ class Orchestrator:
         conversation_history: list[dict] | None = None,
     ) -> AsyncIterator[str]:
         """Process user input: classify → route → stream response."""
+        # chat.py adds the current user turn to memory before calling
+        # process(), so conversation_history already contains it.  Strip
+        # so downstream consumers only see prior context.
+        if conversation_history:
+            hist = list(conversation_history)
+            if (
+                hist
+                and hist[-1].get("role") == "user"
+                and hist[-1].get("content") == user_message
+            ):
+                hist = hist[:-1]
+            conversation_history = hist
+
         # Step 1: Classify
         routing = await self._classify(user_message, conversation_history)
         route = routing.get("route", "chat")
@@ -950,6 +963,18 @@ class Orchestrator:
         import asyncio
         from agentic_hub.core.preferences import load_prefs, get_agent_context
 
+        # Same as process(): strip the current user turn that chat.py
+        # already appended to memory before calling council().
+        if conversation_history:
+            hist = list(conversation_history)
+            if (
+                hist
+                and hist[-1].get("role") == "user"
+                and hist[-1].get("content") == user_message
+            ):
+                hist = hist[:-1]
+            conversation_history = hist
+
         council_cfg = self._models_config.get("council", {})
         local_order = council_cfg.get("local_order", ["scholar", "coder", "automator", "oracle", "reviewer"])
 
@@ -995,6 +1020,9 @@ class Orchestrator:
             # declared but silently dropped). Cap at the last 6 turns
             # so we don't blow the spiders' context windows.
             history_tail = (conversation_history or [])[-6:]
+            # Anthropic rejects messages starting with assistant role
+            while history_tail and history_tail[0].get("role") != "user":
+                history_tail = history_tail[1:]
             messages = [
                 {"role": "system", "content": council_system},
                 *history_tail,
