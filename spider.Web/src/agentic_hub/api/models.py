@@ -148,8 +148,10 @@ async def assign_model(req: AssignRequest):
         async with _assign_lock:
             config = await asyncio.to_thread(_load_models_yaml_sync)
 
-            old_model = config["agents"][req.agent].get("local_model", "")
-            config["agents"][req.agent]["local_model"] = req.model
+            agents_cfg = config.setdefault("agents", {})
+            agent_cfg = agents_cfg.setdefault(req.agent, {})
+            old_model = agent_cfg.get("local_model", "")
+            agent_cfg["local_model"] = req.model
 
             await asyncio.to_thread(_save_models_yaml_sync, config)
 

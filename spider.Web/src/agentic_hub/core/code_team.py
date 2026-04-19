@@ -130,6 +130,10 @@ class CodeTeam:
         # discussion in scope instead of starting cold every turn
         # (ARG002 — conversation_history was declared but dropped).
         history_tail = (conversation_history or [])[-6:]
+        # Anthropic requires messages to start with a user role; a short
+        # tail sliced from mid-conversation can begin with an assistant turn.
+        while history_tail and history_tail[0].get("role") != "user":
+            history_tail = history_tail[1:]
 
         # The conversation between the two engineers
         dialogue = []
