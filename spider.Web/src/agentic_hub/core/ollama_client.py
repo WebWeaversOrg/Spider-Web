@@ -24,7 +24,7 @@ def _extract_from_thinking(thinking: str) -> str:
 
     # Find sections that look like final output (numbered lists, headers)
     final_sections = []
-    for i, section in enumerate(sections):
+    for _i, section in enumerate(sections):
         # Prefer later sections (model refines progressively)
         if re.match(r'\s*\d+\.', section) or re.match(r'\s*#{1,3}\s', section):
             final_sections.append(section)

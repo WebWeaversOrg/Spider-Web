@@ -75,7 +75,7 @@ class SecretVault:
             self._secrets = json.loads(decrypted.decode())
         except InvalidToken:
             logger.error("Vault decryption failed — wrong master password")
-            raise ValueError("Wrong master password — cannot decrypt vault")
+            raise ValueError("Wrong master password — cannot decrypt vault") from None
         except Exception as e:
             logger.error(f"Vault load error: {e}")
             self._secrets = {}

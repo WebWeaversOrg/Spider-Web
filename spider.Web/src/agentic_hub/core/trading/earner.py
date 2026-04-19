@@ -152,7 +152,7 @@ class CoinbaseEarner:
 
         # Look for quiz / questions
         answered = 0
-        for attempt in range(5):
+        for _attempt in range(5):
             # Find quiz options
             options = await page.query_selector_all(
                 '[data-testid*="answer"], [data-testid*="option"], '

@@ -103,7 +103,7 @@ async def _embed(texts: list[str], base_url: str | None = None) -> list[list[flo
 
 def _cosine_sim(a: list[float], b: list[float]) -> float:
     """Cosine similarity between two vectors."""
-    dot = sum(x * y for x, y in zip(a, b))
+    dot = sum(x * y for x, y in zip(a, b, strict=False))
     norm_a = math.sqrt(sum(x * x for x in a))
     norm_b = math.sqrt(sum(x * x for x in b))
     if norm_a == 0 or norm_b == 0:
@@ -175,7 +175,7 @@ class RAGPipeline:
                 continue
 
             # Store
-            for i, (chunk, emb) in enumerate(zip(chunks, embeddings)):
+            for i, (chunk, emb) in enumerate(zip(chunks, embeddings, strict=False)):
                 self._conn.execute(
                     "INSERT OR REPLACE INTO chunks (file_path, file_hash, chunk_index, content, embedding) VALUES (?,?,?,?,?)",
                     (str(path), fhash, i, chunk, json.dumps(emb))

@@ -36,7 +36,7 @@ async def _show_stats():
     except Exception as e:
         console.print(f"[red]Error connecting to spider.Web server: {e}[/red]")
         console.print("[dim]Make sure the server is running: hub serve[/dim]")
-        raise typer.Exit(1)
+        raise typer.Exit(1) from e
 
     level = stats["level"]
     total_xp = stats["total_xp"]

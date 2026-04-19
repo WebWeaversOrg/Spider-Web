@@ -233,7 +233,7 @@ class RedisService:
         for s in spiders:
             pipe.hgetall(f"spider:{s}")
         states = await pipe.execute()
-        for s, state in zip(spiders, states):
+        for s, state in zip(spiders, states, strict=False):
             if state:
                 result[s] = state
         return result
