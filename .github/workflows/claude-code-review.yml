@@ -12,6 +12,13 @@ on:
 
 jobs:
   claude-review:
+    # Skip PRs opened from fork repos. anthropics/claude-code-action@v1
+    # obtains its GitHub token via OIDC (id-token: write), but GitHub
+    # doesn't expose the OIDC request env vars on fork PRs — the job
+    # would fail before it could review anything, leaving consistent
+    # red checks on external contributions. Re-enable by removing this
+    # guard once we adopt a fork-safe trigger strategy.
+    if: ${{ !github.event.pull_request.head.repo.fork }}
     # Optional: Filter by PR author
     # if: |
     #   github.event.pull_request.user.login == 'external-contributor' ||
@@ -26,8 +33,11 @@ jobs:
       id-token: write
 
     steps:
+      # actions/checkout@v5 runs on Node.js 24 — v4 is Node 20 which is
+      # deprecated on GitHub runners (default flip June 2026, removal
+      # September 2026).
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 1
 
