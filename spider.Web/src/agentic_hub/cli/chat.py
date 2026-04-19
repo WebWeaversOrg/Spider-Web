@@ -2,15 +2,11 @@
 from __future__ import annotations
 
 import asyncio
-import sys
 
 import httpx
 import typer
 from rich.console import Console
-from rich.live import Live
-from rich.markdown import Markdown
 from rich.panel import Panel
-from rich.text import Text
 
 from pathlib import Path
 import tempfile

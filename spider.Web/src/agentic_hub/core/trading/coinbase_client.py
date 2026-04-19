@@ -14,12 +14,9 @@ Requires: COINBASE_API_KEY, COINBASE_API_SECRET in .env or vault.
 """
 from __future__ import annotations
 
-import asyncio
-import json
 import logging
 import os
 import time
-from typing import Any
 
 logger = logging.getLogger(__name__)
 

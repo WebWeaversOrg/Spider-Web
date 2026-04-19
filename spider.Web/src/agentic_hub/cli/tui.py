@@ -5,22 +5,14 @@ Chat scrolls below. Spiders update in real-time as agents work.
 """
 from __future__ import annotations
 
-import asyncio
-import sys
 import os
-import time
-import shutil
 
 import httpx
 from rich.console import Console
 from rich.panel import Panel
-from rich.text import Text
-from rich.layout import Layout
-from rich.table import Table
 
 from pathlib import Path
 import tempfile
-import os
 
 console = Console()
 HUB_BASE = "http://localhost:8420"

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import logging
 import tempfile
-import os
 from contextlib import asynccontextmanager
 
 from pathlib import Path
@@ -57,7 +56,7 @@ async def lifespan(app: FastAPI):
     # System crawl — first launch or stale profile
     try:
         from agentic_hub.core.system_profile import ensure_profile, get_system_context
-        profile = ensure_profile()
+        ensure_profile()  # side-effect: probes + caches GPU/Ollama/CLI inventory
         logger.info("System: %s", get_system_context())
     except Exception as e:
         logger.warning(f"System profile failed (non-fatal): {e}")
@@ -603,7 +602,6 @@ async def reload_config():
     reloaded = []
     # Clear models.yaml cache
     try:
-        from agentic_hub.config import _models_config_cache
         import agentic_hub.config as cfg
         cfg._models_config_cache = None
         cfg._models_config_mtime = 0.0
@@ -652,7 +650,7 @@ async def list_dags():
 @app.get("/api/dag/{name}")
 async def get_dag_detail(name: str):
     """Get full DAG definition."""
-    from agentic_hub.core.dag import DAGS, load_saved_dags, get_dag
+    from agentic_hub.core.dag import load_saved_dags, get_dag
     dag = get_dag(name)
     if not dag:
         saved = load_saved_dags()
@@ -681,7 +679,7 @@ async def create_dag(request: Request):
 @app.post("/api/dag/{name}/run")
 async def run_dag(name: str, request: Request):
     """Execute a DAG workflow (non-streaming — returns full result)."""
-    from agentic_hub.core.dag import DAGS, load_saved_dags, get_dag, DAGExecutor
+    from agentic_hub.core.dag import load_saved_dags, get_dag, DAGExecutor
     dag = get_dag(name)
     if not dag:
         saved = load_saved_dags()
@@ -779,7 +777,7 @@ async def shortcuts_portfolio():
                 accounts.append({"name": acct.get("name", ""), "balance": bal})
         return {"status": "ok", "net_worth": total, "accounts": accounts,
                 "summary": f"Net worth: ${total:,.2f} across {len(accounts)} accounts"}
-    except Exception as e:
+    except Exception:
         return {"status": "ok", "net_worth": 0, "accounts": [], "summary": "Portfolio not available"}
 
 
@@ -791,7 +789,11 @@ async def shortcuts_quote(s: str = ""):
     try:
         from agentic_hub.core.market_daemon import get_latest_intel
         intel = get_latest_intel()
-        # Search in cached market data
+        # TODO(stub): `intel` is loaded but the response below is
+        # hardcoded rather than actually searching the cached market
+        # data for `symbol`. Parse the intel payload, look up the
+        # symbol, and return real quote fields (price, change, etc.).
+        _ = intel  # silence unused-var; replace when the TODO above lands
         symbol = s.upper()
         return {"status": "ok", "symbol": symbol, "source": "market_daemon",
                 "data": f"Latest intel available for {symbol}",
@@ -843,7 +845,6 @@ async def shortcuts_vision(request: Request):
 @app.post("/api/shortcuts/transcribe")
 async def shortcuts_transcribe(request: Request):
     """Transcribe audio from iPhone voice memo."""
-    import tempfile
     body = await request.body()
     if not body:
         return {"status": "error", "message": "audio data required (POST raw audio)"}
@@ -976,7 +977,7 @@ if STATIC_DIR.exists():
 @app.get("/api/config")
 async def get_config():
     """Check which features are available."""
-    from agentic_hub.config import get_settings, load_models_config
+    from agentic_hub.config import get_settings
     s = get_settings()
     return {
         "has_anthropic": bool(s.anthropic_api_key),

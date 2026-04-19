@@ -13,7 +13,7 @@ from sse_starlette.sse import EventSourceResponse
 
 from agentic_hub.config import load_models_config
 from agentic_hub.core.memory import ConversationMemory, Message
-from agentic_hub.core.orchestrator import Orchestrator, AGENT_MAP
+from agentic_hub.core.orchestrator import Orchestrator
 from agentic_hub.gamification.achievements import AchievementChecker
 from agentic_hub.gamification.engine import GamificationEngine
 from agentic_hub.models.database import get_session_factory
@@ -640,6 +640,15 @@ async def clear_session(session_id: str):
     sidebar after this call. For explicit, permanent deletion (a "delete
     conversation" click), use `DELETE /api/conversations/{session_id}`.
     """
+    # Validate session_id the same way the sibling delete endpoint does,
+    # so callers that depend on 422 for bad input aren't silently
+    # mis-handled. Reuses memory._sanitize_id to keep the regex single-
+    # sourced (public _SAFE_ID helper would be cleaner long-term).
+    from agentic_hub.core.memory import _sanitize_id
+    try:
+        _sanitize_id(session_id)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     if session_id in _sessions:
         del _sessions[session_id]
     return {"status": "detached"}

@@ -5,12 +5,12 @@ import math
 import logging
 import time
 from collections import deque
-from datetime import date, datetime, timezone
+from datetime import date
 
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from agentic_hub.models.gamification import XPEvent, Streak, User
+from agentic_hub.models.gamification import XPEvent, Streak
 
 logger = logging.getLogger(__name__)
 

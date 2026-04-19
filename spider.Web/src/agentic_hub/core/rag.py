@@ -11,7 +11,6 @@ import logging
 import math
 import sqlite3
 from pathlib import Path
-from typing import AsyncIterator
 
 import httpx
 

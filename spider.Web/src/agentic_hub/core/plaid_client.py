@@ -1490,7 +1490,7 @@ class PlaidManager:
         """Simulate a transfer event in sandbox."""
         from plaid.model.sandbox_transfer_simulate_request import SandboxTransferSimulateRequest
 
-        response = self._get_client().sandbox_transfer_simulate(
+        self._get_client().sandbox_transfer_simulate(
             SandboxTransferSimulateRequest(transfer_id=transfer_id, event_type=event_type)
         )
         return {"status": "simulated"}
@@ -1499,14 +1499,14 @@ class PlaidManager:
         """Simulate a refund event in sandbox."""
         from plaid.model.sandbox_transfer_refund_simulate_request import SandboxTransferRefundSimulateRequest
 
-        response = self._get_client().sandbox_transfer_refund_simulate(
+        self._get_client().sandbox_transfer_refund_simulate(
             SandboxTransferRefundSimulateRequest(refund_id=refund_id, event_type=event_type)
         )
         return {"status": "simulated"}
 
     def sandbox_simulate_sweep(self) -> dict:
         """Simulate creating a sweep in sandbox."""
-        response = self._get_client().sandbox_transfer_sweep_simulate({})
+        self._get_client().sandbox_transfer_sweep_simulate({})
         return {"status": "simulated"}
 
     def sandbox_create_transactions(self, access_token: str, start_date: str = "", end_date: str = "") -> dict:

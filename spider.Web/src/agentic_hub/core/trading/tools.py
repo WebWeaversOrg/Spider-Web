@@ -45,7 +45,6 @@ class TradeTool(BaseTool):
         ]
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        import asyncio
         from agentic_hub.core.trading.risk import TradeRequest
         from agentic_hub.core.trading.executor import get_executor
 
@@ -286,15 +285,13 @@ class PortfolioTool(BaseTool):
             except Exception as e:
                 lines.append(f"\n🏦 WEBULL: {e}")
 
-        # Manual accounts from vault
-        try:
-            import json as _json
-            vault_accounts = _json.loads(
-                __import__("builtins").__dict__["__import__"]("os")
-                .environ.get("_vault_accounts", "[]")
-            )
-        except Exception:
-            pass
+        # TODO(stub): manual-vault accounts. The prior block loaded
+        # `_vault_accounts` from the env but never iterated it into
+        # `lines` / `total`, so those balances never showed up in net
+        # worth. Re-add with: (a) parse the vault JSON, (b) for each
+        # account append a line + add its balance to `total`, (c) keep
+        # the env-lookup safe behind try/except in case the vault is
+        # empty or absent.
 
         lines.append(f"\n💰 NET WORTH: ${total:,.2f}" if total > 0 else "\n💰 No accounts connected")
 

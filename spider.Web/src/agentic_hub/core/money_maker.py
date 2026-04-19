@@ -172,13 +172,21 @@ class MoneyMaker:
 
         yield "§SPIDER:money_maker:💰 Money Maker activated..."
 
-        # Publish activation to Redis
+        # Publish activation to Redis (+ log user-reported trades)
         try:
             from agentic_hub.core.redis_service import get_redis_service
             redis = await get_redis_service()
             if redis.connected:
                 await redis.publish_spider_status("money_maker", "active", user_message[:50])
                 await redis.update_spider_field("money_maker", "status", "active")
+                # If the user is describing a trade ("I bought AAPL",
+                # "sold 100 NVDA"), stamp it into the trade event log so
+                # user-reported trades show up alongside tool-executed ones.
+                if is_trade_report:
+                    await redis.log_event("events:trade", {
+                        "source": "user_reported",
+                        "message": user_message[:200],
+                    })
         except Exception:
             pass
 
@@ -233,6 +241,12 @@ class MoneyMaker:
         if research_context:
             # Keep intel compact, but include enough for multiple always-on spiders.
             messages.append({"role": "system", "content": f"Intel: {research_context[-2000:]}"})
+
+        if portfolio_summary:
+            # Portfolio state matters for allocation / risk decisions — Money
+            # Maker needs to see it alongside market intel, not just load it
+            # and drop it on the floor.
+            messages.append({"role": "system", "content": f"Portfolio: {portfolio_summary}"})
 
         if conversation_history:
             messages.extend(conversation_history[-6:])

@@ -307,7 +307,6 @@ def get_idle_research_context() -> str:
             try:
                 data = json.loads(filepath.read_text())
                 ts = data.get("timestamp", "?")
-                action = data.get("action", "?")
 
                 if spider == "scholar":
                     stats = data.get("stats", {})

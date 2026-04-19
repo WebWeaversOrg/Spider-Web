@@ -705,14 +705,14 @@ class VisionTool(BaseTool):
                 return await get_google().vision(prompt=kw["prompt"], image_data=kw["image"])
             providers.append(("google", _google_vision))
 
-        # HuggingFace image captioning (free)
+        # HuggingFace image captioning (free).
+        # TODO(stub): Wire this to the real HF image_to_text endpoint.
+        # Currently returns placeholder strings for URL inputs and
+        # defers local-file handling to classify_image / image_to_text.
         async def _hf_vision(**kw):
-            from agentic_hub.core.hf_client import get_huggingface
-            hf = get_huggingface()
-            # HF image_to_text needs a file path; if base64, skip
             if kw.get("source_type") == "url":
                 return f"[HF vision requires local image. Query: {kw['prompt']}]"
-            return f"[HF vision: use classify_image or image_to_text for local files]"
+            return "[HF vision: use classify_image or image_to_text for local files]"
         # Only add as last resort — HF vision is limited compared to cloud
         providers.append(("huggingface", _hf_vision))
 
@@ -1159,7 +1159,6 @@ class ModerateTool(BaseTool):
             if not settings.openai_api_key:
                 return ToolResult(output="", success=False, error="OpenAI API key required for moderation")
             from agentic_hub.core.cloud_client import get_openai
-            import json as _json
             result = await get_openai().moderate(text=text)
             flagged = result.get("flagged", False)
             output = f"Flagged: {flagged}\n"

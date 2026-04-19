@@ -8,8 +8,6 @@ import typer
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
-from rich.progress_bar import ProgressBar
-from rich.text import Text
 
 console = Console()
 
@@ -96,7 +94,6 @@ async def _show_stats():
 
     # Achievements
     unlocked = [a for a in achievements if a["unlocked"]]
-    locked = [a for a in achievements if not a["unlocked"]]
 
     if unlocked:
         ach_text = "  ".join(f"{a['icon']} {a['name']}" for a in unlocked)

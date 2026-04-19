@@ -16,7 +16,6 @@ import logging
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 from agentic_hub.core.trace import load_recent_traces
 
