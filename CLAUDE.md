@@ -4,72 +4,132 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository Overview
 
-This is a **personal workspace** (home directory as git repo) containing multiple independent projects across different tech stacks. The `.gitignore` uses a whitelist approach — everything is ignored by default, with specific directories and files explicitly allowed.
+This is a **personal workspace** — the home directory (`/home/bobbyblowssmoke`) is itself a git repo hosting several independent projects across different stacks. The root `.gitignore` uses a **whitelist approach** (`* ` + `!dir/`): everything is ignored unless explicitly allowed, so a new project directory must be added to the whitelist before it can be tracked. Only `project/`, `test/`, and `spider.Web/` are currently whitelisted — everything else in the project map below lives on disk as untracked working copies.
+
+When a project has its own `CLAUDE.md` (e.g. `spider.Web/CLAUDE.md`, `claude-agent-app/CLAUDE.md`) or `AGENTS.md` (`hermes-agent/AGENTS.md`, root `AGENTS.md`), **that file is authoritative for that sub-project** — prefer it over this file for per-project commands, architecture, and pitfalls.
 
 ## Project Map
 
 | Directory | What it is | Stack |
 |-----------|-----------|-------|
-| `project/` | NEON_ABYSS dual-arch Windows cross-compilation build system | C, Makefile, MinGW-w64 |
-| `test/` | Godot 4.6 game project (Forward Plus renderer, Jolt Physics) | GDScript, Godot Engine |
-| `uwm-integration/` | UWM auth token handler (token acquisition + refresh flows) | Node.js, axios, xmlbuilder2 |
-| `Solution1/` | Empty C# solution stub | .NET, JetBrains Rider |
-| `archive_sentinel_anime/` | Anime preservation system with RAG pipeline | Python, YAML, NLP/ML |
-| `salesforce-backup/` | Salesforce LWC project with CI tooling | JavaScript, LWC, Jest, ESLint, Husky |
-| `ai-dotfiles/` | AI assistant configs for JetBrains/Cursor editors | Markdown, JSON configs |
-| `sf-project/` | Empty Salesforce metadata stub | — |
-| `agentic-hub/` | Spider Web — local multi-agent AI platform, Opus orchestrator | Python, FastAPI, Ollama, Next.js |
+| `project/` | NEON_ABYSS dual-arch Windows cross-compilation experiment (Makefile is WIP — contains literal `Write And Validate` placeholders and stray syntax) | C, Makefile, MinGW-w64 |
+| `test/` | Godot 4.6 scratch project (`movement.gd` + icon) | GDScript, Godot |
+| `uwm-integration/` | UWM auth token acquisition + refresh flows, invoked via a local serverless-style harness | Node.js, axios, xmlbuilder2 |
+| `claude-agent-app/` | Terminal AI agent that maps and submits mortgage leads to the UWM portal and keeps Salesforce objects in sync (see its `CLAUDE.md`) | Bun, TypeScript |
+| `sf-prod/` | **Active** Salesforce DX project (replaces the removed `salesforce-backup/`). Root `AGENTS.md` conventions apply here. `.aider.conf.yml` pins a local Ollama model | Salesforce DX, Apex, LWC, Aura, Jest |
+| `spider.Web/` | Spider Web — local multi-agent AI platform, Opus orchestrator (see `spider.Web/CLAUDE.md`) | Python, FastAPI, Ollama, Next.js |
+| `hermes-agent/` | Nous Research Hermes Agent — wired into spider.Web via a circuit-breaker ACP bridge (see `hermes-agent/AGENTS.md`) | Python, uv |
+| `axolotl/` | LLM fine-tuning workspace (upstream axolotl layout: `examples/`, `docker/`, `src/`) | Python, YAML |
+| `archive_sentinel_anime/` | Anime preservation + RAG pipeline. Has its own `.venv`; build order is defined by `registry.yaml` (11 ordered steps from ingest → normalize → evaluate) | Python, YAML, NLP/ML |
+| `ai-dotfiles/` | AI assistant configs for JetBrains (AI Chat, Junie, Air) and Cursor (commands, plans, MCP) | Markdown, JSON |
+| `work/` | Scratch / staging area. Holds phased Salesforce rollout scripts (`sf-prod-bootstrap/phase3-…phase9-…`) and a working-copy clone of `hermes-agent/` | mixed |
+| `Solution1/` | Empty C# solution stub — **has its own nested `.git/`**, not part of the root repo | .NET, Rider |
 
 ## Build & Run Commands
 
 ### project/ (NEON_ABYSS)
 ```bash
-cd project && make build    # Cross-compile for win32 + win64
+cd project && make build    # Cross-compile for win32 + win64 (Makefile is currently WIP)
 cd project && make clean    # Remove build artifacts
 ```
 
 ### uwm-integration/
 ```bash
-cd uwm-integration && npm run test:auth-token     # Test auth-token flow
-cd uwm-integration && npm run test:auth-refresh    # Test auth-refresh flow
-cd uwm-integration && node run-local.js            # Run locally
+cd uwm-integration && npm run test:auth-token      # Invokes run-local.js with events/auth-token.json
+cd uwm-integration && npm run test:auth-refresh    # Invokes run-local.js with events/auth-refresh.json
+cd uwm-integration && node run-local.js <handler> <event.json>
 ```
-Requires `.env` file with credentials (not committed).
+Requires `.env` with UWM credentials (not committed).
 
-### salesforce-backup/
+### claude-agent-app/
+Uses **Bun**, not Node. See `claude-agent-app/CLAUDE.md` for the full substitution list (no `dotenv/config`, prefer `Bun.serve`/`Bun.file`/`bun:sqlite`/`Bun.sql`/`Bun.redis`, `bun test` not jest/vitest).
 ```bash
-cd salesforce-backup && npm run lint          # ESLint
-cd salesforce-backup && npm run test:unit     # Jest unit tests (LWC)
-cd salesforce-backup && npm run prettier      # Format code
+cd claude-agent-app && bun install
+cd claude-agent-app && bun start                          # default overview prompt
+cd claude-agent-app && bun run src/index.ts "<prompt>"    # one-shot run
+cd claude-agent-app && bun run src/index.ts --resume <sessionId> "<prompt>"
+cd claude-agent-app && bun run review                     # runs code-reviewer subagent
+cd claude-agent-app && bun run typecheck
 ```
-Has Husky pre-commit hooks with lint-staged.
 
-### archive_sentinel_anime/
-Python scripts under `scripts/`. Follow `registry.yaml` for the 11-step build order. Has its own `.venv`.
-
-### agentic-hub/ (Spider Web)
+### sf-prod/ (Salesforce DX)
+Root `AGENTS.md` documents the conventions (short prefixed commits like `SF: …`, commit `manifest(s)` used, `SF_USE_GENERIC_UNIX_KEYCHAIN=true` on Linux to avoid `secret-tool` keychain issues).
 ```bash
-cd agentic-hub && source .venv/bin/activate
-hub serve                    # Start API server on :8420
+cd sf-prod && npm install                     # eslint, prettier, sfdx-lwc-jest, husky
+cd sf-prod && npm run lint                    # ESLint on aura/ + lwc/
+cd sf-prod && npm test                        # sfdx-lwc-jest (alias for test:unit)
+cd sf-prod && npm run test:unit:watch         # watch mode
+cd sf-prod && npm run test:unit:coverage      # coverage report
+cd sf-prod && npm run prettier                # format .cls/.trigger/.xml/etc
+cd sf-prod && sf project retrieve start -x manifest/<name>.xml -o <org>
+cd sf-prod && sf project deploy start --dry-run -o prod --manifest manifest/<name>.xml
+cd sf-prod && sf apex run test -o <org> --test-level RunLocalTests
+```
+To run a single LWC Jest test: `npx sfdx-lwc-jest -- <path/to/test.js>` from `sf-prod/`. An `.aider.conf.yml` is committed — Aider defaults to `ollama/qwen2.5-coder:7b` with a reduced repo map.
+
+### spider.Web/ (Spider Web)
+See `spider.Web/CLAUDE.md` for full architecture (Opus orchestrator, core agents, GPU scheduler, circuit breaker, non-obvious rules).
+```bash
+cd spider.Web && source .venv/bin/activate
+hub serve                    # API server on :8420
 hub chat                     # Interactive chat REPL
 hub agents list              # Show agents and models
 hub models list              # Show Ollama models
 hub setup                    # Re-run API key setup
-docker compose up -d         # Start Postgres + Redis
+docker compose up -d         # Postgres :5434 + Redis :6380
+alembic upgrade head         # Migrations
 ```
-Requires `.env` with API keys (optional — works in local-only mode without them).
+Works in local-only mode without API keys; `.env` is optional.
+
+### hermes-agent/
+See `hermes-agent/AGENTS.md` for module layout, the `AIAgent` loop, slash-command registry, tool-addition pattern, skin engine, and profile/`HERMES_HOME` rules.
+```bash
+cd hermes-agent && source venv/bin/activate
+python -m pytest tests/ -q                   # Full suite (~3000 tests, ~3 min)
+python -m pytest tests/test_model_tools.py -q
+hermes                                        # Interactive CLI
+hermes model | tools | setup | doctor | gateway
+```
+User config lives at `~/.hermes/config.yaml` and `~/.hermes/.env` (or `~/.hermes/profiles/<name>/…` when a profile is active).
+
+### axolotl/
+Upstream axolotl-ai-cloud layout (fine-tuning framework). Installs an `axolotl` CLI entry point.
+```bash
+cd axolotl && pip install -e .                # editable install into current venv
+axolotl preprocess <config.yaml>              # tokenize/pack dataset
+axolotl train <config.yaml>                   # fine-tune
+axolotl inference <config.yaml>               # chat with trained model
+docker compose -f docker-compose.yaml up      # GPU container path
+pytest tests/ -q                              # run unit tests
+```
+Config YAMLs live under `examples/<model>/` (e.g. `examples/qwen3.5/`, `examples/glm45/`).
+
+### archive_sentinel_anime/
+Python scripts under `scripts/`. Follow `registry.yaml`'s 11-step `build_order` (ingest → normalize → generate gold RAG → eval). Has its own `.venv`.
 
 ### test/ (Godot)
-Open in Godot 4.6 editor. Export preset configured for Windows Desktop.
+Open in Godot 4.6. Export preset is configured for Windows Desktop.
 
 ## Architecture Notes
 
-- **uwm-integration** uses `run-local.js` as a harness that loads event JSON files from `events/` and routes to the appropriate handler — mimicking a serverless invocation pattern locally.
-- **archive_sentinel_anime** follows a multi-stage pipeline defined in `registry.yaml`: ingest, normalize, extract, index, then RAG-powered search/chat.
-- **Root `package.json`** exists at `~/package.json` with shared deps (axios, dotenv, xmlbuilder2, nodemon) — this is separate from per-project package.json files.
+- **UWM / mortgage-lead flow spans three directories** — `uwm-integration/` handles auth token acquisition + refresh (serverless-style harness), `claude-agent-app/` is the agent that maps leads and submits them via that auth, and `sf-prod/` holds the Salesforce metadata (Apex controllers like `UwmLoanCreateController`, LWCs, Flows) that the lead write-back targets. When debugging end-to-end lead flow, expect to touch all three.
+- **uwm-integration** uses `run-local.js` as a harness that loads event JSON files from `events/` and routes to a handler — mimicking a serverless invocation pattern locally. Scripts in `package.json` are thin wrappers around this.
+- **spider.Web ↔ hermes-agent** are wired via an ACP (Agentic Client Protocol) bridge with a circuit breaker (see recent commit `c62f51b feat(spider.Web): wire Hermes ACP bridge with circuit breaker`); the circuit-breaker rules in `spider.Web/CLAUDE.md` (2× 429 → 5 min cooldown) are authoritative — do not retry-loop around it.
+- **archive_sentinel_anime** follows the 11-step pipeline in `registry.yaml`; steps are linear, and `pointer_only: true` sources (e.g. `discord`) must not be snapshotted locally.
+- **Root `package.json`** at `~/package.json` has shared deps (`axios`, `dotenv`, `xmlbuilder2`, `@openai/codex`, `nodemon`, stylelint) — it is **not** a project of its own; per-project `package.json` files take precedence.
+- **Root `AGENTS.md`** was written for the removed `salesforce-backup/`. Its guidance (commit style, prettier-as-source-of-truth, `SF_USE_GENERIC_UNIX_KEYCHAIN=true`, don't commit large `.retrieved/` outputs) now applies to `sf-prod/`.
+
+## Cross-cutting Rules
+
+- **Automated research/spider agents in `spider.Web/` MUST use local Ollama only** — cloud APIs (Anthropic/OpenAI) are reserved for interactive user chat. Crossing that line in an automated loop is how you rack up bills; see `spider.Web/CLAUDE.md`.
+- **`spider.Web/src/agentic_hub/core/cloud_client.py` circuit breaker is authoritative** — 2× 429 → 5-minute cooldown. Do not wrap retries around it; let the breaker own cooldown state.
+- **UWM pricing auto-reprice only fires after the LO has clicked Get Price Quote once** — never auto-reprice on first load. Relevant to any change in `claude-agent-app/` or `sf-prod/`'s UWM flow controllers.
+- **`.gitignore` is a whitelist — new top-level dirs are invisible to git until added.** Adding `foo/` to the repo requires `!foo/` (and usually `!foo/**`) in `.gitignore`. Untracked active directories (`sf-prod/`, `hermes-agent/`, `axolotl/`, `claude-agent-app/`, `archive_sentinel_anime/`, `ai-dotfiles/`, `work/`) live on disk deliberately outside the whitelist — don't "fix" that by whitelisting them without asking.
 
 ## Git Conventions
 
-- Single branch (`main`), single remote
-- The `.gitignore` whitelists specific directories — new project directories must be added to `.gitignore` to be tracked
-- Git user: `emperorabraxas`
+- Single branch (`main`), single remote. Current working branch: `post-core-cleanup`.
+- `.gitignore` is a whitelist — to track a new project directory, add `!<dir>/` (and usually `!<dir>/**`) explicitly. Currently whitelisted: `project/`, `test/`, `spider.Web/`.
+- Commit-subject style varies by sub-project. For `sf-prod/` follow the short prefixed style documented in `AGENTS.md` (`SF: …`, `backup: …`, `deps: …`); `spider.Web/` uses Conventional Commits (`feat(spider.Web): …`, `fix: …`).
+- Git user: `emperorabraxas` (email `bobbywolf24@gmail.com` in `.gitconfig`). `pull.rebase = true`, `rerere.enabled = true`, delta is the pager with side-by-side diffs.
+- `Solution1/` has its own `.git/` — don't treat its changes as part of this repo.
