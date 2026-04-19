@@ -940,15 +940,6 @@ class Orchestrator:
                     yield f"§META:exec_count:{exec_count}"
                     yield f"§META:exec_all_success:{'true' if exec_failures == 0 else 'false'}"
 
-    def _build_messages(
-        self, user_message: str, conversation_history: list[dict] | None
-    ) -> list[dict]:
-        messages = []
-        if conversation_history:
-            messages.extend(conversation_history[-6:])
-        messages.append({"role": "user", "content": user_message})
-        return messages
-
     async def council(
         self,
         user_message: str,
