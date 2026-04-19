@@ -15,6 +15,13 @@ router = APIRouter(prefix="/api/models", tags=["models"])
 
 MODELS_YAML = Path(__file__).parent.parent.parent.parent / "config" / "models.yaml"
 
+# Serialize /api/models/assign's read-modify-write so overlapping POSTs
+# can't drop each other's updates. Before the asyncio.to_thread split in
+# PR #12 the single-threaded event loop made the whole sequence
+# effectively atomic; after introducing awaits between load and save we
+# need an explicit lock (Codex P1 on PR #12).
+_assign_lock = asyncio.Lock()
+
 
 def _load_models_yaml_sync() -> dict:
     """Blocking YAML read — call from async routes via asyncio.to_thread."""
@@ -136,14 +143,15 @@ async def assign_model(req: AssignRequest):
         return {"error": f"Invalid agent. Choose from: {valid_agents}"}
 
     try:
-        # Read-modify-write the YAML via a thread — both open() calls
-        # block the event loop.
-        config = await asyncio.to_thread(_load_models_yaml_sync)
+        # Hold the lock across the full load→mutate→save so overlapping
+        # assign POSTs can't drop each other's updates.
+        async with _assign_lock:
+            config = await asyncio.to_thread(_load_models_yaml_sync)
 
-        old_model = config["agents"][req.agent].get("local_model", "")
-        config["agents"][req.agent]["local_model"] = req.model
+            old_model = config["agents"][req.agent].get("local_model", "")
+            config["agents"][req.agent]["local_model"] = req.model
 
-        await asyncio.to_thread(_save_models_yaml_sync, config)
+            await asyncio.to_thread(_save_models_yaml_sync, config)
 
         return {
             "status": "ok",

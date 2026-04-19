@@ -1766,7 +1766,20 @@ class GoogleClient:
 
     async def chat(self, messages: list[dict], model: str = "gemini-3.1-pro",
                    max_tokens: int = 4096, temperature: float = 0.7, stream: bool = False) -> str:
-        """Generate text from a conversation. Returns str."""
+        """Generate text from a conversation. Returns str.
+
+        `stream` mirrors the AnthropicClient/OpenAIClient signatures for
+        API-consistency but is currently unimplemented — we don't yet
+        yield from `generate_content_stream`. Fail loudly if a caller
+        opts in so the gap is visible instead of a silent no-stream
+        (ARG002).
+        """
+        if stream:
+            raise NotImplementedError(
+                "GoogleClient.chat does not yet support stream=True; use "
+                "AnthropicClient or OpenAIClient for streaming or extend "
+                "this method with self._client.models.generate_content_stream",
+            )
         contents, system_text = self._to_contents(messages)
         config = self._types.GenerateContentConfig(
             temperature=temperature, max_output_tokens=max_tokens,
@@ -2011,6 +2024,11 @@ class GoogleClient:
         config = self._types.CreateCachedContentConfig(contents=contents)
         if system_instruction:
             config.system_instruction = system_instruction
+        # google-genai expects ttl as a duration string like "3600s" —
+        # without this the caller's ttl_seconds was silently dropped and
+        # the cache used the backend's default lifetime (ARG002).
+        if ttl_seconds:
+            config.ttl = f"{int(ttl_seconds)}s"
         cache = self._client.caches.create(model=model, config=config)
         return cache.name
 
