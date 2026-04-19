@@ -25,7 +25,6 @@ import logging
 import os
 import uuid
 from datetime import datetime, timezone
-from typing import Any
 from urllib.parse import quote
 
 import httpx
@@ -285,7 +284,13 @@ class WebullClient:
         if price:
             order["limit_price"] = str(price)
         try:
+            # TODO(stub): `resp` is placed but never inspected — Webull
+            # can return an error payload (e.g., insufficient funds,
+            # market closed) with HTTP 200, so a rejected order is
+            # currently misreported as {"status":"ok"}. Check resp for
+            # Webull's error/success fields before returning ok.
             resp = await self._post("/trade/order/place", {"account_id": account_id, "stock_order": order})
+            _ = resp
             return {"status": "ok", "order_id": order["client_order_id"], "symbol": symbol, "side": "buy"}
         except Exception as e:
             return {"error": str(e)}
@@ -310,7 +315,10 @@ class WebullClient:
         if price:
             order["limit_price"] = str(price)
         try:
+            # TODO(stub): see buy_crypto above — resp needs inspection
+            # before reporting success to avoid masking Webull rejections.
             resp = await self._post("/trade/order/place", {"account_id": account_id, "stock_order": order})
+            _ = resp
             return {"status": "ok", "order_id": order["client_order_id"], "symbol": symbol, "side": "sell"}
         except Exception as e:
             return {"error": str(e)}

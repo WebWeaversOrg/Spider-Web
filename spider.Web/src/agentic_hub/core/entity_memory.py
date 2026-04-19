@@ -10,12 +10,10 @@ stored in Postgres with relationships, and queried by name or type.
 """
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
-from typing import Any
 
-from sqlalchemy import select, update, func, or_
+from sqlalchemy import select, func, or_
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from agentic_hub.models.database import get_session_factory

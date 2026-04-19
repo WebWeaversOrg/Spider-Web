@@ -5,7 +5,7 @@ import asyncio
 from pathlib import Path
 
 import yaml
-from fastapi import APIRouter, BackgroundTasks
+from fastapi import APIRouter
 from pydantic import BaseModel
 
 from agentic_hub.core.gpu_scheduler import get_gpu_scheduler

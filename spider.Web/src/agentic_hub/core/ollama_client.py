@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import time
 from typing import AsyncIterator
 
 import httpx
@@ -156,11 +155,9 @@ class OllamaClient:
         if tools:
             payload["tools"] = tools
 
-        start = time.monotonic()
         resp = await client.post("/api/chat", json=payload)
         resp.raise_for_status()
         data = resp.json()
-        elapsed_ms = int((time.monotonic() - start) * 1000)
 
         msg = data.get("message", {})
         text = msg.get("content", "")
@@ -250,9 +247,8 @@ class OllamaClient:
             "messages": [],
             "keep_alive": 0,
         }
-        resp = await client.post("/api/chat", json=payload)
-        # Some models may return error on empty messages, that's ok
-        # The keep_alive=0 still triggers unload
+        # Ignore errors — keep_alive=0 triggers unload regardless.
+        await client.post("/api/chat", json=payload)
 
     # ── Generate (raw prompt, no chat format) ─────────────────────
 

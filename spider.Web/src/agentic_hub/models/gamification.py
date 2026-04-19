@@ -1,10 +1,9 @@
 """Gamification database models — XP, achievements, streaks."""
 from __future__ import annotations
 
-from datetime import datetime, date
 
 from sqlalchemy import (
-    Column, Integer, String, DateTime, Date, Boolean, Text, ForeignKey, UniqueConstraint
+    Column, Integer, String, DateTime, Date, Text, ForeignKey, UniqueConstraint
 )
 from sqlalchemy.sql import func
 

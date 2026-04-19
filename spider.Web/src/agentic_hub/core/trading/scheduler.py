@@ -16,9 +16,8 @@ import asyncio
 import json
 import logging
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
 
 logger = logging.getLogger(__name__)
 
@@ -283,7 +282,7 @@ class StrategyScheduler:
 
             # Log to hustle engine
             try:
-                from agentic_hub.core.trading.hustle import get_hustle_engine
+                pass
                 # DCA is spending, not earning — but track it
             except Exception:
                 pass

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import yaml
 from pathlib import Path
-from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 

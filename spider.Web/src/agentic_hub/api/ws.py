@@ -25,7 +25,6 @@ Protocol:
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 import uuid
 
@@ -176,7 +175,6 @@ async def _handle_message(
     manager: WSConnectionManager, data: dict, ws_session_id: str
 ) -> None:
     """Process a chat message received over WebSocket."""
-    from agentic_hub.config import load_models_config
     from agentic_hub.api.chat import _resolve_agent_xp, _award_gamification
     from agentic_hub.core.idle_daemon import mark_active
 

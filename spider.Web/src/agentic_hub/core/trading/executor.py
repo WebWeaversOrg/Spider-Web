@@ -11,16 +11,14 @@ The executor NEVER bypasses risk guardrails. Period.
 """
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
 from agentic_hub.core.trading.risk import (
-    RiskGuardrails, TradeRequest, GuardrailResult, get_risk_engine,
+    TradeRequest, GuardrailResult, get_risk_engine,
 )
 
 logger = logging.getLogger(__name__)

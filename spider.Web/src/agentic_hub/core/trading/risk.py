@@ -11,7 +11,6 @@ from __future__ import annotations
 import logging
 import time
 from dataclasses import dataclass, field
-from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -99,8 +98,6 @@ class RiskGuardrails:
 
     def _reset_daily(self):
         """Reset daily counters at midnight."""
-        now = time.time()
-        # Check if it's a new day
         import datetime
         today = datetime.date.today()
         if self._day_start == 0 or datetime.date.fromtimestamp(self._day_start) != today:

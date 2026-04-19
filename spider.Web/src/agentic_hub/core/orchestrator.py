@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import logging
 import re
-from dataclasses import dataclass
 from typing import AsyncIterator
 
 from agentic_hub.config import get_settings, load_models_config
@@ -961,6 +960,13 @@ class Orchestrator:
                 f"Give your perspective on the topic in 3-5 sentences. Be direct, specific, and add value. "
                 f"Don't repeat what others might say — focus on YOUR expertise. {platform_ctx}"
             )
+            # Prepend the agent's configured persona/system prompt so
+            # agent-level identity and guardrails aren't silently dropped
+            # when the orchestrator runs a council. Both strings end up in
+            # the same system slot; the agent's own prompt comes first so
+            # its constraints bind before the council framing.
+            if system_prompt:
+                council_system = f"{system_prompt}\n\n{council_system}"
 
             messages = [
                 {"role": "system", "content": council_system},

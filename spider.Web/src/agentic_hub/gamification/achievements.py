@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from agentic_hub.models.gamification import Achievement, XPEvent, Streak
+from agentic_hub.models.gamification import Achievement, XPEvent
 
 logger = logging.getLogger(__name__)
 
@@ -428,7 +428,7 @@ class AchievementChecker:
             idle_file = DATA_DIR / "idle_research" / "scholar_latest.json"
             if idle_file.exists():
                 try:
-                    import json, time
+                    import json
                     data = json.loads(idle_file.read_text())
                     ts = data.get("timestamp", "")
                     if ts:
