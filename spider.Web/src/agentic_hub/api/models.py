@@ -16,16 +16,28 @@ router = APIRouter(prefix="/api/models", tags=["models"])
 MODELS_YAML = Path(__file__).parent.parent.parent.parent / "config" / "models.yaml"
 
 
+def _load_models_yaml_sync() -> dict:
+    """Blocking YAML read — call from async routes via asyncio.to_thread."""
+    with open(MODELS_YAML) as f:
+        return yaml.safe_load(f) or {}
+
+
+def _save_models_yaml_sync(config: dict) -> None:
+    """Blocking YAML write — call from async routes via asyncio.to_thread."""
+    with open(MODELS_YAML, "w") as f:
+        yaml.dump(config, f, default_flow_style=False, sort_keys=False)
+
+
 @router.get("")
 async def list_models():
     """List all locally available Ollama models."""
     ollama = get_ollama()
     models = await ollama.list_models()
 
-    # Load agent assignments
+    # Load agent assignments — yaml I/O is blocking; offload to a thread
+    # so we don't stall the event loop while other requests are in-flight.
     try:
-        with open(MODELS_YAML) as f:
-            config = yaml.safe_load(f)
+        config = await asyncio.to_thread(_load_models_yaml_sync)
         agent_models = {
             cfg["local_model"]: name
             for name, cfg in config.get("agents", {}).items()
@@ -124,14 +136,14 @@ async def assign_model(req: AssignRequest):
         return {"error": f"Invalid agent. Choose from: {valid_agents}"}
 
     try:
-        with open(MODELS_YAML) as f:
-            config = yaml.safe_load(f)
+        # Read-modify-write the YAML via a thread — both open() calls
+        # block the event loop.
+        config = await asyncio.to_thread(_load_models_yaml_sync)
 
         old_model = config["agents"][req.agent].get("local_model", "")
         config["agents"][req.agent]["local_model"] = req.model
 
-        with open(MODELS_YAML, "w") as f:
-            yaml.dump(config, f, default_flow_style=False, sort_keys=False)
+        await asyncio.to_thread(_save_models_yaml_sync, config)
 
         return {
             "status": "ok",
