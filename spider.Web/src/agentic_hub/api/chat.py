@@ -631,7 +631,28 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
 
 @router.delete("/chat/{session_id}")
 async def clear_session(session_id: str):
-    """Clear a chat session."""
+    """Detach an in-memory chat session.
+
+    Only drops the session from the in-memory `_sessions` cache — does
+    NOT touch persisted disk history or the conversations index. The
+    frontend fires this when the user hits "new chat" to release server
+    resources; persisted conversations should stay browsable in the
+    sidebar after this call. For explicit, permanent deletion (a "delete
+    conversation" click), use `DELETE /api/conversations/{session_id}`.
+    """
+    if session_id in _sessions:
+        del _sessions[session_id]
+    return {"status": "detached"}
+
+
+@router.delete("/conversations/{session_id}")
+async def delete_conversation(session_id: str):
+    """Permanently delete a persisted conversation.
+
+    Clears in-memory state, deletes the .jsonl disk artifact, and drops
+    the entry from the conversations index. Destructive — use only when
+    the user explicitly asks to delete a conversation.
+    """
     try:
         mem = _sessions.get(session_id) or ConversationMemory(session_id)
     except ValueError as e:
@@ -642,7 +663,7 @@ async def clear_session(session_id: str):
         pass
     if session_id in _sessions:
         del _sessions[session_id]
-    return {"status": "cleared"}
+    return {"status": "deleted"}
 
 
 @router.delete("/chat/{session_id}/cancel")

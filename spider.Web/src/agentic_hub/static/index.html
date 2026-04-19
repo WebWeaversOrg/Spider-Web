@@ -3286,6 +3286,9 @@ function newConvo(){
     if(activeConvo&&el){
         localStorage.setItem('sw-convo-'+activeConvo, el.innerHTML);
     }
+    // Detach the in-memory session (frees server resources) but leave
+    // the persisted conversation browsable in the sidebar. Explicit
+    // deletion goes through deleteConvo() -> DELETE /api/conversations/{sid}.
     if(sid)authFetch(`${A}/api/chat/${sid}`,{method:'DELETE'}).catch(()=>{});
     activeConvo=null; sid=null;
     if(el)el.innerHTML='<div class="msg assistant"><div class="tag system">いらっしゃいませ</div><div class="msg-body">New conversation. What do you need?</div></div>';
@@ -3300,8 +3303,8 @@ function deleteConvo(id,e){
     convos=convos.filter(x=>x.id!==id);
     localStorage.removeItem('sw-convo-'+id);
     localStorage.setItem('sw-convos',JSON.stringify(convos));
-    // Delete from server too
-    if(c&&c.sid){authFetch(`${A}/api/chat/${c.sid}`,{method:'DELETE'}).catch(()=>{})}
+    // Permanent delete: wipes disk history + index entry.
+    if(c&&c.sid){authFetch(`${A}/api/conversations/${c.sid}`,{method:'DELETE'}).catch(()=>{})}
     if(activeConvo===id){activeConvo=null;newConvo()}
     renderConvoList();
 }
