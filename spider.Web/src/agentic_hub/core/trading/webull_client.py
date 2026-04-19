@@ -58,8 +58,8 @@ class WebullClient:
                     self._app_key = vault.retrieve("WEBULL_APP_KEY") or self._app_key
                     self._app_secret = vault.retrieve("WEBULL_APP_SECRET") or self._app_secret
                     self._access_token = vault.retrieve("WEBULL_ACCESS_TOKEN") or self._access_token
-            except Exception:
-                pass
+            except Exception as e:
+                logger.debug(f"Webull vault credential load failed: {e}")
 
     # ══════════════════════════════════════════════════════════════
     # REQUEST SIGNING (HMAC-SHA1)

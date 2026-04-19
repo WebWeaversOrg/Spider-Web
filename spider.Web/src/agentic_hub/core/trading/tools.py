@@ -124,7 +124,9 @@ class TradeTool(BaseTool):
                             total += sum(b.get("current", 0) for b in balances)
         except Exception:
             pass
-        return total or 10000.0  # Default $10K if no accounts connected
+        if not total:
+            logger.warning("All portfolio sources failed — using $10K default for risk calcs")
+        return total or 10000.0
 
 
 class QuoteTool(BaseTool):
@@ -188,7 +190,7 @@ class QuoteTool(BaseTool):
             from agentic_hub.core.trading.webull_client import get_webull
             webull = get_webull()
             if webull.is_configured and webull.is_authorized:
-                quote = webull.get_quote(ticker)
+                quote = await webull.get_quote(ticker)
                 if quote:
                     return ToolResult(
                         output=(
@@ -271,7 +273,7 @@ class PortfolioTool(BaseTool):
                 from agentic_hub.core.trading.webull_client import get_webull
                 webull = get_webull()
                 if webull.is_configured and webull.is_authorized:
-                    accounts = webull.get_accounts()
+                    accounts = await webull.get_accounts()
                     for a in accounts:
                         lines.append(f"\n🏦 WEBULL ({a['type']}):")
                         lines.append(f"  Cash: ${a['cash_balance']:,.2f}")

@@ -405,12 +405,12 @@ class Orchestrator:
             logger.warning(f"RAG query failed (non-fatal): {e}")
 
         # Entity memory context — cross-session knowledge graph
+        entity_ctx = ""
         try:
             from agentic_hub.core.entity_memory import get_entity_memory
             entity_mem = get_entity_memory()
             entity_ctx = await entity_mem.build_entity_context(user_message)
             if entity_ctx:
-                messages.append({"role": "system", "content": entity_ctx})
                 yield "§META:entity_context:true"
         except Exception:
             pass
@@ -478,6 +478,8 @@ class Orchestrator:
             messages.append({"role": "system", "content": f"Background research findings (from idle spiders):\n{idle_context}"})
         if scholar_context:
             messages.append({"role": "system", "content": scholar_context})
+        if entity_ctx:
+            messages.append({"role": "system", "content": entity_ctx})
         if conversation_history:
             messages.extend(conversation_history[-6:])
         messages.append({"role": "user", "content": user_message})
