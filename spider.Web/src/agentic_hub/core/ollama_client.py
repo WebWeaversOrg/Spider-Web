@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import AsyncIterator
+
+logger = logging.getLogger(__name__)
 
 import httpx
 
