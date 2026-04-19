@@ -151,6 +151,33 @@ class WebullClient:
             resp.raise_for_status()
             return resp.json()
 
+    @staticmethod
+    def _order_rejection(resp: object) -> str | None:
+        """Detect common order-placement rejection signatures in a Webull
+        response and return an error message, or None when the response
+        looks successful.
+
+        Webull's public trading API isn't openly documented, but in
+        practice HTTP-200 rejections carry either a top-level
+        ``error`` / ``msg`` / ``message`` string or a ``code`` that isn't
+        one of the success sentinels. If any of those are set we treat
+        the order as rejected so the caller can surface the failure
+        instead of misreporting ``{"status": "ok"}``.
+        """
+        if not isinstance(resp, dict):
+            return None
+        err = resp.get("error") or resp.get("msg") or resp.get("message")
+        code = resp.get("code")
+        is_err_code = (
+            code is not None
+            and str(code).strip().lower() not in {"0", "200", "success", "ok", ""}
+        )
+        if err:
+            return str(err)
+        if is_err_code:
+            return f"code={code}"
+        return None
+
     # ══════════════════════════════════════════════════════════════
     # ACCOUNTS
     # ══════════════════════════════════════════════════════════════
@@ -255,6 +282,15 @@ class WebullClient:
             body = {"account_id": account_id, "stock_order": order}
             resp = await self._post("/trade/order/place", body)
             logger.info(f"Webull {side} {symbol} x{quantity}: {resp}")
+            rejection = self._order_rejection(resp)
+            if rejection:
+                return {
+                    "error": rejection,
+                    "symbol": symbol,
+                    "side": side.lower(),
+                    "client_order_id": order["client_order_id"],
+                    "raw": resp,
+                }
             return {"status": "ok", "order_id": order["client_order_id"], "symbol": symbol, "side": side.lower()}
         except Exception as e:
             logger.error(f"Webull order: {e}")
@@ -284,13 +320,16 @@ class WebullClient:
         if price:
             order["limit_price"] = str(price)
         try:
-            # TODO(stub): `resp` is placed but never inspected — Webull
-            # can return an error payload (e.g., insufficient funds,
-            # market closed) with HTTP 200, so a rejected order is
-            # currently misreported as {"status":"ok"}. Check resp for
-            # Webull's error/success fields before returning ok.
             resp = await self._post("/trade/order/place", {"account_id": account_id, "stock_order": order})
-            _ = resp
+            rejection = self._order_rejection(resp)
+            if rejection:
+                return {
+                    "error": rejection,
+                    "symbol": symbol,
+                    "side": "buy",
+                    "client_order_id": order["client_order_id"],
+                    "raw": resp,
+                }
             return {"status": "ok", "order_id": order["client_order_id"], "symbol": symbol, "side": "buy"}
         except Exception as e:
             return {"error": str(e)}
@@ -315,10 +354,16 @@ class WebullClient:
         if price:
             order["limit_price"] = str(price)
         try:
-            # TODO(stub): see buy_crypto above — resp needs inspection
-            # before reporting success to avoid masking Webull rejections.
             resp = await self._post("/trade/order/place", {"account_id": account_id, "stock_order": order})
-            _ = resp
+            rejection = self._order_rejection(resp)
+            if rejection:
+                return {
+                    "error": rejection,
+                    "symbol": symbol,
+                    "side": "sell",
+                    "client_order_id": order["client_order_id"],
+                    "raw": resp,
+                }
             return {"status": "ok", "order_id": order["client_order_id"], "symbol": symbol, "side": "sell"}
         except Exception as e:
             return {"error": str(e)}
