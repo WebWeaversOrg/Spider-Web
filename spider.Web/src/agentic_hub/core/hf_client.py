@@ -129,8 +129,19 @@ class HuggingFaceClient:
         src_lang: str | None = None,
         tgt_lang: str | None = None,
     ) -> str:
-        """Translate text between languages."""
-        result = await self._client.translation(text, model=model)
+        """Translate text between languages.
+
+        `src_lang` / `tgt_lang` are forwarded to HuggingFace when set so
+        multilingual models (M2M100, NLLB, etc.) pick the right direction;
+        default-Helsinki-opus-mt pairs don't need them. Previously they
+        were declared and silently dropped (ARG002).
+        """
+        kwargs: dict = {"model": model}
+        if src_lang:
+            kwargs["src_lang"] = src_lang
+        if tgt_lang:
+            kwargs["tgt_lang"] = tgt_lang
+        result = await self._client.translation(text, **kwargs)
         if isinstance(result, list) and result:
             return result[0].get("translation_text", str(result[0]))
         return result.translation_text if hasattr(result, "translation_text") else str(result)
