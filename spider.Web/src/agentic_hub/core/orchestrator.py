@@ -200,6 +200,22 @@ class Orchestrator:
         Uses GPT-4.1 (via OpenAI) when available — understands intent, not just keywords.
         Falls back to keyword regex if cloud fails or key is missing.
         """
+        # Build a short conversation tail so context-dependent messages
+        # ("do that again", "make it shorter") classify correctly instead
+        # of treating every turn as cold-start (ARG002 real bug —
+        # conversation_history was declared but never used).
+        history_snippet = ""
+        if conversation_history:
+            tail = conversation_history[-4:]
+            lines = []
+            for m in tail:
+                role = str(m.get("role", "")).strip() or "?"
+                content = str(m.get("content", "")).strip()[:200]
+                if content:
+                    lines.append(f"{role}: {content}")
+            if lines:
+                history_snippet = "Recent turns:\n" + "\n".join(lines) + "\n\n"
+
         # Try cloud classifier first (GPT-4.1 — the only funded provider)
         if self._has_openai:
             try:
@@ -215,6 +231,7 @@ class Orchestrator:
                         "- finance: stocks, crypto, trading, portfolio, money, investing, gambling, betting\n"
                         "- image: generate/draw/create an image or picture\n"
                         "- chat: greetings, opinions, brainstorming, casual conversation, anything else\n\n"
+                        f"{history_snippet}"
                         f"User message: {user_message[:500]}\n\n"
                         '{"route": "<category>", "reason": "<brief reason>", "complexity": "<low|medium|high>"}'
                     )
@@ -972,8 +989,15 @@ class Orchestrator:
             if system_prompt:
                 council_system = f"{system_prompt}\n\n{council_system}"
 
+            # Include the trailing conversation so follow-ups like
+            # "revise that" / "what did Scholar mean?" land in the
+            # council with context (ARG002 — conversation_history was
+            # declared but silently dropped). Cap at the last 6 turns
+            # so we don't blow the spiders' context windows.
+            history_tail = (conversation_history or [])[-6:]
             messages = [
                 {"role": "system", "content": council_system},
+                *history_tail,
                 {"role": "user", "content": user_message},
             ]
 
@@ -985,7 +1009,7 @@ class Orchestrator:
                     if client:
                         if cloud_provider == "anthropic":
                             system_msg = council_system
-                            user_msgs = [{"role": "user", "content": user_message}]
+                            user_msgs = [*history_tail, {"role": "user", "content": user_message}]
                             resp = await client.chat(messages=user_msgs, model=cloud_model, system=system_msg, max_tokens=1024)
                         else:
                             resp = await client.chat(messages=messages, model=cloud_model, max_tokens=1024)

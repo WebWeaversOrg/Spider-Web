@@ -125,6 +125,12 @@ class CodeTeam:
         except Exception:
             pass
 
+        # Trailing conversation to seed the pair-programming session so
+        # follow-ups like "change that to use async" keep the earlier
+        # discussion in scope instead of starting cold every turn
+        # (ARG002 — conversation_history was declared but dropped).
+        history_tail = (conversation_history or [])[-6:]
+
         # The conversation between the two engineers
         dialogue = []
 
@@ -138,10 +144,13 @@ class CodeTeam:
             + domain_ctx
         )
         try:
-            lead_opening, lead_name = await self._lead_say([{
-                "role": "user",
-                "content": f"A user asked: {user_message}\n\nYou're about to discuss this with your coding partner. Start by breaking down the problem — what's the approach? What are the key decisions? Keep it conversational and brief (3-5 sentences). Don't write code yet."
-            }], lead_system, settings)
+            lead_opening, lead_name = await self._lead_say([
+                *history_tail,
+                {
+                    "role": "user",
+                    "content": f"A user asked: {user_message}\n\nYou're about to discuss this with your coding partner. Start by breaking down the problem — what's the approach? What are the key decisions? Keep it conversational and brief (3-5 sentences). Don't write code yet.",
+                },
+            ], lead_system, settings)
 
             dialogue.append({"role": "lead", "text": lead_opening, "name": lead_name})
             yield lead_opening
