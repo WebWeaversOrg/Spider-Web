@@ -25,6 +25,47 @@ When a project has its own `CLAUDE.md` (e.g. `spider.Web/CLAUDE.md`, `claude-age
 | `work/` | Scratch / staging area. Holds phased Salesforce rollout scripts (`sf-prod-bootstrap/phase3-…phase9-…`) and a working-copy clone of `hermes-agent/` | mixed |
 | `Solution1/` | Empty C# solution stub — **has its own nested `.git/`**, not part of the root repo | .NET, Rider |
 
+## Toolchain
+
+CachyOS (Arch-derivative). Python projects pin **Python 3.12.9 via pyenv** for per-project venvs. This is Step 1 of the CLI agentic coding cost-optimization rollout (plan at `/root/.claude/plans/distributed-plotting-moonbeam.md`); Steps 2–6 (Ollama model changes, Aider install, Hermes install, DeepSeek/Anthropic key wiring) land on their own branches.
+
+### ⚠️ Do NOT run `pyenv global`
+Arch's pacman hooks depend on the **system Python 3.14** shipped by the distro. Setting a pyenv shim as global will break package upgrades, AUR builds, and anything that invokes `/usr/bin/python` during `pacman` transactions. Keep `pyenv global` at `system`; use `pyenv shell 3.12.9` or per-project `.python-version` files only.
+
+### Install blocks (user executes in their own terminal — not from Claude Code)
+
+```bash
+# Block 1 — build deps (CPython compile-time requirements)
+sudo pacman -S --needed base-devel openssl zlib xz tk libffi readline ncurses sqlite bzip2 gdbm
+
+# Block 2 — pyenv itself
+sudo pacman -S --needed pyenv
+
+# Block 3 — idempotent rc insert (sentinel-guarded so re-running is a no-op)
+#   Inserted into ~/.bashrc, ~/.zshrc, and fish config between:
+#     # >>> pyenv init (managed) >>>
+#     ...
+#     # <<< pyenv init (managed) <<<
+#   Block sets PYENV_ROOT="$HOME/.pyenv", prepends $PYENV_ROOT/bin to PATH,
+#   and runs `pyenv init - <shell>` for interactive shells.
+
+# Block 4 — pick up the new env
+source ~/.bashrc                # or ~/.zshrc / exec fish
+pyenv root                      # should print: /home/bobbyblowssmoke/.pyenv
+
+# Block 5 — install the interpreter (5–10 min compile)
+pyenv install 3.12.9
+
+# Block 6 — verify (all five lines should print OK; pyenv global stays system)
+pyenv versions                  # shows 3.12.9 installed
+pyenv global                    # must still print: system
+pyenv shell 3.12.9 && python --version    # Python 3.12.9
+python -c 'import ssl, ctypes, sqlite3, lzma, bz2, readline, _tkinter'   # stdlib smoke
+which python                    # resolves through the pyenv shim
+```
+
+**Rationale for the docs-only commit:** `~/.pyenv/`, `~/.bashrc`, `~/.zshrc`, and the fish config are all outside the root `.gitignore` whitelist — no install artifact is trackable. This `CLAUDE.md` note is the only reviewable deliverable and preserves the toolchain decision in-repo so Steps 2–6 can reference it.
+
 ## Build & Run Commands
 
 ### project/ (NEON_ABYSS)
