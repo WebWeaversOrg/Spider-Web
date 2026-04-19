@@ -3258,17 +3258,25 @@ function switchConvo(id){
     localStorage.setItem('sw-active-convo', id);
     const c=convos.find(x=>x.id===id);
     sid=c?.sid||null;
-    // Try server messages, fall back to localStorage cache
+    // Capture the intended convo at request time. When the async fetch
+    // resolves we re-check these against the live state — otherwise a slow
+    // response from an earlier switchConvo can overwrite the DOM of the
+    // conversation the user has since navigated to.
+    const convoAtRequest = id;
+    const sidAtRequest = sid;
     const _loadLocal=()=>{const h=localStorage.getItem('sw-convo-'+id);if(h&&el)el.innerHTML=h;scr()};
     if(sid){
         authFetch(`${A}/api/conversations/${sid}/messages`).then(r=>r.json()).then(data=>{
+            if(activeConvo!==convoAtRequest||sid!==sidAtRequest) return; // stale
             if(data.messages&&data.messages.length&&el){
                 while(el.firstChild)el.removeChild(el.firstChild);
                 data.messages.forEach(m=>{addM(m.role,fmt(m.content))});
                 scr();return;
             }
             _loadLocal();
-        }).catch(()=>{_loadLocal()});
+        }).catch(()=>{
+            if(activeConvo===convoAtRequest) _loadLocal();
+        });
     }else{_loadLocal()}
     renderConvoList();
 }

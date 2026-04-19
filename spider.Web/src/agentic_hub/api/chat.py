@@ -7,7 +7,7 @@ import logging
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 from sse_starlette.sse import EventSourceResponse
 
@@ -64,14 +64,20 @@ async def list_conversations(limit: int = 50):
 async def get_conversation(session_id: str):
     """Get conversation metadata."""
     from agentic_hub.core.memory import get_conversation_meta
-    return {"conversation": get_conversation_meta(session_id)}
+    try:
+        return {"conversation": get_conversation_meta(session_id)}
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
 
 
 @router.get("/conversations/{session_id}/messages")
 async def get_conversation_messages(session_id: str, limit: int = 0):
     """Load conversation messages from disk (limit=0 → all)."""
     from agentic_hub.core.memory import load_conversation_messages
-    msgs = load_conversation_messages(session_id, limit=limit)
+    try:
+        msgs = load_conversation_messages(session_id, limit=limit)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     return {"session_id": session_id, "messages": msgs}
 
 
@@ -79,7 +85,10 @@ async def get_conversation_messages(session_id: str, limit: int = 0):
 async def set_conversation_title(session_id: str, req: ConversationTitleRequest):
     """Set a conversation title (server-side index only)."""
     from agentic_hub.core.memory import set_conversation_title as _set
-    meta = await _set(session_id, req.title)
+    try:
+        meta = await _set(session_id, req.title)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     return {"status": "ok", "conversation": meta}
 
 
@@ -623,7 +632,10 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
 @router.delete("/chat/{session_id}")
 async def clear_session(session_id: str):
     """Clear a chat session."""
-    mem = _sessions.get(session_id) or ConversationMemory(session_id)
+    try:
+        mem = _sessions.get(session_id) or ConversationMemory(session_id)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     try:
         await mem.clear()
     except Exception:
