@@ -67,7 +67,7 @@ async def get_conversation(session_id: str):
     try:
         return {"conversation": get_conversation_meta(session_id)}
     except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e))
+        raise HTTPException(status_code=422, detail=str(e)) from e
 
 
 @router.get("/conversations/{session_id}/messages")
@@ -77,7 +77,7 @@ async def get_conversation_messages(session_id: str, limit: int = 0):
     try:
         msgs = load_conversation_messages(session_id, limit=limit)
     except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e))
+        raise HTTPException(status_code=422, detail=str(e)) from e
     return {"session_id": session_id, "messages": msgs}
 
 
@@ -88,7 +88,7 @@ async def set_conversation_title(session_id: str, req: ConversationTitleRequest)
     try:
         meta = await _set(session_id, req.title)
     except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e))
+        raise HTTPException(status_code=422, detail=str(e)) from e
     return {"status": "ok", "conversation": meta}
 
 
@@ -648,7 +648,7 @@ async def clear_session(session_id: str):
     try:
         _sanitize_id(session_id)
     except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e))
+        raise HTTPException(status_code=422, detail=str(e)) from e
     if session_id in _sessions:
         del _sessions[session_id]
     return {"status": "detached"}
@@ -665,7 +665,7 @@ async def delete_conversation(session_id: str):
     try:
         mem = _sessions.get(session_id) or ConversationMemory(session_id)
     except ValueError as e:
-        raise HTTPException(status_code=422, detail=str(e))
+        raise HTTPException(status_code=422, detail=str(e)) from e
     try:
         await mem.clear()
     except Exception:

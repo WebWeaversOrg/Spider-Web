@@ -122,7 +122,7 @@ class Pipeline:
             tokens_in = 0
             tokens_out = 0
 
-            for tool_round in range(step.max_tool_rounds + 1):
+            for _tool_round in range(step.max_tool_rounds + 1):
                 llm_result: LLMResponse | None = None
 
                 # Try cloud first

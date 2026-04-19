@@ -129,7 +129,7 @@ async def _scholar_research():
 
             # Get recent conversation context
             recent_messages = []
-            for sid, memory in list(_sessions.items())[-3:]:
+            for _sid, memory in list(_sessions.items())[-3:]:
                 history = memory.get_history(last_n=5)
                 for msg in history:
                     if msg.get("role") == "user":

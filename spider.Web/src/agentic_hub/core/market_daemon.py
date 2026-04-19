@@ -614,6 +614,35 @@ def get_latest_intel() -> str:
     return "\n".join(parts)
 
 
+def get_symbol_data(symbol: str) -> dict | None:
+    """Structured per-symbol lookup over the same cache `get_latest_intel`
+    flattens into a human-readable blob.
+
+    Returns None if the cache file isn't there yet, the JSON is unreadable,
+    or the symbol isn't in either the stocks or crypto buckets. Callers
+    (Siri Shortcuts, API quote endpoints) should treat None as "no data yet".
+    """
+    _ensure_dirs()
+    market_file = INTEL_DIR / "market_data.json"
+    if not market_file.exists():
+        return None
+    try:
+        data = json.loads(market_file.read_text())
+    except Exception:
+        return None
+    sym = symbol.upper()
+    ts = data.get("timestamp")
+    stocks = data.get("stocks", {}) or {}
+    if sym in stocks:
+        return {"type": "stock", "symbol": sym, "timestamp": ts, **stocks[sym]}
+    crypto = data.get("crypto", {}) or {}
+    # crypto keys may be lowercase coingecko ids (e.g. "bitcoin") or upper tickers
+    for key in (sym, sym.lower()):
+        if key in crypto:
+            return {"type": "crypto", "symbol": sym, "timestamp": ts, **crypto[key]}
+    return None
+
+
 async def start_daemon():
     """Start all background research loops. Called on server startup."""
     global _daemon_started_at

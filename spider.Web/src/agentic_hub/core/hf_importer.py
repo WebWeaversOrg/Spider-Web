@@ -89,7 +89,7 @@ class HFImporter:
         try:
             files = self._api.list_repo_files(repo_id)
         except Exception as e:
-            raise ValueError(f"Could not access repo '{repo_id}': {e}")
+            raise ValueError(f"Could not access repo '{repo_id}': {e}") from e
 
         gguf_files = []
         # Get file sizes

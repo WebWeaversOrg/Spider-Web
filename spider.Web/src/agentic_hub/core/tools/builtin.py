@@ -1580,7 +1580,7 @@ class HFClassifyTool(BaseTool):
             hf = get_huggingface()
             result = await hf.classify(text=text, labels=labels)
             output = "Classification:\n"
-            for label, score in zip(result.get("labels", []), result.get("scores", [])):
+            for label, score in zip(result.get("labels", []), result.get("scores", []), strict=False):
                 output += f"  {label}: {score:.3f}\n"
             return ToolResult(output=output, success=True, metadata={"provider": "huggingface"})
         except Exception as e:

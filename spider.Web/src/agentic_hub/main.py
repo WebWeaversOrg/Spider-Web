@@ -787,17 +787,33 @@ async def shortcuts_quote(s: str = ""):
     if not s:
         return {"status": "error", "message": "symbol parameter 's' required"}
     try:
-        from agentic_hub.core.market_daemon import get_latest_intel
-        intel = get_latest_intel()
-        # TODO(stub): `intel` is loaded but the response below is
-        # hardcoded rather than actually searching the cached market
-        # data for `symbol`. Parse the intel payload, look up the
-        # symbol, and return real quote fields (price, change, etc.).
-        _ = intel  # silence unused-var; replace when the TODO above lands
+        from agentic_hub.core.market_daemon import get_symbol_data
         symbol = s.upper()
-        return {"status": "ok", "symbol": symbol, "source": "market_daemon",
-                "data": f"Latest intel available for {symbol}",
-                "summary": f"{symbol} data retrieved from market daemon"}
+        data = get_symbol_data(symbol)
+        if not data:
+            return {
+                "status": "no_data",
+                "symbol": symbol,
+                "source": "market_daemon",
+                "message": f"No cached quote for {symbol} yet (research daemon may still be warming up)",
+            }
+        # Build a human-readable summary for Siri on top of the structured
+        # fields, with shape differing for stock vs crypto.
+        if data["type"] == "stock":
+            price = data.get("price", 0)
+            pct = data.get("change_pct", 0)
+            summary = f"{symbol}: ${price:.2f} ({pct:+.2f}%)"
+        else:  # crypto
+            price = data.get("usd", 0)
+            pct = data.get("usd_24h_change", 0)
+            summary = f"{symbol}: ${price:,.2f} ({pct:+.1f}% 24h)"
+        return {
+            "status": "ok",
+            "symbol": symbol,
+            "source": "market_daemon",
+            "data": data,
+            "summary": summary,
+        }
     except Exception as e:
         return {"status": "error", "message": str(e)}
 

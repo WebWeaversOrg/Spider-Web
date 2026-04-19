@@ -72,7 +72,7 @@ class CoinbaseClient:
             self._initialized = True
             logger.info("Coinbase client initialized")
         except Exception as e:
-            raise ValueError(f"Coinbase init failed: {e}")
+            raise ValueError(f"Coinbase init failed: {e}") from e
 
     # ══════════════════════════════════════════════════════════════
     # ACCOUNTS

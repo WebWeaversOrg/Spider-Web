@@ -131,7 +131,7 @@ def import_model(
         files = importer.list_gguf_files(hf)
     except ValueError as e:
         console.print(f"[red]{e}[/red]")
-        raise typer.Exit(1)
+        raise typer.Exit(1) from e
 
     if not files:
         console.print(f"[red]No GGUF files found in {hf}[/red]")
@@ -169,7 +169,7 @@ def import_model(
         )
     except Exception as e:
         console.print(f"[red]Import failed: {e}[/red]")
-        raise typer.Exit(1)
+        raise typer.Exit(1) from e
 
     console.print(
         Panel(
@@ -203,7 +203,7 @@ def assign_model(
             config = yaml.safe_load(f)
     except Exception as e:
         console.print(f"[red]Could not read models.yaml: {e}[/red]")
-        raise typer.Exit(1)
+        raise typer.Exit(1) from e
 
     old_model = config["agents"][agent].get("local_model", "")
     config["agents"][agent]["local_model"] = model
