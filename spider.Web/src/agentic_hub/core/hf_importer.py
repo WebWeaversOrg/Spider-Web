@@ -182,8 +182,11 @@ PARAMETER num_ctx 4096
         modelfile_path = modelfile_dir / "Modelfile"
         modelfile_path.write_text(modelfile_content)
 
+        # check=False — caller inspects returncode to report a user-friendly
+        # error, so we shouldn't raise CalledProcessError here.
         result = subprocess.run(
             ["ollama", "create", model_name, "-f", str(modelfile_path)],
+            check=False,
             capture_output=True,
             text=True,
             timeout=300,

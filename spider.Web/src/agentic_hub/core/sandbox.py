@@ -468,7 +468,7 @@ async def grep_search(pattern: str, path: str = ".", case_sensitive: bool = True
     import subprocess
     try:
         result = subprocess.run(
-            cmd_parts, capture_output=True, text=True, timeout=30,
+            cmd_parts, check=False, capture_output=True, text=True, timeout=30,
             cwd=str(base),
         )
         output = result.stdout.strip()
@@ -519,7 +519,7 @@ async def git_cmd(command: str, args: str = "", cwd: str = "") -> str:
     try:
         result = subprocess.run(
             ["git", command] + (args.split() if args else []),
-            capture_output=True, text=True, timeout=30,
+            check=False, capture_output=True, text=True, timeout=30,
             cwd=work_dir,
         )
         output = result.stdout.strip()

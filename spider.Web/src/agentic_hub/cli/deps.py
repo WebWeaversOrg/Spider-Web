@@ -26,7 +26,9 @@ def is_ollama_installed() -> bool:
     if not exe:
         return False
     try:
-        r = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=3)
+        r = subprocess.run(
+            [exe, "--version"], capture_output=True, text=True, timeout=3, check=False,
+        )
         return r.returncode == 0
     except Exception:
         return False
@@ -60,7 +62,8 @@ def try_start_ollama() -> bool:
 
 
 def _run(cmd: list[str], timeout_sec: int = 900) -> int:
-    r = subprocess.run(cmd, timeout=timeout_sec)
+    # check=False because callers inspect returncode to decide next step.
+    r = subprocess.run(cmd, timeout=timeout_sec, check=False)
     return r.returncode
 
 

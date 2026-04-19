@@ -614,6 +614,24 @@ def get_latest_intel() -> str:
     return "\n".join(parts)
 
 
+# Common ticker → CoinGecko-id aliases. The crypto cache above is keyed by
+# CoinGecko ids (e.g. 'bitcoin', 'avalanche-2', 'polygon-ecosystem-token'),
+# not tickers, so callers searching for "BTC" / "AVAX" / "MATIC" would miss
+# the cache without this map. Extend when the fetch list grows.
+_CRYPTO_TICKER_ALIASES: dict[str, str] = {
+    "BTC": "bitcoin",
+    "ETH": "ethereum",
+    "SOL": "solana",
+    "ADA": "cardano",
+    "DOGE": "dogecoin",
+    "LINK": "chainlink",
+    "AVAX": "avalanche-2",
+    "DOT": "polkadot",
+    "MATIC": "polygon-ecosystem-token",
+    "UNI": "uniswap",
+}
+
+
 def get_symbol_data(symbol: str) -> dict | None:
     """Structured per-symbol lookup over the same cache `get_latest_intel`
     flattens into a human-readable blob.
@@ -636,11 +654,31 @@ def get_symbol_data(symbol: str) -> dict | None:
     if sym in stocks:
         return {"type": "stock", "symbol": sym, "timestamp": ts, **stocks[sym]}
     crypto = data.get("crypto", {}) or {}
-    # crypto keys may be lowercase coingecko ids (e.g. "bitcoin") or upper tickers
-    for key in (sym, sym.lower()):
+    # Try (in order) ticker alias → CoinGecko id, then the raw input cased
+    # both ways. The alias lookup is what "BTC" / "AVAX" / "MATIC" need to
+    # hit the cache, since CoinGecko ids don't match tickers directly.
+    aliased = _CRYPTO_TICKER_ALIASES.get(sym)
+    candidates = []
+    if aliased:
+        candidates.append(aliased)
+    candidates.extend((sym.lower(), sym))
+    for key in candidates:
         if key in crypto:
             return {"type": "crypto", "symbol": sym, "timestamp": ts, **crypto[key]}
     return None
+
+
+# Long-lived background tasks — keep strong references so the event loop
+# can't garbage-collect them mid-run (RUF006). Tasks self-remove from the
+# set when they complete via add_done_callback(discard).
+_bg_tasks: set[asyncio.Task] = set()
+
+
+def _spawn_bg(coro) -> asyncio.Task:
+    task = asyncio.create_task(coro)
+    _bg_tasks.add(task)
+    task.add_done_callback(_bg_tasks.discard)
+    return task
 
 
 async def start_daemon():
@@ -649,8 +687,8 @@ async def start_daemon():
     _daemon_started_at = time.time()
     _ensure_dirs()
     logger.info("Starting Money Maker research daemon...")
-    asyncio.create_task(market_data_loop())
-    asyncio.create_task(deep_analysis_loop())
+    _spawn_bg(market_data_loop())
+    _spawn_bg(deep_analysis_loop())
     # Start any configured always-on Money Maker research spiders (lawful monitoring only)
     try:
         from agentic_hub.config import load_models_config
@@ -662,6 +700,6 @@ async def start_daemon():
                 if key == "markets":
                     continue
                 if isinstance(cfg, dict) and cfg.get("always_on", False):
-                    asyncio.create_task(always_on_research_loop(key))
+                    _spawn_bg(always_on_research_loop(key))
     except Exception as e:
         logger.debug("Always-on spider startup skipped: %s", e)

@@ -27,6 +27,19 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# Fire-and-forget startup background tasks (model preload, RAG auto-index,
+# materialized-view refresh, HF scout). Hold strong references until they
+# finish so the event loop can't garbage-collect them mid-run (RUF006).
+_startup_tasks: "set" = set()
+
+
+def _spawn_startup(coro):
+    import asyncio as _aio
+    task = _aio.create_task(coro)
+    _startup_tasks.add(task)
+    task.add_done_callback(_startup_tasks.discard)
+    return task
+
 # ── Auth Token — printed to console on startup, required for all /api/* ──
 from agentic_hub.core.auth import AUTH_TOKEN, token_paths
 # Public endpoints that don't require auth
@@ -70,7 +83,6 @@ async def lifespan(app: FastAPI):
         logger.warning(f"Ollama not reachable: {e}. Local agents will fail until Ollama is running.")
 
     # Pre-warm default model (non-blocking) — eliminates cold-start on first chat
-    import asyncio
     async def _preload():
         try:
             from agentic_hub.core.gpu_scheduler import get_gpu_scheduler
@@ -81,7 +93,7 @@ async def lifespan(app: FastAPI):
             logger.info(f"Pre-loaded {default_model}")
         except Exception as e:
             logger.debug(f"Pre-load failed (non-fatal): {e}")
-    asyncio.create_task(_preload())
+    _spawn_startup(_preload())
 
     # Auto-index common project dirs for RAG (background, non-blocking)
     async def _auto_index():
@@ -100,7 +112,7 @@ async def lifespan(app: FastAPI):
             logger.info(f"RAG ready: {stats['total_files']} files, {stats['total_chunks']} chunks")
         except Exception as e:
             logger.warning(f"Auto-index failed (non-fatal): {e}")
-    asyncio.create_task(_auto_index())
+    _spawn_startup(_auto_index())
 
     # Start Money Maker's 24/7 research daemon
     try:
@@ -173,7 +185,7 @@ async def lifespan(app: FastAPI):
                     logger.debug("Materialized views refreshed")
             except Exception:
                 pass
-    asyncio.create_task(_refresh_views())
+    _spawn_startup(_refresh_views())
 
     # Start idle research daemon — spiders work while you rest
     try:
@@ -195,7 +207,7 @@ async def lifespan(app: FastAPI):
     async def _scout():
         from agentic_hub.core.model_scout import run_scout_background
         await run_scout_background()
-    asyncio.create_task(_scout())
+    _spawn_startup(_scout())
 
     # Discover and connect to external MCP servers
     try:
