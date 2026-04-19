@@ -165,24 +165,21 @@ class QuoteTool(BaseTool):
                         )
             except Exception:
                 pass
-            # Fallback to CoinGecko
-            try:
-                import httpx
-                gecko_ids = {"BTC": "bitcoin", "ETH": "ethereum", "SOL": "solana",
-                            "DOGE": "dogecoin", "ADA": "cardano", "XRP": "ripple"}
-                gid = gecko_ids.get(ticker, ticker.lower())
-                async with httpx.AsyncClient() as client:
-                    r = await client.get(f"https://api.coingecko.com/api/v3/simple/price?ids={gid}&vs_currencies=usd&include_24hr_change=true")
-                    data = r.json()
-                    if gid in data:
-                        price = data[gid]["usd"]
-                        change = data[gid].get("usd_24h_change", 0)
-                        return ToolResult(
-                            output=f"{ticker}: ${price:,.2f} ({change:+.2f}% 24h)",
-                            success=True,
-                        )
-            except Exception as e:
-                return ToolResult(output="", success=False, error=f"Quote failed: {e}")
+            # Fallback via fincept coingecko connector
+            from agentic_hub.core import fincept_client
+            gecko_ids = {"BTC": "bitcoin", "ETH": "ethereum", "SOL": "solana",
+                        "DOGE": "dogecoin", "ADA": "cardano", "XRP": "ripple"}
+            gid = gecko_ids.get(ticker, ticker.lower())
+            data = await fincept_client.crypto_price(gid)
+            if gid in data and isinstance(data[gid], dict):
+                price = data[gid]["usd"]
+                change = data[gid].get("usd_24h_change", 0)
+                return ToolResult(
+                    output=f"{ticker}: ${price:,.2f} ({change:+.2f}% 24h)",
+                    success=True,
+                )
+            return ToolResult(output="", success=False,
+                              error=f"Quote failed: {data.get('error', 'no data')}")
 
         # Stock quote via Webull or Yahoo
         try:
@@ -201,29 +198,19 @@ class QuoteTool(BaseTool):
         except Exception:
             pass
 
-        # Yahoo Finance fallback
-        try:
-            import httpx
-            async with httpx.AsyncClient() as client:
-                r = await client.get(
-                    f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}?interval=1d&range=1d",
-                    headers={"User-Agent": "spider.Web/2.5"},
-                )
-                data = r.json()
-                meta = data["chart"]["result"][0]["meta"]
-                price = meta["regularMarketPrice"]
-                prev = meta.get("chartPreviousClose", price)
-                change = ((price - prev) / prev * 100) if prev else 0
-                return ToolResult(
-                    output=(
-                        f"{ticker}: ${price:.2f} ({change:+.2f}%)\n"
-                        f"High: ${meta.get('regularMarketDayHigh', 0):.2f} "
-                        f"Low: ${meta.get('regularMarketDayLow', 0):.2f}"
-                    ),
-                    success=True,
-                )
-        except Exception as e:
-            return ToolResult(output="", success=False, error=f"Quote failed for {ticker}: {e}")
+        # Fallback via fincept yfinance connector
+        from agentic_hub.core import fincept_client
+        data = await fincept_client.stock_quote(ticker)
+        if isinstance(data, dict) and "price" in data:
+            return ToolResult(
+                output=(
+                    f"{ticker}: ${data['price']:.2f} ({data.get('change_percent', 0):+.2f}%)\n"
+                    f"High: ${data.get('high', 0):.2f} Low: ${data.get('low', 0):.2f}"
+                ),
+                success=True,
+            )
+        return ToolResult(output="", success=False,
+                          error=f"Quote failed for {ticker}: {data.get('error', 'unknown') if isinstance(data, dict) else 'bad response'}")
 
 
 class PortfolioTool(BaseTool):

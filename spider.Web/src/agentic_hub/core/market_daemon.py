@@ -142,28 +142,25 @@ async def _fetch_stock_prices() -> dict:
             pass
 
     prices = {}
-    # Batch fetch via Yahoo Finance (httpx, no shell)
-    sym_str = ",".join(symbols[:30])  # limit batch size
-    raw = await _fetch_url(
-        f"https://query1.finance.yahoo.com/v7/finance/quote?symbols={sym_str}&fields=regularMarketPrice,regularMarketChange,regularMarketChangePercent,regularMarketDayHigh,regularMarketDayLow,regularMarketVolume,fiftyTwoWeekHigh,fiftyTwoWeekLow,trailingAnnualDividendYield"
-    )
+    # Batch fetch via fincept yfinance connector
+    from agentic_hub.core import fincept_client
+    quotes = await fincept_client.stock_batch_quotes(symbols[:30])
 
-    try:
-        data = json.loads(raw)
-        for q in data.get("quoteResponse", {}).get("result", []):
-            prices[q.get("symbol", "")] = {
-                "price": q.get("regularMarketPrice", 0),
-                "change": q.get("regularMarketChange", 0),
-                "change_pct": q.get("regularMarketChangePercent", 0),
-                "high": q.get("regularMarketDayHigh", 0),
-                "low": q.get("regularMarketDayLow", 0),
-                "volume": q.get("regularMarketVolume", 0),
-                "52w_high": q.get("fiftyTwoWeekHigh", 0),
-                "52w_low": q.get("fiftyTwoWeekLow", 0),
-                "div_yield": q.get("trailingAnnualDividendYield", 0),
+    for q in quotes:
+        if not isinstance(q, dict) or "error" in q:
+            if isinstance(q, dict):
+                logger.warning("Stock batch fetch error: %s", q.get("error"))
+            continue
+        sym = q.get("symbol", "")
+        if sym:
+            prices[sym] = {
+                "price": q.get("price", 0),
+                "change": q.get("change", 0),
+                "change_pct": q.get("change_percent", 0),
+                "high": q.get("high", 0),
+                "low": q.get("low", 0),
+                "volume": q.get("volume", 0),
             }
-    except Exception as e:
-        logger.warning(f"Stock price fetch failed: {e}")
 
     return prices
 
