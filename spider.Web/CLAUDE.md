@@ -33,3 +33,7 @@ alembic upgrade head        # Run migrations
 - `core/gpu_scheduler.py` — Single-GPU model loading/unloading coordinator
 - `agents/` — Local model agents (Scholar, Automator, Oracle)
 - `config/models.yaml` — Agent ↔ model mapping (user-configurable)
+
+## AWS Fast Path (Latency)
+- Default to the fast settings + patterns in `docs/skills/aws-fast.md`.
+- Rules of thumb: always add `--no-cli-pager`, always use `--query` to shrink payloads, always time-bound logs, prefer `query` over `scan`.

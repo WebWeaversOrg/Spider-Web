@@ -78,6 +78,15 @@ def _load_project_state() -> str:
     ]
     return "\n".join(lines)
 
+def _aws_fast_path() -> str:
+    """Compact AWS latency guidance (kept short for prompt injection)."""
+    return "\n".join([
+        "- AWS fast defaults: `--no-cli-pager --cli-connect-timeout 2 --cli-read-timeout 30`",
+        "- Env: `AWS_EC2_METADATA_DISABLED=true AWS_RETRY_MODE=adaptive AWS_MAX_ATTEMPTS=5 AWS_REGION=...`",
+        "- Always use `--query` to shrink output; time-bound logs; prefer DynamoDB `query` over `scan`.",
+        "- See `docs/skills/aws-fast.md` for the full playbook.",
+    ])
+
 
 def get_domain_context() -> str:
     """Get cached domain context for system prompt injection.
@@ -98,6 +107,7 @@ def get_domain_context() -> str:
     sf_knowledge = _load_critical_knowledge()
     feedback = _load_feedback_memories()
     project = _load_project_state()
+    aws_fast = _aws_fast_path()
 
     parts = ["## Domain Knowledge (auto-injected)\n"]
     if sf_knowledge:
@@ -109,10 +119,14 @@ def get_domain_context() -> str:
     if project:
         parts.append("\n### Project State")
         parts.append(project)
+    if aws_fast:
+        parts.append("\n### AWS Fast Path (Latency)")
+        parts.append(aws_fast)
     parts.append("\n### Available Tools")
     parts.append("- `salesforce` tool: deploy, retrieve, test, query Salesforce org")
     parts.append("- `sf_knowledge` tool: query full domain knowledge base (27 entries, 8 topics)")
     parts.append("- `sf_validate` tool: CamouFox browser screenshot of Salesforce pages")
+    parts.append("- `aws` tool: AWS CLI wrapper (Lambda, Secrets Manager, Logs, IAM, API Gateway, DynamoDB)")
     parts.append("- Call `sf_knowledge(topic='all')` before any non-trivial Salesforce change")
 
     _cached_context = "\n".join(parts)

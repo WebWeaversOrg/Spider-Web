@@ -5,6 +5,8 @@ import subprocess
 import sys
 import time
 import webbrowser
+import shutil
+from pathlib import Path
 
 import httpx
 import typer
@@ -109,6 +111,42 @@ app.command("chat")(chat_command)
 app.command("stats")(stats_command)
 app.add_typer(agents_app, name="agents")
 app.add_typer(models_app, name="models")
+
+
+@app.command(
+    "hermes",
+    context_settings={"allow_extra_args": True, "ignore_unknown_options": True},
+    add_help_option=False,
+)
+def hermes_command(
+    ctx: typer.Context,
+    args: list[str] = typer.Argument(None),
+):
+    """Run HermesAgent (external orchestrator) if installed.
+
+    This is a thin passthrough wrapper. Examples:
+      - hub hermes --help
+      - hub hermes init --help
+      - hub hermes run "..." --repo /path/to/repo
+    """
+    exe = shutil.which("hermes")
+    if not exe:
+        # If hub is running from a venv, hermes may be installed into the same venv
+        # but not present in PATH (depending on how hub was invoked).
+        candidate = str((Path(sys.executable).parent / "hermes"))
+        if Path(candidate).exists():
+            exe = candidate
+    if not exe:
+        from rich.console import Console
+        c = Console()
+        c.print("[red]HermesAgent not found in PATH.[/red]")
+        c.print("[dim]Install it (example):[/dim]")
+        c.print("  [bold]cd ~/work/hermes-agent && python -m venv .venv && source .venv/bin/activate && pip install -e .[/bold]")
+        raise typer.Exit(1)
+    passthrough = list(ctx.args or []) + list(args or [])
+    if not passthrough:
+        passthrough = ["--help"]
+    raise typer.Exit(subprocess.call([exe, *passthrough]))
 
 @app.command("deps")
 def deps_command(

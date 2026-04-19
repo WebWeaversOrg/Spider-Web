@@ -218,6 +218,14 @@ async def lifespan(app: FastAPI):
     except Exception:
         pass
 
+    # Shutdown Hermes bridge (kills ACP subprocess) — only if it was started
+    try:
+        from agentic_hub.core.hermes import _bridge
+        if _bridge is not None:
+            await _bridge.shutdown()
+    except Exception:
+        logger.warning("Hermes bridge shutdown failed", exc_info=True)
+
     # Log shutdown event to Redis
     try:
         from agentic_hub.core.redis_service import get_redis_service

@@ -191,45 +191,168 @@ money_maker:
     business_leads:
       display_name: Business Leads
       model: qwen-fast
-      focus: "New business registrations, permits/filings, RFPs/grants, zoning/ordinance updates, job-post intent signals"
+      focus: >
+        B2B sales leads and intent signals. New business registrations, permits/filings,
+        RFPs/grants, zoning/ordinance updates. Job-post intelligence (what companies are
+        trying to solve, hiring = budget = buying). Executive movements and org changes
+        as sales triggers. Bankruptcy/distress signals for M&A and B2B lead gen.
+        Funding round announcements. Store closure/opening monitoring for local
+        supply-demand shifts. Insurance filing and rate changes for advisory lead gen.
+        Court docket trends by industry for risk intel. Patent filing monitoring for
+        emerging product direction. Permit filing monitoring for construction and
+        real estate signals. Public RFP and grant opportunity scanning.
       always_on: true
       interval_sec: 3600
       sources:
-        rss: []
-        pages: []
+        rss:
+          - "https://www.sba.gov/rss/news.xml"
+          - "https://hnrss.org/newest?q=startup+OR+funding+OR+launch"
+          - "https://hnrss.org/newest?q=%22who+is+hiring%22+OR+%22is+hiring%22"
+          - "https://news.crunchbase.com/feed/"
+          - "https://www.grants.gov/rss/GG_NewOppByAgency.xml"
+          - "https://feeds.feedburner.com/venturebeat/SZYF"
+          - "https://www.courtlistener.com/feed/court/scotus/opinions/"
+          - "https://www.naic.org/rss/naic_newsroom.xml"
+        pages:
+          - "https://www.federalregister.gov/api/v1/documents.json?per_page=20&order=newest&conditions%5Btype%5D%5B%5D=RULE"
+          - "https://efts.sec.gov/LATEST/search-index?q=%228-K%22&forms=8-K&dateRange=custom&category=form-type"
+          - "https://www.hiringlab.org/"
 
     procurement:
       display_name: Procurement
       model: qwen-fast
-      focus: "Vendor price drift, MOQ/lead-time changes, freight disruptions, tariffs/customs updates, overcharge detection signals"
+      focus: >
+        Procurement savings, cost control, and supply chain intelligence.
+        Vendor price drift and MOQ/lead-time change tracking for sourcing advantage.
+        Freight disruption monitoring for inventory hedging. Tariff/customs rule
+        tracking for import/export advantage. Shipping overcharge detection and
+        duplicate invoice detection for direct cost recovery. Supplier reliability
+        monitoring (delays, defects, complaints). Vendor outage/incident monitoring.
+        Labor cost and wage trend monitoring for location strategy. Energy cost
+        monitoring by region for expansion planning. Commodity input price monitoring
+        for margin protection. Contract overbilling detection. License utilization
+        monitoring (reclaim unused SaaS seats). Weather-linked demand forecasting
+        for retail and service ops.
       always_on: true
       interval_sec: 3600
       sources:
-        rss: []
-        pages: []
-        extractors: []
+        rss:
+          - "https://www.freightwaves.com/feed"
+          - "https://www.supplychaindive.com/feeds/news/"
+          - "https://www.bls.gov/feed/bls_latest.rss"
+          - "https://www.eia.gov/rss/press_rss.xml"
+          - "https://www.cbp.gov/rss.xml"
+          - "https://www.trade.gov/rss.xml"
+          - "https://www.logisticsmgmt.com/rss"
+        pages:
+          - "https://www.bls.gov/news.release/ppi.toc.htm"
+          - "https://www.bls.gov/news.release/empsit.toc.htm"
+          - "https://www.bls.gov/news.release/cpi.toc.htm"
+          - "https://www.bls.gov/news.release/ecec.toc.htm"
+          - "https://www.eia.gov/electricity/monthly/"
+          - "https://www.weather.gov/forecastmaps"
+        extractors:
+          - url: "https://tradingeconomics.com/commodity/crude-oil"
+            pattern: 'id="p"[^>]*>([\d,.]+)'
+            label: "WTI Crude Oil"
+          - url: "https://tradingeconomics.com/commodity/natural-gas"
+            pattern: 'id="p"[^>]*>([\d,.]+)'
+            label: "Natural Gas"
+          - url: "https://tradingeconomics.com/commodity/copper"
+            pattern: 'id="p"[^>]*>([\d,.]+)'
+            label: "Copper"
+          - url: "https://tradingeconomics.com/commodity/lumber"
+            pattern: 'id="p"[^>]*>([\d,.]+)'
+            label: "Lumber"
+          - url: "https://tradingeconomics.com/commodity/steel"
+            pattern: 'id="p"[^>]*>([\d,.]+)'
+            label: "Steel"
 
     competitive:
       display_name: Competitive Intel
       model: qwen-fast
-      focus: "Competitor price/stockout monitoring, SaaS pricing-page changes, landing-page experiments, feature release tracking"
+      focus: >
+        Competitor and market intelligence. Competitor price and stockout tracking
+        for winning demand during outages. SaaS pricing-page change monitoring for
+        sales and VC intelligence. Landing page change tracking to see competitor
+        experiments. Competitor feature release tracking for product roadmap intel.
+        Ad creative persistence tracking to infer winning ads. App store review
+        mining for mobile product opportunities. Customer review complaint mining
+        to extract unmet demand. Open-source project momentum tracking for tooling
+        bets. Tech-stack detection for agency/SaaS prospecting. Domain/website change
+        tracking to identify rebrands and launches. Discount cadence intelligence to
+        predict promo timing. Offer-stack comparison (guarantees, bonuses, bundles).
+        SERP volatility and search-intent gap discovery. Content freshness decay
+        detection. Keyword cannibalization discovery. Checkout-friction and
+        cancellation-page intelligence. Academic paper trend extraction for
+        commercializing new methods. Cloud provider feature releases. Geographic
+        pricing disparity research. Marketplace listing weakness detection.
+        Influencer promotion persistence tracking. Review response quality analysis.
+        Behavioral pricing segmentation signals. Personalization trigger optimization.
+        Chrome extension review mining for browser productivity opportunities.
+        Support-ticket clustering and social mention complaint extraction for
+        brand and market intel.
       always_on: true
       interval_sec: 3600
       sources:
-        rss: []
-        pages: []
-        stockout_keywords: ["out of stock", "sold out", "backordered", "unavailable"]
+        rss:
+          - "https://techcrunch.com/feed/"
+          - "https://hnrss.org/frontpage"
+          - "https://www.producthunt.com/feed"
+          - "https://github.blog/feed/"
+          - "https://blog.google/rss/"
+          - "https://openai.com/blog/rss.xml"
+          - "https://www.anthropic.com/rss.xml"
+          - "https://arxiv.org/rss/cs.AI"
+          - "https://arxiv.org/rss/cs.LG"
+          - "https://chromewebstore.google.com/collection/top-picks-for-ai?hl=en"
+        pages:
+          - "https://openai.com/api/pricing/"
+          - "https://www.anthropic.com/pricing"
+          - "https://aws.amazon.com/about-aws/whats-new/"
+          - "https://cloud.google.com/release-notes"
+          - "https://azure.microsoft.com/en-us/updates/"
+          - "https://vercel.com/changelog"
+          - "https://supabase.com/changelog"
+          - "https://stripe.com/docs/changelog"
+          - "https://docs.github.com/en/get-started/release-notes"
+        stockout_keywords: ["out of stock", "sold out", "backordered", "unavailable", "waitlist", "coming soon", "deprecated", "end of life", "sunset", "discontinued", "limited availability"]
 
     security:
-      display_name: Security Advisories
+      display_name: Security & Regulatory
       model: qwen-fast
-      focus: "Aggregate software security advisories and summarize buyer impact; defensive monitoring only"
+      focus: >
+        Security advisory aggregation and regulatory monitoring. Defensive use only.
+        Software vulnerability advisories summarized for buyer impact (paid alert potential).
+        API change monitoring for developer teams. Regulatory monitoring by niche for
+        compliance subscriptions. Open-source project security advisories. Fraud pattern
+        detection for merchants (defensive). Reputation crisis early-warning detection
+        for brand protection. Vendor outage and incident monitoring for resilience.
+        Renewal deadline tracking to reduce accidental renewals. Cloud cost anomaly
+        patterns for FinOps automation. Chargeback reason mining to reduce payment losses.
+        Review platform compliance monitoring (defensive). Accessibility issue research
+        by niche for compliance and UX. Data breach notification tracking.
       always_on: true
       interval_sec: 3600
       sources:
-        rss: []
+        rss:
+          - "https://www.cisa.gov/cybersecurity-advisories/all.xml"
+          - "https://isc.sans.edu/rssfeed.xml"
+          - "https://krebsonsecurity.com/feed/"
+          - "https://nvd.nist.gov/feeds/xml/cve/misc/nvd-rss-analyzed.xml"
+          - "https://github.com/advisories.atom"
+          - "https://www.bleepingcomputer.com/feed/"
+          - "https://www.reginfo.gov/public/do/XMLViewFileAction?f=Unified_Agenda_Preamble.xml"
+          - "https://status.cloud.google.com/feed.atom"
+          - "https://www.githubstatus.com/history.atom"
+          - "https://www.cloudflarestatus.com/history.atom"
+          - "https://status.aws.amazon.com/rss/all.rss"
+          - "https://downdetector.com/feed/"
         pages:
           - "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+          - "https://status.openai.com/"
+          - "https://status.anthropic.com/"
+          - "https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/"
 
 # API endpoints per provider
 providers:
@@ -248,3 +371,22 @@ providers:
   xai:
     base_url: https://api.x.ai/v1
     env_key: XAI_API_KEY
+
+# ── Hermes Bridge ──────────────────────────────────────────────────
+# Spider Web -> Hermes: handled by core/hermes/ (ACP over subprocess)
+# Hermes -> Spider Web: declare Spider Web's MCP server below so Hermes
+#   can discover all 50+ tools (shell, salesforce, trading, HF, etc.)
+#
+# To enable: add this to ~/.hermes/config.yaml under mcp_servers:
+#   spider_web:
+#     command: python
+#     args: ["-m", "agentic_hub.core.mcp.server"]
+#     env:
+#       PYTHONPATH: /home/bobbyblowssmoke/spider.Web/src
+hermes_bridge:
+  enabled: true
+  hermes_binary: hermes       # or absolute path
+  acp_timeout: 300             # seconds per prompt call
+  circuit_breaker:
+    max_failures: 3
+    cooldown_seconds: 300

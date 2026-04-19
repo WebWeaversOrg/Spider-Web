@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json as _json
 import logging
+import time as _time
 from typing import AsyncIterator
 
 import anthropic
@@ -12,6 +13,52 @@ from agentic_hub.config import get_settings
 from agentic_hub.core.tools.llm_response import LLMResponse, ToolCall
 
 logger = logging.getLogger(__name__)
+
+
+# ── Circuit Breaker ─────────────────────────────────────────────────
+# After consecutive 429s, skip cloud calls for a cooldown window.
+# Prevents wasting 7+ seconds on retries that will never succeed.
+_circuit_state: dict[str, dict] = {}  # provider -> {failures, tripped_at}
+_CIRCUIT_THRESHOLD = 2    # Trip after 2 consecutive 429s
+_CIRCUIT_COOLDOWN = 300   # Stay open for 5 minutes before retrying
+
+
+def cloud_circuit_open(provider: str) -> bool:
+    """Check if the circuit breaker is open (cloud calls should be skipped)."""
+    state = _circuit_state.get(provider)
+    if not state or not state.get("tripped_at"):
+        return False
+    elapsed = _time.time() - state["tripped_at"]
+    if elapsed > _CIRCUIT_COOLDOWN:
+        # Cooldown expired — reset and allow a retry
+        _circuit_state[provider] = {"failures": 0, "tripped_at": 0}
+        logger.info(f"Circuit breaker reset for {provider} (cooldown expired)")
+        return False
+    return True
+
+
+def cloud_circuit_record_failure(provider: str):
+    """Record a rate-limit failure. Trips the breaker after threshold."""
+    state = _circuit_state.setdefault(provider, {"failures": 0, "tripped_at": 0})
+    state["failures"] += 1
+    if state["failures"] >= _CIRCUIT_THRESHOLD:
+        state["tripped_at"] = _time.time()
+        logger.warning(
+            f"Circuit breaker TRIPPED for {provider} — "
+            f"{state['failures']} consecutive 429s, skipping cloud for {_CIRCUIT_COOLDOWN}s"
+        )
+
+
+def cloud_circuit_record_success(provider: str):
+    """Record a successful call — resets the failure counter."""
+    _circuit_state[provider] = {"failures": 0, "tripped_at": 0}
+
+
+class CloudCircuitOpenError(Exception):
+    """Raised when the circuit breaker is open for a provider."""
+    def __init__(self, provider: str):
+        super().__init__(f"Circuit breaker open for {provider} — rate-limited, using local fallback")
+        self.provider = provider
 
 
 class AnthropicClient:
@@ -55,6 +102,8 @@ class AnthropicClient:
 
     # ── Basic Chat ─────────────────────────────────────────────────
 
+    _provider_name: str = "anthropic"
+
     async def chat(
         self,
         messages: list[dict],
@@ -65,6 +114,8 @@ class AnthropicClient:
         stream: bool = False,
     ) -> str | AsyncIterator[str]:
         """Send a chat completion to Claude."""
+        if cloud_circuit_open(self._provider_name):
+            raise CloudCircuitOpenError(self._provider_name)
         kwargs = {
             "model": model,
             "max_tokens": max_tokens,
@@ -74,16 +125,25 @@ class AnthropicClient:
         if system:
             kwargs["system"] = system
 
-        if not stream:
-            resp = await self._client.messages.create(**kwargs)
-            return resp.content[0].text
-
-        return self._stream(kwargs)
+        try:
+            if not stream:
+                resp = await self._client.messages.create(**kwargs)
+                cloud_circuit_record_success(self._provider_name)
+                return resp.content[0].text
+            return self._stream(kwargs)
+        except anthropic.RateLimitError:
+            cloud_circuit_record_failure(self._provider_name)
+            raise
 
     async def _stream(self, kwargs: dict) -> AsyncIterator[str]:
-        async with self._client.messages.stream(**kwargs) as stream:
-            async for text in stream.text_stream:
-                yield text
+        try:
+            async with self._client.messages.stream(**kwargs) as stream:
+                async for text in stream.text_stream:
+                    yield text
+            cloud_circuit_record_success(self._provider_name)
+        except anthropic.RateLimitError:
+            cloud_circuit_record_failure(self._provider_name)
+            raise
 
     # ── Chat Completion (structured response + tools) ──────────────
 
@@ -104,6 +164,8 @@ class AnthropicClient:
             thinking: Enable extended thinking (Claude reasons before responding)
             cache_system: Cache the system prompt for repeated use (saves tokens)
         """
+        if cloud_circuit_open(self._provider_name):
+            raise CloudCircuitOpenError(self._provider_name)
         kwargs = {
             "model": model,
             "max_tokens": max_tokens,
@@ -130,7 +192,12 @@ class AnthropicClient:
         else:
             kwargs["temperature"] = temperature
 
-        resp = await self._client.messages.create(**kwargs)
+        try:
+            resp = await self._client.messages.create(**kwargs)
+        except anthropic.RateLimitError:
+            cloud_circuit_record_failure(self._provider_name)
+            raise
+        cloud_circuit_record_success(self._provider_name)
 
         text_parts = []
         thinking_parts = []
@@ -687,16 +754,23 @@ class OpenAIClient:
         stream: bool = False,
     ) -> str | AsyncIterator[str]:
         """Send a chat completion. Returns str or async token iterator."""
+        if cloud_circuit_open(self._provider_name):
+            raise CloudCircuitOpenError(self._provider_name)
         kwargs = {
             "model": model,
             "max_tokens": max_tokens,
             "temperature": temperature,
             "messages": messages,
         }
-        if not stream:
-            resp = await self._client.chat.completions.create(**kwargs)
-            return resp.choices[0].message.content
-        return self._stream(kwargs)
+        try:
+            if not stream:
+                resp = await self._client.chat.completions.create(**kwargs)
+                cloud_circuit_record_success(self._provider_name)
+                return resp.choices[0].message.content
+            return self._stream(kwargs)
+        except openai.RateLimitError:
+            cloud_circuit_record_failure(self._provider_name)
+            raise
 
     async def chat_completion(
         self,
@@ -707,6 +781,8 @@ class OpenAIClient:
         temperature: float = 0.7,
     ) -> LLMResponse:
         """Chat with structured response — supports tool calling."""
+        if cloud_circuit_open(self._provider_name):
+            raise CloudCircuitOpenError(self._provider_name)
         kwargs = {
             "model": model,
             "max_tokens": max_tokens,
@@ -716,7 +792,12 @@ class OpenAIClient:
         if tools:
             kwargs["tools"] = tools
 
-        resp = await self._client.chat.completions.create(**kwargs)
+        try:
+            resp = await self._client.chat.completions.create(**kwargs)
+        except openai.RateLimitError:
+            cloud_circuit_record_failure(self._provider_name)
+            raise
+        cloud_circuit_record_success(self._provider_name)
         msg = resp.choices[0].message
 
         tool_calls = []
@@ -744,11 +825,16 @@ class OpenAIClient:
         )
 
     async def _stream(self, kwargs: dict) -> AsyncIterator[str]:
-        kwargs["stream"] = True
-        stream = await self._client.chat.completions.create(**kwargs)
-        async for chunk in stream:
-            if chunk.choices and chunk.choices[0].delta.content:
-                yield chunk.choices[0].delta.content
+        try:
+            kwargs["stream"] = True
+            stream = await self._client.chat.completions.create(**kwargs)
+            async for chunk in stream:
+                if chunk.choices and chunk.choices[0].delta.content:
+                    yield chunk.choices[0].delta.content
+            cloud_circuit_record_success(self._provider_name)
+        except openai.RateLimitError:
+            cloud_circuit_record_failure(self._provider_name)
+            raise
 
     # ── Structured Outputs ───────────────────────────────────────
     # Spider: Router (guaranteed JSON classification), ALL spiders

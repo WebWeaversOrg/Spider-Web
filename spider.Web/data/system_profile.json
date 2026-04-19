@@ -1,5 +1,5 @@
 {
-  "crawled_at": "2026-04-12T18:19:32.391697",
+  "crawled_at": "2026-04-15T08:19:42.529090",
   "cpu": {
     "model": "AMD Ryzen 7 7735HS with Radeon Graphics",
     "cores": 16,
@@ -7,31 +7,31 @@
     "arch": "x86_64"
   },
   "gpu": {
-    "model": "",
-    "vram_mb": 0,
+    "model": "Radeon RX 7600/7600 XT/7600M XT/7600S/7700S / PRO W7600",
+    "vram_mb": 8176,
     "driver": "",
-    "type": "none"
+    "type": "amd"
   },
   "memory": {
-    "total_mb": 0,
-    "swap_mb": 0,
-    "swap_enabled": false
+    "total_mb": 15218,
+    "swap_mb": 8191,
+    "swap_enabled": true
   },
   "disk": {
-    "total_gb": 0,
-    "used_gb": 0,
-    "free_gb": 0,
-    "filesystem": ""
+    "total_gb": 252,
+    "used_gb": 186,
+    "free_gb": 65,
+    "filesystem": "/"
   },
   "os": {
     "name": "cachyos",
     "version": "",
-    "kernel": "6.19.11-1-cachyos",
+    "kernel": "6.19.12-1-cachyos",
     "distro": "CachyOS",
     "package_manager": "pacman",
     "shell": "/usr/bin/bash",
-    "display_server": "x11",
-    "desktop": "XFCE",
+    "display_server": "",
+    "desktop": "",
     "hostname": "hotbox",
     "user": "bobbyblowssmoke"
   },
@@ -42,21 +42,66 @@
     "rust": "rustc 1.94.1 (e408947bf 2026-03-25) (Arch Linux rust 1:1.94.1-1.1)",
     "docker": "Docker version 29.4.0, build 9d7ad9ff18",
     "git": "git version 2.53.0",
+    "ollama": "ollama version is 0.17.7",
     "gcc": "gcc (GCC) 15.2.1 20260209",
     "make": "GNU Make 4.4.1",
     "cargo": "cargo 1.94.1 (29ea6fb6a 2026-03-24) (Arch Linux rust 1:1.94.1-1.1)",
-    "pip": "pip 25.3 from /home/bobbyblowssmoke/spider.Web/.venv/lib/python3.14/site-package",
+    "pip": "pip 25.3 from /home/bobbyblowssmoke/spider.Web/.venv/lib/python3.14/site-packages/pip (python 3.14)",
     "godot": "4.6.2.stable.arch_linux.001aa128b",
-    "dotnet": "Possible reasons for this include:",
+    "dotnet": "10.0.104",
     "jq": "jq-1.8.1",
     "yq": "yq 3.4.3",
     "httpie": "3.2.4",
+    "ripgrep": "ripgrep 15.1.0",
     "fd": "fd 10.4.2",
     "bat": "bat 0.26.1 (v0.25.0-402-g979ba226)",
     "tokei": "tokei 14.0.0 compiled with serialization support: json, cbor, yaml",
     "pgcli": "Version: 4.4.0",
     "redis-cli": "valkey-cli 9.0.3 (git:6e63ad9c-dirty)",
+    "fzf": "0.71.0 (62899fd7)",
+    "lazygit": "commit=v0.61.0, build date=2026-04-06T23:07:52Z, build source=binaryRelease, version=0.61.0, os=linux, arch=amd64, git v",
     "delta": "delta 0.19.2"
   },
-  "ollama_models": []
+  "ollama_models": [
+    {
+      "name": "hf.co/bartowski/Qwen2.5-3B-Instruct-GGUF:Q4_K_M",
+      "size": "1.9 GB"
+    },
+    {
+      "name": "deepseek-r1-7b-cpu:latest",
+      "size": "4.7 GB"
+    },
+    {
+      "name": "qwen-fast-hermes:latest",
+      "size": "6.6 GB"
+    },
+    {
+      "name": "deepseek-r1-16k-hermes:latest",
+      "size": "4.7 GB"
+    },
+    {
+      "name": "deepseek-r1-16k:latest",
+      "size": "4.7 GB"
+    },
+    {
+      "name": "qwen-fast:latest",
+      "size": "6.6 GB"
+    },
+    {
+      "name": "huihui_ai/qwen3.5-abliterated:9b",
+      "size": "6.6 GB"
+    },
+    {
+      "name": "huihui_ai/qwen3-coder-abliterated:latest",
+      "size": "18 GB"
+    },
+    {
+      "name": "deepseek-r1:7b",
+      "size": "4.7 GB"
+    },
+    {
+      "name": "mxbai-embed-large:latest",
+      "size": "669 MB"
+    }
+  ]
 }
