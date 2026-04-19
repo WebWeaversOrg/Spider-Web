@@ -486,7 +486,11 @@ class Orchestrator:
             # --- Get LLM response (cloud or local) ---
             llm_result: LLMResponse | None = None
 
-            if cloud_model and cloud_provider and not used_cloud or (used_cloud and tool_round > 0):
+            # Explicit precedence — try cloud on the first round (fresh
+            # cloud config) or on subsequent tool rounds after cloud has
+            # already handled the first. Without parens the and/or
+            # binding is ambiguous to read (RUF021).
+            if (cloud_model and cloud_provider and not used_cloud) or (used_cloud and tool_round > 0):
                 try:
                     from agentic_hub.core.cloud_client import get_cloud_client
                     client = get_cloud_client(cloud_provider)

@@ -210,7 +210,7 @@ async def _automator_research():
                     try:
                         result = subprocess.run(
                             ["df", "-h", "/", str(_Path.home()), "--output=pcent,avail"],
-                            capture_output=True, text=True, timeout=5
+                            check=False, capture_output=True, text=True, timeout=5
                         )
                         lines = result.stdout.strip().split("\n")
                         checks["disk"] = "\n".join(lines[1:]) if len(lines) > 1 else result.stdout.strip()
@@ -240,7 +240,7 @@ async def _automator_research():
                 else:
                     # Linux/macOS: try `free` if present, otherwise skip
                     if _shutil.which("free"):
-                        result = subprocess.run(["free", "-h"], capture_output=True, text=True, timeout=5)
+                        result = subprocess.run(["free", "-h"], check=False, capture_output=True, text=True, timeout=5)
                         lines = result.stdout.strip().split("\n")
                         checks["memory"] = "\n".join(lines[:2])
             except Exception:
@@ -250,7 +250,7 @@ async def _automator_research():
             try:
                 result = subprocess.run(
                     ["rocm-smi", "--showuse", "--showtemp"],
-                    capture_output=True, text=True, timeout=5
+                    check=False, capture_output=True, text=True, timeout=5
                 )
                 checks["gpu"] = result.stdout.strip() if result.returncode == 0 else ""
             except FileNotFoundError:
@@ -260,7 +260,7 @@ async def _automator_research():
                     result = subprocess.run(
                         ["nvidia-smi", "--query-gpu=utilization.gpu,temperature.gpu,memory.used",
                          "--format=csv,noheader"],
-                        capture_output=True, text=True, timeout=5
+                        check=False, capture_output=True, text=True, timeout=5
                     )
                     checks["gpu"] = result.stdout.strip() if result.returncode == 0 else "no GPU info"
                 except FileNotFoundError:
@@ -278,7 +278,7 @@ async def _automator_research():
             try:
                 result = subprocess.run(
                     ["git", "status", "--short"],
-                    capture_output=True, text=True, timeout=5,
+                    check=False, capture_output=True, text=True, timeout=5,
                     cwd=str(Path.home() / "spider.Web"),
                 )
                 checks["git_status"] = result.stdout.strip()[:500]
@@ -323,10 +323,23 @@ def get_idle_research_context() -> str:
     return "\n".join(parts) if parts else ""
 
 
+# Long-lived background tasks — keep strong references so the event loop
+# can't garbage-collect them mid-run (RUF006). Tasks self-remove from the
+# set when they complete via add_done_callback(discard).
+_bg_tasks: set[asyncio.Task] = set()
+
+
+def _spawn_bg(coro) -> asyncio.Task:
+    task = asyncio.create_task(coro)
+    _bg_tasks.add(task)
+    task.add_done_callback(_bg_tasks.discard)
+    return task
+
+
 async def start_idle_daemon():
     """Start all idle research loops. Called on server startup."""
     _ensure_dirs()
     logger.info("Idle research daemon starting — spiders work while you rest")
-    asyncio.create_task(_idle_watcher())
-    asyncio.create_task(_scholar_research())
-    asyncio.create_task(_automator_research())
+    _spawn_bg(_idle_watcher())
+    _spawn_bg(_scholar_research())
+    _spawn_bg(_automator_research())

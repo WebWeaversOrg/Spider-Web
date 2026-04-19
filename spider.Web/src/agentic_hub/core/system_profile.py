@@ -28,7 +28,7 @@ def _run(args: list[str], timeout: int = 5) -> str:
     No shell, no pipes/redirection. Callers must pass a fully-tokenized argv list.
     """
     try:
-        r = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(args, check=False, capture_output=True, text=True, timeout=timeout)
         out = (r.stdout or "").strip()
         if out:
             return out

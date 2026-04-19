@@ -24,6 +24,11 @@ router = APIRouter(prefix="/api", tags=["chat"])
 _sessions: dict[str, ConversationMemory] = {}
 _cancel_tokens: dict[str, asyncio.Event] = {}  # session_id -> cancel event
 
+# Fire-and-forget background tasks (entity-memory writes, etc.). Hold a
+# strong reference until done so the event loop doesn't garbage-collect
+# the task mid-run (RUF006).
+_background_tasks: set[asyncio.Task] = set()
+
 
 class ChatRequest(BaseModel):
     message: str
@@ -595,7 +600,11 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
                 from agentic_hub.core.entity_memory import get_entity_memory
                 entity_mem = get_entity_memory()
                 combined_text = f"User: {message}\nAssistant: {response_text[:1500]}"
-                asyncio.create_task(entity_mem.extract_and_store_background(combined_text, sid))
+                _task = asyncio.create_task(
+                    entity_mem.extract_and_store_background(combined_text, sid)
+                )
+                _background_tasks.add(_task)
+                _task.add_done_callback(_background_tasks.discard)
         except Exception:
             pass
 
@@ -649,8 +658,7 @@ async def clear_session(session_id: str):
         _sanitize_id(session_id)
     except ValueError as e:
         raise HTTPException(status_code=422, detail=str(e)) from e
-    if session_id in _sessions:
-        del _sessions[session_id]
+    _sessions.pop(session_id, None)
     return {"status": "detached"}
 
 
@@ -670,8 +678,7 @@ async def delete_conversation(session_id: str):
         await mem.clear()
     except Exception:
         pass
-    if session_id in _sessions:
-        del _sessions[session_id]
+    _sessions.pop(session_id, None)
     return {"status": "deleted"}
 
 
