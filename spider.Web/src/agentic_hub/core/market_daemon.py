@@ -71,6 +71,7 @@ def _save_intel(category: str, data: dict):
 
 
 _http_client: "httpx.AsyncClient | None" = None
+_http_client_lock: "asyncio.Lock | None" = None
 
 def _is_public_http_url(url: str) -> bool:
     """Basic SSRF guard for daemon-configured sources."""
@@ -97,10 +98,13 @@ def _is_public_http_url(url: str) -> bool:
 
 async def _fetch_url(url: str, timeout: int = 15) -> str:
     """Fetch URL with httpx — no shell, no subprocess, no SSRF vector."""
-    global _http_client
+    global _http_client, _http_client_lock
     import httpx
-    if _http_client is None:
-        _http_client = httpx.AsyncClient(timeout=timeout, follow_redirects=True)
+    if _http_client_lock is None:
+        _http_client_lock = asyncio.Lock()
+    async with _http_client_lock:
+        if _http_client is None:
+            _http_client = httpx.AsyncClient(timeout=timeout, follow_redirects=True)
     try:
         if not _is_public_http_url(url):
             return "Error: blocked_url"

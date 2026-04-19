@@ -335,7 +335,7 @@ class StrategyScheduler:
         self._save_strategies()
 
     async def _execute_rebalance(self, strategy: Strategy):
-        """Rebalance portfolio to target allocations. (Stub — needs target config)"""
+        """Rebalance portfolio to target allocations.  # TODO(stub): implement with target allocation config"""
         strategy.last_executed = time.time()
         self._save_strategies()
         logger.info(f"Rebalance check: {strategy.name} (not yet implemented with targets)")

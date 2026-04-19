@@ -119,7 +119,11 @@ class OllamaClient:
             async for line in resp.aiter_lines():
                 if not line:
                     continue
-                data = json.loads(line)
+                try:
+                    data = json.loads(line)
+                except json.JSONDecodeError:
+                    logger.warning(f"Malformed JSON in Ollama stream: {line[:100]}")
+                    continue
                 if content := data.get("message", {}).get("content", ""):
                     yield content
                 if data.get("done", False):
@@ -294,7 +298,11 @@ class OllamaClient:
             async for line in resp.aiter_lines():
                 if not line:
                     continue
-                data = json.loads(line)
+                try:
+                    data = json.loads(line)
+                except json.JSONDecodeError:
+                    logger.warning(f"Malformed JSON in Ollama generate stream: {line[:100]}")
+                    continue
                 if token := data.get("response", ""):
                     yield token
                 if data.get("done", False):
