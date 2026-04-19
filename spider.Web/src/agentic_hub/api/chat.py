@@ -249,7 +249,7 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
                 import time as _t
                 _spider_activity["money_maker"] = {"status": "working", "text": "🐺 Money Maker activated", "timestamp": _t.time()}
             except Exception:
-                pass
+                logger.debug("money_maker activity update failed", exc_info=True)
             yield {"event": "token", "data": json.dumps({"text": "*[money_maker · local]*\n\n", "session_id": sid})}
             async for chunk in mm.process(message, conversation_history=memory.get_history(last_n=10)):
                 if chunk.startswith("§SPIDER:"):
@@ -259,7 +259,7 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
                         try:
                             _spider_activity[parts[0]] = {"status": "working", "text": parts[1], "timestamp": _t.time()}
                         except Exception:
-                            pass
+                            logger.debug("spider activity update failed for %s", parts[0], exc_info=True)
                     continue
                 full_response.append(chunk)
                 yield {"event": "token", "data": json.dumps({"text": chunk, "session_id": sid})}
@@ -422,7 +422,7 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
                 import time as _t
                 _spider_activity["warroom"] = {"status": "working", "text": "⚔️ Council session active", "timestamp": _t.time()}
             except Exception:
-                pass
+                logger.debug("warroom activity update failed", exc_info=True)
 
             async for chunk in orchestrator.council(topic, conversation_history=memory.get_history(last_n=10)):
                 if chunk.startswith("§SPIDER:"):
@@ -433,7 +433,7 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
                         try:
                             _spider_activity[parts[0]] = {"status": "working", "text": parts[1], "timestamp": _t.time()}
                         except Exception:
-                            pass
+                            logger.debug("council spider activity update failed for %s", parts[0], exc_info=True)
                     continue
                 full_response.append(chunk)
                 yield {"event": "token", "data": json.dumps({"text": chunk, "session_id": sid})}
@@ -548,7 +548,7 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
                         import time as _t
                         _spider_activity[parts[0]] = {"status": "working", "text": parts[1], "timestamp": _t.time()}
                     except Exception:
-                        pass
+                        logger.debug("dashboard activity update failed for %s", parts[0], exc_info=True)
                 continue
 
             # Command approval events (prefixed with §APPROVE:)
@@ -606,7 +606,7 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
                 _background_tasks.add(_task)
                 _task.add_done_callback(_background_tasks.discard)
         except Exception:
-            pass
+            logger.debug("entity-memory background task spawn failed", exc_info=True)
 
         # Determine reason from context signals
         reason = "chat_completion"
@@ -677,7 +677,7 @@ async def delete_conversation(session_id: str):
     try:
         await mem.clear()
     except Exception:
-        pass
+        logger.warning("conversation disk clear failed for %s", session_id, exc_info=True)
     _sessions.pop(session_id, None)
     return {"status": "deleted"}
 
