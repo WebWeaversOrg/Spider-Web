@@ -14,8 +14,6 @@
 !spider.Web/**/
 
 # Additionally whitelist specific root files if needed
-!app32.exe
-!app64.exe
 !spider.Web/data/rag.db
 !spider.Web/data/rag.db-journal
 !.gemini/
