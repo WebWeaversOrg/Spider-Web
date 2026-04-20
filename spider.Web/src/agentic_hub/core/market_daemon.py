@@ -67,8 +67,8 @@ def _save_intel(category: str, data: dict):
         lines = history_file.read_text().strip().split("\n")
         if len(lines) > 200:
             atomic_write(history_file, "\n".join(lines[-200:]) + "\n")
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("History trim failed for %s: %s", category, e)
 
 
 _http_client: "httpx.AsyncClient | None" = None
@@ -502,8 +502,8 @@ async def auto_execution_loop():
                         from agentic_hub.core.trading.hustle import get_hustle_engine
                         engine = get_hustle_engine()
                         engine.log_earning("trade", price * quantity, f"Auto-sold {ticker}")
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        logger.warning("Hustle earnings logging failed: %s", e)
 
                 logger.info("Auto-exec result: %s — %s", ticker, result.output[:200])
 
@@ -514,18 +514,33 @@ async def auto_execution_loop():
 
 
 def _queue_signal(sig: dict) -> None:
-    """Add a signal to the pending approval queue."""
+    """Add a signal to the pending approval queue (file-locked)."""
+    import fcntl
     _ensure_dirs()
     queue_path = INTEL_DIR / "pending_signals.json"
+    lock_path = INTEL_DIR / ".pending_signals.lock"
     try:
-        pending = json.loads(queue_path.read_text()) if queue_path.exists() else []
-    except Exception:
-        pending = []
-    sig["queued_at"] = datetime.now().isoformat()
-    pending.append(sig)
-    # Keep last 50 signals max
-    pending = pending[-50:]
-    atomic_write(queue_path, json.dumps(pending, indent=2, default=str))
+        with open(lock_path, "w") as lock_fd:
+            fcntl.flock(lock_fd, fcntl.LOCK_EX)
+            try:
+                pending = json.loads(queue_path.read_text()) if queue_path.exists() else []
+                if not isinstance(pending, list):
+                    logger.warning("pending_signals.json corrupted (not a list), preserving as .bak")
+                    queue_path.rename(queue_path.with_suffix(".json.bak"))
+                    pending = []
+            except (json.JSONDecodeError, UnicodeDecodeError) as e:
+                logger.warning("pending_signals.json corrupted (%s), preserving as .bak", e)
+                try:
+                    queue_path.rename(queue_path.with_suffix(".json.bak"))
+                except OSError:
+                    pass
+                pending = []
+            sig["queued_at"] = datetime.now().isoformat()
+            pending.append(sig)
+            pending = pending[-50:]
+            atomic_write(queue_path, json.dumps(pending, indent=2, default=str))
+    except Exception as e:
+        logger.warning("Failed to queue signal: %s", e)
 
 
 async def _notify_signal(sig: dict) -> None:
@@ -551,7 +566,8 @@ def _load_state(key: str) -> dict:
         return {}
     try:
         return json.loads(path.read_text())
-    except Exception:
+    except Exception as e:
+        logger.warning("State load failed for %s, resetting: %s", key, e)
         return {}
 
 
@@ -560,8 +576,8 @@ def _save_state(key: str, state: dict) -> None:
     path = STATE_DIR / f"{key}.json"
     try:
         atomic_write(path, json.dumps(state, indent=2, default=str))
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("State save failed for %s: %s", key, e)
 
 
 def _sha256(text: str) -> str:
