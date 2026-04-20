@@ -356,9 +356,13 @@ async def auto_execution_loop():
                     {"role": "system", "content": (
                         "You are Money Maker's execution engine. Extract actionable trade signals "
                         "from the research below. Output ONLY valid JSON — an array of signals. "
-                        "Each signal: {\"ticker\": str, \"action\": \"buy\"|\"sell\", "
-                        "\"confidence\": 0-100, \"price\": float, \"stop_loss\": float, "
-                        "\"take_profit\": float, \"reason\": str, \"account\": \"coinbase\"|\"webull_brokerage\"}. "
+                        "Each signal must match this schema:\n"
+                        '{"ticker": "BTC", "action": "buy"|"sell", "confidence": 0-100, '
+                        '"entry_price": 74000.0, "stop_loss": 71000.0, "take_profit": 80000.0, '
+                        '"quantity": 0.001, "reasoning": "why this trade", '
+                        '"time_horizon": "short_term"|"medium_term", '
+                        '"risk_level": "low"|"medium"|"high", '
+                        '"account": "coinbase"|"webull_brokerage"}\n'
                         "Only include signals with confidence >= 75. "
                         "Only include tickers tradeable on Coinbase (crypto) or Webull (stocks). "
                         "If no signals meet the bar, return []. Raw JSON only, no markdown."
@@ -909,3 +913,15 @@ async def start_daemon():
                     asyncio.create_task(always_on_research_loop(key))
     except Exception as e:
         logger.warning("Always-on spider startup failed: %s", e)
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(name)s] %(levelname)s: %(message)s")
+
+    async def _run_standalone():
+        await start_daemon()
+        # Keep alive forever — start_daemon spawns background tasks
+        while True:
+            await asyncio.sleep(3600)
+
+    asyncio.run(_run_standalone())
