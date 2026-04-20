@@ -802,3 +802,193 @@ class RealEstateTool(BaseTool):
             output=f"REAL ESTATE {action} — {region}\n{json.dumps(data, indent=2)[:4000]}",
             success=True,
         )
+
+
+# ── Prediction Markets & DeFi ────────────────────────────────
+
+
+class PolymarketTool(BaseTool):
+    """Search and analyze Polymarket prediction markets."""
+
+    @property
+    def name(self) -> str:
+        return "polymarket"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Search Polymarket prediction markets, get prices, and find mispriced contracts. "
+            "Actions: search, top_markets, get_prices, place_order (requires wallet)."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("action", "string",
+                          "Action: search, top_markets, get_prices, place_order",
+                          required=True),
+            ToolParameter("query", "string", "Search query (for search action)"),
+            ToolParameter("token_id", "string", "Token ID (for get_prices/place_order)"),
+            ToolParameter("side", "string", "BUY or SELL (for place_order)"),
+            ToolParameter("size", "number", "Amount in USDC (for place_order)"),
+            ToolParameter("price", "number", "Price 0.01-0.99 (for place_order)"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        from agentic_hub.core.polymarket_client import get_polymarket
+
+        action = kwargs.get("action", "").lower()
+        pm = get_polymarket()
+
+        if action == "top_markets":
+            markets = await pm.list_markets(limit=20)
+            if isinstance(markets, list) and markets and "error" not in markets[0]:
+                lines = ["TOP POLYMARKET MARKETS (by volume)"]
+                for m in markets[:15]:
+                    q = m.get("question", m.get("title", "?"))
+                    vol = m.get("volume", m.get("volumeNum", 0))
+                    lines.append(f"  {q[:80]} — Vol: ${vol:,.0f}")
+                return ToolResult(output="\n".join(lines), success=True)
+            return ToolResult(output="", success=False,
+                              error=markets[0].get("error", "unknown") if markets else "empty")
+
+        elif action == "search":
+            query = kwargs.get("query", "")
+            if not query:
+                return ToolResult(output="", success=False, error="query required for search")
+            markets = await pm.search_markets(query)
+            if isinstance(markets, list) and markets and "error" not in markets[0]:
+                lines = [f"POLYMARKET SEARCH: {query}"]
+                for m in markets[:10]:
+                    q = m.get("question", m.get("title", "?"))
+                    lines.append(f"  {q[:80]}")
+                    for t in m.get("tokens", [])[:2]:
+                        lines.append(f"    {t.get('outcome','?')}: {t.get('price','?')}")
+                return ToolResult(output="\n".join(lines), success=True)
+            return ToolResult(output="", success=False, error="no results")
+
+        elif action == "get_prices":
+            token_id = kwargs.get("token_id", "")
+            if not token_id:
+                return ToolResult(output="", success=False, error="token_id required")
+            data = await pm.get_midpoint(token_id)
+            if "error" in data:
+                return ToolResult(output="", success=False, error=data["error"])
+            return ToolResult(output=f"Midpoint: {json.dumps(data)}", success=True)
+
+        elif action == "place_order":
+            order = {
+                "token_id": kwargs.get("token_id", ""),
+                "side": kwargs.get("side", "BUY"),
+                "size": kwargs.get("size", 0),
+                "price": kwargs.get("price", 0),
+            }
+            result = await pm.place_order(order)
+            if "error" in result:
+                return ToolResult(output="", success=False, error=result["error"])
+            return ToolResult(output=f"Order placed: {json.dumps(result)}", success=True)
+
+        return ToolResult(output="", success=False,
+                          error=f"Unknown action: {action}")
+
+
+class DeFiYieldTool(BaseTool):
+    """Find top DeFi yields and get swap quotes on Solana/EVM."""
+
+    @property
+    def name(self) -> str:
+        return "defi"
+
+    @property
+    def description(self) -> str:
+        return (
+            "DeFi operations: find top yields (DeFiLlama), get swap quotes (Jupiter/Solana), "
+            "check protocol TVL. Actions: top_yields, swap_quote, protocol_tvl."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("action", "string",
+                          "Action: top_yields, swap_quote, protocol_tvl",
+                          required=True),
+            ToolParameter("chain", "string", "Filter by chain (e.g. Ethereum, Solana, Arbitrum)"),
+            ToolParameter("stablecoin", "string", "Filter stablecoin pools only: true/false"),
+            ToolParameter("input_token", "string", "Input token for swap (SOL, USDC)"),
+            ToolParameter("output_token", "string", "Output token for swap"),
+            ToolParameter("amount", "number", "Amount to swap (in token units)"),
+            ToolParameter("protocol", "string", "Protocol name for TVL lookup"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        from agentic_hub.core.jupiter_client import get_jupiter
+
+        action = kwargs.get("action", "").lower()
+        jup = get_jupiter()
+
+        if action == "top_yields":
+            chain = kwargs.get("chain", "")
+            stablecoin = kwargs.get("stablecoin", "").lower() == "true"
+            pools = await jup.get_top_yields(chain=chain, stablecoin=stablecoin, limit=15)
+            if isinstance(pools, list) and pools and "error" not in pools[0]:
+                lines = [f"TOP DEFI YIELDS{' (' + chain + ')' if chain else ''}"]
+                for p in pools:
+                    lines.append(
+                        f"  {p['project']}/{p['symbol']} on {p['chain']} — "
+                        f"APY: {p['apy']:.1f}% | TVL: ${p['tvl']:,.0f}"
+                        f"{' [STABLE]' if p.get('stablecoin') else ''}"
+                    )
+                return ToolResult(output="\n".join(lines), success=True)
+            return ToolResult(output="", success=False,
+                              error=pools[0].get("error", "no yields") if pools else "empty")
+
+        elif action == "swap_quote":
+            input_token = kwargs.get("input_token", "SOL").upper()
+            output_token = kwargs.get("output_token", "USDC").upper()
+            amount = float(kwargs.get("amount", 0))
+            if amount <= 0:
+                return ToolResult(output="", success=False, error="amount must be positive")
+
+            # Map common names to mints
+            mint_map = {"SOL": jup.SOL, "USDC": jup.USDC, "USDT": jup.USDT}
+            in_mint = mint_map.get(input_token, input_token)
+            out_mint = mint_map.get(output_token, output_token)
+
+            # Convert to lamports (SOL has 9 decimals, USDC has 6)
+            decimals = 9 if input_token == "SOL" else 6
+            lamports = int(amount * (10 ** decimals))
+
+            quote = await jup.get_quote(in_mint, out_mint, lamports)
+            if "error" in quote:
+                return ToolResult(output="", success=False, error=quote["error"])
+
+            out_amount = int(quote.get("outAmount", 0))
+            out_decimals = 9 if output_token == "SOL" else 6
+            human_amount = out_amount / (10 ** out_decimals)
+            price_impact = quote.get("priceImpactPct", "?")
+
+            return ToolResult(
+                output=(
+                    f"SWAP QUOTE: {amount} {input_token} → {human_amount:.4f} {output_token}\n"
+                    f"Price impact: {price_impact}%\n"
+                    f"Route: {quote.get('routePlan', [{}])[0].get('swapInfo', {}).get('label', '?') if quote.get('routePlan') else 'direct'}"
+                ),
+                success=True,
+            )
+
+        elif action == "protocol_tvl":
+            protocol = kwargs.get("protocol", "")
+            if not protocol:
+                return ToolResult(output="", success=False, error="protocol name required")
+            data = await jup.get_protocol_tvl(protocol)
+            if "error" in data:
+                return ToolResult(output="", success=False, error=data["error"])
+            tvl = data.get("tvl", [])
+            current = tvl[-1] if tvl else {}
+            return ToolResult(
+                output=f"{protocol} TVL: ${current.get('totalLiquidityUSD', 0):,.0f}",
+                success=True,
+            )
+
+        return ToolResult(output="", success=False,
+                          error=f"Unknown action: {action}")

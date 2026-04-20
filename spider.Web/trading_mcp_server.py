@@ -224,5 +224,50 @@ def trading_real_estate(action: str, region: str, region_type: str = "metro") ->
     return result.output if result.success else json.dumps({"error": result.error})
 
 
+# ── Prediction Markets ───────────────────────────────────────
+
+@mcp.tool()
+def trading_polymarket(
+    action: str,
+    query: str = "",
+    token_id: str = "",
+    side: str = "BUY",
+    size: float = 0.0,
+    price: float = 0.0,
+) -> str:
+    """Polymarket prediction markets.
+    action: top_markets, search, get_prices, place_order"""
+    from agentic_hub.core.trading.tools import PolymarketTool
+    tool = PolymarketTool()
+    result = _run_async(tool.execute(
+        action=action, query=query, token_id=token_id,
+        side=side, size=size, price=price,
+    ))
+    return result.output if result.success else json.dumps({"error": result.error})
+
+
+# ── DeFi / Jupiter ──────────────────────────────────────────
+
+@mcp.tool()
+def trading_defi(
+    action: str,
+    chain: str = "",
+    stablecoin: str = "false",
+    input_token: str = "SOL",
+    output_token: str = "USDC",
+    amount: float = 0.0,
+    protocol: str = "",
+) -> str:
+    """DeFi operations: top_yields, swap_quote, protocol_tvl"""
+    from agentic_hub.core.trading.tools import DeFiYieldTool
+    tool = DeFiYieldTool()
+    result = _run_async(tool.execute(
+        action=action, chain=chain, stablecoin=stablecoin,
+        input_token=input_token, output_token=output_token,
+        amount=amount, protocol=protocol,
+    ))
+    return result.output if result.success else json.dumps({"error": result.error})
+
+
 if __name__ == "__main__":
     mcp.run()
