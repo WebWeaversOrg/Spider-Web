@@ -105,3 +105,132 @@ async def sec_filings(ticker: str, filing_type: str = "10-K", limit: int = 5) ->
     return await _run_script(
         "sec_data.py", ["filings", ticker, filing_type, str(limit)]
     )
+
+
+# ── EDGAR deep analysis ─────────────────────────────────────
+
+async def edgar_10k_sections(ticker: str, sections: str = "business,risk_factors") -> dict:
+    """Extract sections from a company's latest 10-K filing."""
+    return await _run_script(
+        "mcp/edgar/main.py", ["10k_sections", ticker, *sections.split(",")],
+        timeout=60.0,
+    )
+
+
+async def edgar_financials(ticker: str, statement: str = "income") -> dict:
+    """XBRL financial statements (income, balance, cashflow)."""
+    return await _run_script(
+        "mcp/edgar/main.py", ["financials", ticker, statement],
+        timeout=60.0,
+    )
+
+
+async def edgar_insider_transactions(ticker: str, limit: int = 20) -> dict:
+    """Recent insider buy/sell transactions."""
+    return await _run_script(
+        "mcp/edgar/main.py", ["insider_transactions", ticker, str(limit)],
+        timeout=60.0,
+    )
+
+
+async def edgar_13f_holdings(cik: str, limit: int = 20) -> dict:
+    """Institutional 13F holdings for a given CIK."""
+    return await _run_script(
+        "mcp/edgar/main.py", ["13f_holdings", cik, str(limit)],
+        timeout=60.0,
+    )
+
+
+# ── Macro / economics ───────────────────────────────────────
+
+async def fred_yield_curve() -> dict:
+    """Current US Treasury yield curve (1M through 30Y)."""
+    return await _run_script("fred_data.py", ["yield_curve"])
+
+
+async def fred_mortgage_rates() -> dict:
+    """Current Freddie Mac mortgage rates (30Y, 15Y, 5/1 ARM)."""
+    return await _run_script("fred_data.py", ["mortgage_rates"])
+
+
+async def fred_financial_stress() -> dict:
+    """St. Louis Fed Financial Stress Index."""
+    return await _run_script("fred_data.py", ["financial_stress"])
+
+
+async def treasury_interest_rates() -> dict:
+    """US Treasury daily interest rates."""
+    return await _run_script("treasury_data.py", ["interest_rates"])
+
+
+async def treasury_exchange_rates() -> dict:
+    """US Treasury exchange rates."""
+    return await _run_script("treasury_data.py", ["exchange_rates"])
+
+
+async def world_bank_indicator(indicator: str, country: str = "US") -> dict:
+    """World Bank development indicator (e.g. NY.GDP.MKTP.CD)."""
+    return await _run_script("worldbank_data.py", ["indicator", indicator, country])
+
+
+async def imf_data(dataset: str, country: str = "US") -> dict:
+    """IMF International Financial Statistics dataset."""
+    return await _run_script("imf_data.py", ["dataset", dataset, country])
+
+
+# ── Real estate ──────────────────────────────────────────────
+
+async def zillow_home_values(region: str, region_type: str = "metro") -> dict:
+    """Zillow Home Value Index for a region."""
+    return await _run_script("zillow_data.py", ["home_values", region, region_type])
+
+
+async def zillow_rental(region: str, region_type: str = "metro") -> dict:
+    """Zillow rental price index."""
+    return await _run_script("zillow_data.py", ["rental", region, region_type])
+
+
+async def hud_fair_market_rent(state: str, year: str = "2024") -> dict:
+    """HUD Fair Market Rent data."""
+    return await _run_script("hud_data.py", ["fair_market_rent", state, year])
+
+
+# ── Technical analysis ───────────────────────────────────────
+
+async def technical_indicators(symbol: str, indicators: str = "rsi,macd,sma_20") -> dict:
+    """Compute technical indicators for a symbol.
+
+    Available: rsi, macd, sma_20, sma_50, sma_200, ema_12, ema_26,
+    bollinger, atr, obv, stochastic, williams_r, adx, cci, mfi
+    """
+    return await _run_script(
+        "Analytics/technical_indicators.py",
+        [symbol, *indicators.split(",")],
+        timeout=45.0,
+    )
+
+
+# ── Portfolio analytics ──────────────────────────────────────
+
+async def quantstats_analysis(symbols: str, benchmark: str = "SPY") -> dict:
+    """QuantStats portfolio analysis vs benchmark.
+
+    symbols: comma-separated tickers with optional weights (AAPL:0.5,MSFT:0.3,GOOG:0.2)
+    """
+    return await _run_script(
+        "Analytics/quantstats_analytics.py",
+        [symbols, benchmark],
+        timeout=60.0,
+    )
+
+
+async def risk_analysis(symbols: str, method: str = "var") -> dict:
+    """Risk analytics: VaR, CVaR, stress testing.
+
+    methods: var, cvar, stress, drawdown, correlation
+    """
+    return await _run_script(
+        "Analytics/riskfoliolib_wrapper.py",
+        [method, symbols],
+        timeout=60.0,
+    )

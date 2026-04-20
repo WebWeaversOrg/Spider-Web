@@ -577,3 +577,237 @@ class EarnTool(BaseTool):
             return ToolResult(output="No campaigns completed — may need to log in first", success=True)
 
         return ToolResult(output="", success=False, error="action must be 'run' or 'check'")
+
+
+# ── FinceptTerminal-powered research tools ───────────────────
+
+
+class MacroTool(BaseTool):
+    """Get macroeconomic data: yield curves, mortgage rates, GDP, financial stress."""
+
+    @property
+    def name(self) -> str:
+        return "macro"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Fetch macroeconomic data: yield curve, mortgage rates, financial stress, "
+            "FRED series, Treasury rates, World Bank indicators, IMF data. "
+            "Use for macro analysis, rate environment, and economic context."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("indicator", "string",
+                          "What to fetch: yield_curve, mortgage_rates, financial_stress, "
+                          "treasury_rates, exchange_rates, fred_series, world_bank, imf",
+                          required=True),
+            ToolParameter("series_id", "string",
+                          "FRED series ID (e.g. GDP, UNRATE, CPIAUCSL) — required for fred_series"),
+            ToolParameter("country", "string", "Country code (default: US) — for world_bank/imf"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        from agentic_hub.core import fincept_client
+
+        indicator = kwargs.get("indicator", "").lower()
+        dispatch = {
+            "yield_curve": lambda: fincept_client.fred_yield_curve(),
+            "mortgage_rates": lambda: fincept_client.fred_mortgage_rates(),
+            "financial_stress": lambda: fincept_client.fred_financial_stress(),
+            "treasury_rates": lambda: fincept_client.treasury_interest_rates(),
+            "exchange_rates": lambda: fincept_client.treasury_exchange_rates(),
+        }
+
+        if indicator in dispatch:
+            data = await dispatch[indicator]()
+        elif indicator == "fred_series":
+            series_id = kwargs.get("series_id", "")
+            if not series_id:
+                return ToolResult(output="", success=False, error="series_id required for fred_series")
+            data = await fincept_client.fred_series(series_id)
+        elif indicator == "world_bank":
+            sid = kwargs.get("series_id", "NY.GDP.MKTP.CD")
+            country = kwargs.get("country", "US")
+            data = await fincept_client.world_bank_indicator(sid, country)
+        elif indicator == "imf":
+            sid = kwargs.get("series_id", "IFS")
+            country = kwargs.get("country", "US")
+            data = await fincept_client.imf_data(sid, country)
+        else:
+            return ToolResult(output="", success=False,
+                              error=f"Unknown indicator: {indicator}. Use: yield_curve, mortgage_rates, "
+                                    "financial_stress, treasury_rates, exchange_rates, fred_series, world_bank, imf")
+
+        if isinstance(data, dict) and "error" in data:
+            return ToolResult(output="", success=False, error=data["error"])
+
+        return ToolResult(
+            output=f"MACRO: {indicator}\n{json.dumps(data, indent=2)[:4000]}",
+            success=True,
+        )
+
+
+class EDGARTool(BaseTool):
+    """Deep-dive SEC EDGAR analysis: 10-K sections, financials, insider trades, 13F."""
+
+    @property
+    def name(self) -> str:
+        return "edgar"
+
+    @property
+    def description(self) -> str:
+        return (
+            "SEC EDGAR deep analysis. Extract 10-K sections (business, risk factors), "
+            "XBRL financial statements, insider transactions, and institutional 13F holdings. "
+            "Use for fundamental analysis and due diligence."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("action", "string",
+                          "Action: 10k_sections, financials, insider_trades, 13f_holdings",
+                          required=True),
+            ToolParameter("ticker", "string", "Stock ticker (e.g. AAPL, MSFT)", required=True),
+            ToolParameter("sections", "string",
+                          "Comma-separated 10-K sections: business, risk_factors, mda, financials"),
+            ToolParameter("statement", "string",
+                          "Financial statement type: income, balance, cashflow (default: income)"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        from agentic_hub.core import fincept_client
+
+        action = kwargs.get("action", "").lower()
+        ticker = kwargs.get("ticker", "").upper()
+        if not ticker:
+            return ToolResult(output="", success=False, error="ticker required")
+
+        if action == "10k_sections":
+            sections = kwargs.get("sections", "business,risk_factors")
+            data = await fincept_client.edgar_10k_sections(ticker, sections)
+        elif action == "financials":
+            statement = kwargs.get("statement", "income")
+            data = await fincept_client.edgar_financials(ticker, statement)
+        elif action == "insider_trades":
+            data = await fincept_client.edgar_insider_transactions(ticker)
+        elif action == "13f_holdings":
+            data = await fincept_client.edgar_13f_holdings(ticker)
+        else:
+            return ToolResult(output="", success=False,
+                              error=f"Unknown action: {action}. Use: 10k_sections, financials, insider_trades, 13f_holdings")
+
+        if isinstance(data, dict) and "error" in data:
+            return ToolResult(output="", success=False, error=data["error"])
+
+        return ToolResult(
+            output=f"EDGAR {action} — {ticker}\n{json.dumps(data, indent=2)[:4000]}",
+            success=True,
+        )
+
+
+class TechnicalAnalysisTool(BaseTool):
+    """Compute technical indicators: RSI, MACD, Bollinger, moving averages, etc."""
+
+    @property
+    def name(self) -> str:
+        return "technicals"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Compute technical indicators for a stock/crypto. Available: "
+            "rsi, macd, sma_20, sma_50, sma_200, ema_12, ema_26, bollinger, "
+            "atr, obv, stochastic, williams_r, adx, cci, mfi. "
+            "Use for timing entries/exits and trend analysis."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("ticker", "string", "Ticker symbol (e.g. AAPL, BTC-USD)", required=True),
+            ToolParameter("indicators", "string",
+                          "Comma-separated indicators (default: rsi,macd,sma_20,bollinger)"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        from agentic_hub.core import fincept_client
+
+        ticker = kwargs.get("ticker", "").upper()
+        if not ticker:
+            return ToolResult(output="", success=False, error="ticker required")
+
+        indicators = kwargs.get("indicators", "rsi,macd,sma_20,bollinger")
+        data = await fincept_client.technical_indicators(ticker, indicators)
+
+        if isinstance(data, dict) and "error" in data:
+            return ToolResult(output="", success=False, error=data["error"])
+
+        lines = [f"TECHNICALS — {ticker}"]
+        if isinstance(data, dict):
+            for k, v in data.items():
+                if k == "error":
+                    continue
+                if isinstance(v, dict):
+                    lines.append(f"  {k}: {json.dumps(v)}")
+                else:
+                    lines.append(f"  {k}: {v}")
+        return ToolResult(output="\n".join(lines), success=True)
+
+
+class RealEstateTool(BaseTool):
+    """Real estate market data: Zillow home values, rentals, HUD fair market rent."""
+
+    @property
+    def name(self) -> str:
+        return "real_estate"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Real estate market data. Zillow home values, rental indices, "
+            "and HUD Fair Market Rent. Use for housing market analysis "
+            "and real estate investment research."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("action", "string",
+                          "Action: home_values, rental, hud_rent", required=True),
+            ToolParameter("region", "string",
+                          "Region name (e.g. 'New York', 'Los Angeles')", required=True),
+            ToolParameter("region_type", "string",
+                          "Region type: metro, state, city, zip (default: metro)"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        from agentic_hub.core import fincept_client
+
+        action = kwargs.get("action", "").lower()
+        region = kwargs.get("region", "")
+        region_type = kwargs.get("region_type", "metro")
+
+        if not region:
+            return ToolResult(output="", success=False, error="region required")
+
+        if action == "home_values":
+            data = await fincept_client.zillow_home_values(region, region_type)
+        elif action == "rental":
+            data = await fincept_client.zillow_rental(region, region_type)
+        elif action == "hud_rent":
+            data = await fincept_client.hud_fair_market_rent(region)
+        else:
+            return ToolResult(output="", success=False,
+                              error=f"Unknown action: {action}. Use: home_values, rental, hud_rent")
+
+        if isinstance(data, dict) and "error" in data:
+            return ToolResult(output="", success=False, error=data["error"])
+
+        return ToolResult(
+            output=f"REAL ESTATE {action} — {region}\n{json.dumps(data, indent=2)[:4000]}",
+            success=True,
+        )
