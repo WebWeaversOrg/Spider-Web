@@ -45,7 +45,6 @@ class TradeTool(BaseTool):
         ]
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        import asyncio
         from agentic_hub.core.trading.risk import TradeRequest
         from agentic_hub.core.trading.executor import get_executor
 
@@ -125,7 +124,9 @@ class TradeTool(BaseTool):
                             total += sum(b.get("current", 0) for b in balances)
         except Exception:
             pass
-        return total or 10000.0  # Default $10K if no accounts connected
+        if total == 0.0:
+            logger.warning("Portfolio value is $0 — no accounts connected or all lookups failed")
+        return total  # Return actual value; callers must handle $0
 
 
 class QuoteTool(BaseTool):
@@ -272,16 +273,6 @@ class PortfolioTool(BaseTool):
                         total += a["total_value"]
             except Exception as e:
                 lines.append(f"\n🏦 WEBULL: {e}")
-
-        # Manual accounts from vault
-        try:
-            import json as _json
-            vault_accounts = _json.loads(
-                __import__("builtins").__dict__["__import__"]("os")
-                .environ.get("_vault_accounts", "[]")
-            )
-        except Exception:
-            pass
 
         lines.append(f"\n💰 NET WORTH: ${total:,.2f}" if total > 0 else "\n💰 No accounts connected")
 

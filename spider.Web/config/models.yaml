@@ -1,3 +1,119 @@
 agents:
   default:
     tools: [shell, read_file, write_file, list_dir, grep, edit_file, glob, git, web_fetch, python_eval]
+
+money_maker:
+  model: deepseek-r1:7b
+  fast_model: huihui_ai/qwen3.5-abliterated:9b
+  # "approve" = queue signals + phone notify (DEFAULT — lets you verify his accuracy)
+  # "full"    = autonomous execution (flip this once you trust his hit rate)
+  # "off"     = research only, no execution
+  auto_execute: approve
+
+  research_spiders:
+
+    # ── EXECUTABLE: He has broker APIs (Coinbase + Webull) ────────
+
+    markets:
+      model: huihui_ai/qwen3.5-abliterated:9b
+      display_name: "Market Scanner"
+      focus: "Stock and crypto momentum, earnings surprises, breakout setups. Generate BUY/SELL signals with entry, stop, target for tickers tradeable on Coinbase (crypto) or Webull (stocks/options)."
+      always_on: true
+      interval_sec: 900
+      sources:
+        rss:
+          - https://feeds.finance.yahoo.com/rss/2.0/headline?s=SPY,QQQ,AAPL,NVDA,BTC-USD&region=US&lang=en-US
+          - https://www.coindesk.com/arc/outboundfeeds/rss/
+
+    options_income:
+      model: huihui_ai/qwen3.5-abliterated:9b
+      display_name: "Options Income"
+      focus: "Wheel strategy candidates on Webull-tradeable tickers, covered call premium, cash-secured put entries, 0DTE scalps. Only tickers we can actually trade."
+      always_on: true
+      interval_sec: 1800
+      sources:
+        rss:
+          - https://www.barchart.com/news/rss
+
+    liquidations:
+      model: huihui_ai/qwen3.5-abliterated:9b
+      display_name: "Liquidation Sniper"
+      focus: "Crypto liquidation cascades creating flash dips to buy on Coinbase. Funding rate extremes signaling reversals on coins we hold. Only actionable if we can trade the coin."
+      always_on: true
+      interval_sec: 300
+      sources:
+        pages:
+          - url: https://www.coinglass.com/LiquidationData
+            selector: ".liquidation-table"
+
+    arbitrage:
+      model: huihui_ai/qwen3.5-abliterated:9b
+      display_name: "Arbitrage Scanner"
+      focus: "Cross-exchange crypto price gaps between Coinbase and other exchanges we can access via API. Funding rate arb (long spot on Coinbase / short perp on Hyperliquid). Only pairs we can execute both legs on."
+      always_on: true
+      interval_sec: 600
+      sources:
+        rss:
+          - https://www.oddsportal.com/rss/
+
+    # ── EXECUTABLE: Browser automation (Camoufox) ────────────────
+
+    airdrops:
+      model: huihui_ai/qwen3.5-abliterated:9b
+      display_name: "Airdrop & Earn"
+      focus: "Coinbase Earn campaigns (he can complete these via browser automation), airdrop claim pages with simple wallet-connect flows, token claims on chains where we have a wallet"
+      always_on: true
+      interval_sec: 3600
+      sources:
+        pages:
+          - url: https://airdrops.io/latest/
+            selector: ".airdrop-list"
+
+    # ── EXECUTABLE: DeFi on-chain (once wallet is wired) ─────────
+
+    defi_yield:
+      model: huihui_ai/qwen3.5-abliterated:9b
+      display_name: "DeFi Yield"
+      focus: "Highest stablecoin APY pools on chains where we have a wallet. Aave/Compound/Curve supply rates. Only protocols he can deposit into via DEX API or direct contract call."
+      always_on: true
+      interval_sec: 900
+      sources:
+        pages:
+          - url: https://defillama.com/yields
+            selector: ".table-wrapper"
+
+    staking:
+      model: huihui_ai/qwen3.5-abliterated:9b
+      display_name: "Staking Yields"
+      focus: "Best staking yields for coins we already hold on Coinbase (ETH, SOL, ATOM, DOT). Coinbase native staking vs liquid staking delta. Only coins in our portfolio."
+      always_on: true
+      interval_sec: 3600
+      sources:
+        pages:
+          - url: https://www.stakingrewards.com/
+            selector: ".asset-table"
+
+    # ── EXECUTABLE: Prediction market API (Polymarket CLOB) ──────
+
+    prediction_markets:
+      model: huihui_ai/qwen3.5-abliterated:9b
+      display_name: "Prediction Markets"
+      focus: "Polymarket contracts where true probability differs from market price by >10%. Only markets with enough liquidity to enter and exit. Calculate expected value before every position."
+      always_on: true
+      interval_sec: 1200
+      sources:
+        pages:
+          - url: https://polymarket.com/markets?_c=volume&_o=desc
+            selector: ".c-dhzjXW"
+
+    # ── EXECUTABLE: Macro drives his trade sizing/direction ──────
+
+    macro:
+      model: huihui_ai/qwen3.5-abliterated:9b
+      display_name: "Macro Context"
+      focus: "Fed decisions, yield curve, financial stress index. Not a standalone play — this feeds risk-on/risk-off into his other spiders. Tells him when to be aggressive vs defensive."
+      always_on: true
+      interval_sec: 7200
+      sources:
+        rss:
+          - https://www.federalreserve.gov/feeds/press_all.xml

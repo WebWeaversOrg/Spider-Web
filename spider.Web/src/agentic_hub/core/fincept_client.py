@@ -111,8 +111,12 @@ async def sec_filings(ticker: str, filing_type: str = "10-K", limit: int = 5) ->
 
 async def edgar_10k_sections(ticker: str, sections: str = "business,risk_factors") -> dict:
     """Extract sections from a company's latest 10-K filing."""
+    tokens = [t.strip() for t in sections.split(",") if t.strip()]
+    tokens = [t for t in tokens if t in _VALID_10K_SECTIONS]
+    if not tokens:
+        return {"error": f"No valid sections. Use: {', '.join(sorted(_VALID_10K_SECTIONS))}"}
     return await _run_script(
-        "mcp/edgar/main.py", ["10k_sections", ticker, *sections.split(",")],
+        "mcp/edgar/main.py", ["10k_sections", ticker, *tokens],
         timeout=60.0,
     )
 
@@ -133,10 +137,10 @@ async def edgar_insider_transactions(ticker: str, limit: int = 20) -> dict:
     )
 
 
-async def edgar_13f_holdings(cik: str, limit: int = 20) -> dict:
-    """Institutional 13F holdings for a given CIK."""
+async def edgar_13f_holdings(ticker_or_cik: str, limit: int = 20) -> dict:
+    """Institutional 13F holdings. Accepts ticker (AAPL) or CIK (0001067983)."""
     return await _run_script(
-        "mcp/edgar/main.py", ["13f_holdings", cik, str(limit)],
+        "mcp/edgar/main.py", ["13f_holdings", ticker_or_cik, str(limit)],
         timeout=60.0,
     )
 
@@ -197,15 +201,26 @@ async def hud_fair_market_rent(state: str, year: str = "2024") -> dict:
 
 # ── Technical analysis ───────────────────────────────────────
 
-async def technical_indicators(symbol: str, indicators: str = "rsi,macd,sma_20") -> dict:
-    """Compute technical indicators for a symbol.
+_VALID_INDICATORS = frozenset({
+    "rsi", "macd", "sma_20", "sma_50", "sma_200", "ema_12", "ema_26",
+    "bollinger", "atr", "obv", "stochastic", "williams_r", "adx", "cci", "mfi",
+})
 
-    Available: rsi, macd, sma_20, sma_50, sma_200, ema_12, ema_26,
-    bollinger, atr, obv, stochastic, williams_r, adx, cci, mfi
-    """
+_VALID_10K_SECTIONS = frozenset({
+    "business", "risk_factors", "mda", "financials", "properties",
+    "legal_proceedings", "market_risk", "controls",
+})
+
+
+async def technical_indicators(symbol: str, indicators: str = "rsi,macd,sma_20") -> dict:
+    """Compute technical indicators for a symbol."""
+    tokens = [t.strip() for t in indicators.split(",") if t.strip()]
+    tokens = [t for t in tokens if t in _VALID_INDICATORS]
+    if not tokens:
+        return {"error": f"No valid indicators. Use: {', '.join(sorted(_VALID_INDICATORS))}"}
     return await _run_script(
         "Analytics/technical_indicators.py",
-        [symbol, *indicators.split(",")],
+        [symbol, *tokens],
         timeout=45.0,
     )
 

@@ -39,9 +39,9 @@ def _run_async(coro):
     except RuntimeError:
         loop = None
     if loop and loop.is_running():
-        import concurrent.futures
-        with concurrent.futures.ThreadPoolExecutor() as pool:
-            return pool.submit(asyncio.run, coro).result()
+        # Submit to the existing loop instead of creating a new one (avoids uvloop deadlock)
+        future = asyncio.run_coroutine_threadsafe(coro, loop)
+        return future.result(timeout=60)
     return asyncio.run(coro)
 
 
@@ -96,6 +96,22 @@ def trading_execute(
     """Execute a buy or sell order. Goes through risk guardrails first.
     account: coinbase, webull_brokerage, roth_ira
     action: buy, sell"""
+    import math
+    errors = []
+    if action not in ("buy", "sell"):
+        errors.append(f"action must be 'buy' or 'sell', got '{action}'")
+    if not ticker or not ticker.strip():
+        errors.append("ticker is required")
+    if math.isnan(quantity) or math.isinf(quantity) or quantity <= 0:
+        errors.append(f"quantity must be positive, got {quantity}")
+    if math.isnan(price) or math.isinf(price) or price <= 0:
+        errors.append(f"price must be positive, got {price}")
+    if math.isnan(stop_loss) or math.isinf(stop_loss) or stop_loss < 0:
+        errors.append(f"stop_loss must be non-negative, got {stop_loss}")
+    if account not in ("coinbase", "webull_brokerage", "roth_ira"):
+        errors.append(f"invalid account: {account}")
+    if errors:
+        return json.dumps({"error": "; ".join(errors)})
     from agentic_hub.core.trading.tools import TradeTool
     tool = TradeTool()
     result = _run_async(tool.execute(

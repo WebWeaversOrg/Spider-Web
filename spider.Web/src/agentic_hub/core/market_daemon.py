@@ -40,7 +40,6 @@ STATE_DIR = INTEL_DIR / "_state"
 # Research intervals (seconds)
 MARKET_INTERVAL = 900     # 15 min — stock/crypto prices
 DEEP_INTERVAL = 3600      # 1 hour — deep analysis via LLM
-GAMBLING_INTERVAL = 1800  # 30 min — odds/lines (change less frequently)
 
 
 def _ensure_dirs():
@@ -296,6 +295,255 @@ async def deep_analysis_loop():
         await asyncio.sleep(DEEP_INTERVAL)
 
 
+async def auto_execution_loop():
+    """Autonomous trade execution — reads deep analysis, extracts signals, acts.
+
+    Modes (set in models.yaml under money_maker.auto_execute):
+      "full"     — executes trades autonomously (risk guardrails still apply)
+      "approve"  — queues signals + sends phone notification, waits for OK (DEFAULT)
+      "off"      — signals saved to pending_signals.json, no execution
+
+    The approval queue lives at data/market_intel/pending_signals.json.
+    Approve via: hub approve <signal_id> or the /money command.
+    """
+    logger.info("Auto-execution loop started — checking signals every 30 min")
+    await asyncio.sleep(120)  # Wait for first analysis cycle
+
+    while True:
+        try:
+            # Load latest deep analysis
+            analysis_file = INTEL_DIR / "deep_analysis.json"
+            if not analysis_file.exists():
+                await asyncio.sleep(300)
+                continue
+
+            analysis_data = json.loads(analysis_file.read_text())
+            analysis_text = analysis_data.get("analysis", "")
+            if not analysis_text:
+                await asyncio.sleep(300)
+                continue
+
+            # Ask the LLM to extract structured trade signals from the analysis
+            from agentic_hub.config import get_settings, load_models_config
+            from agentic_hub.core.gpu_scheduler import get_gpu_scheduler
+            from agentic_hub.core.ollama_client import get_ollama
+
+            config = load_models_config()
+            mm_cfg = config.get("money_maker", {})
+            model = mm_cfg.get("model", "deepseek-r1:7b")
+            settings = get_settings()
+
+            scheduler = get_gpu_scheduler()
+            await scheduler.ensure_model(model)
+            ollama = get_ollama()
+
+            # Also load latest spider intel for richer context
+            spider_context = ""
+            for f in sorted(INTEL_DIR.glob("*.json")):
+                if f.name in ("market_data.json", "deep_analysis.json"):
+                    continue
+                try:
+                    d = json.loads(f.read_text())
+                    summary = d.get("summary", "")
+                    if summary:
+                        spider_context += f"\n[{d.get('display_name', f.stem)}]: {summary[:500]}\n"
+                except Exception:
+                    pass
+
+            signal_extraction = await ollama.chat(
+                model=model,
+                messages=[
+                    {"role": "system", "content": (
+                        "You are Money Maker's execution engine. Extract actionable trade signals "
+                        "from the research below. Output ONLY valid JSON — an array of signals. "
+                        "Each signal: {\"ticker\": str, \"action\": \"buy\"|\"sell\", "
+                        "\"confidence\": 0-100, \"price\": float, \"stop_loss\": float, "
+                        "\"take_profit\": float, \"reason\": str, \"account\": \"coinbase\"|\"webull_brokerage\"}. "
+                        "Only include signals with confidence >= 75. "
+                        "Only include tickers tradeable on Coinbase (crypto) or Webull (stocks). "
+                        "If no signals meet the bar, return []. Raw JSON only, no markdown."
+                    )},
+                    {"role": "user", "content": (
+                        f"DEEP ANALYSIS:\n{analysis_text[:5000]}\n\n"
+                        f"SPIDER INTEL:\n{spider_context[:5000]}"
+                    )},
+                ],
+                stream=False,
+                keep_alive=settings.model_keep_alive,
+            )
+
+            # Parse signals
+            signals = []
+            try:
+                # Find JSON array in response
+                text = signal_extraction.strip()
+                start = text.find("[")
+                end = text.rfind("]") + 1
+                if start >= 0 and end > start:
+                    signals = json.loads(text[start:end])
+            except (json.JSONDecodeError, ValueError):
+                logger.debug("No valid signals extracted from analysis")
+
+            if not signals:
+                await asyncio.sleep(1800)
+                continue
+
+            logger.info("Auto-exec: %d signals extracted, evaluating...", len(signals))
+
+            # Execute signals through risk guardrails
+            # Check execution mode — use same config loaded above (#8 TOCTOU fix)
+            exec_mode = mm_cfg.get("auto_execute", "approve")
+
+            for sig in signals[:3]:  # Max 3 trades per cycle
+                if not isinstance(sig, dict):
+                    continue
+                confidence = sig.get("confidence", 0)
+                if confidence < 75:
+                    continue
+
+                ticker = sig.get("ticker", "").upper()
+                action = sig.get("action", "").lower()
+                price = float(sig.get("price", 0))
+                stop_loss = float(sig.get("stop_loss", 0))
+                account = sig.get("account", "coinbase")
+
+                if not ticker or not action or not price:
+                    continue
+
+                # Validate price against live data before trusting LLM output
+                from agentic_hub.core import fincept_client as _fc
+                try:
+                    live = await _fc.stock_quote(ticker)
+                    live_price = live.get("price", 0) if isinstance(live, dict) else 0
+                    if live_price > 0 and abs(price - live_price) / live_price > 0.10:
+                        logger.warning(
+                            "Auto-exec: LLM price $%.2f deviates >10%% from live $%.2f for %s — skipping",
+                            price, live_price, ticker,
+                        )
+                        continue
+                    if live_price > 0:
+                        price = live_price  # Use live price, not LLM's stale number
+                except Exception:
+                    pass  # Live quote failed — proceed with LLM price cautiously
+
+                # Calculate position size: risk 2% of portfolio per trade
+                from agentic_hub.core.trading.tools import TradeTool
+                trade_tool = TradeTool()
+                portfolio_value = await trade_tool._get_portfolio_value()
+
+                if portfolio_value <= 0:
+                    logger.warning("Auto-exec: portfolio value is $0 — refusing to trade")
+                    break  # Exit signal loop entirely — can't size any trades
+
+                risk_per_share = abs(price - stop_loss) if stop_loss else price * 0.05
+                position_risk = portfolio_value * 0.02  # 2% risk
+                quantity = position_risk / risk_per_share if risk_per_share > 0 else 0
+
+                if quantity <= 0 or price * quantity > portfolio_value * 0.05:
+                    logger.info("Auto-exec: %s %s skipped — position too large", action, ticker)
+                    continue
+
+                # Round quantity for crypto (fractional OK) vs stocks (whole shares)
+                if account == "coinbase":
+                    quantity = round(quantity, 6)
+                else:
+                    quantity = max(1, int(quantity))
+
+                sig["quantity"] = quantity
+                sig["signal_id"] = f"{ticker}_{action}_{int(time.time())}"
+
+                # ── APPROVAL GATE ────────────────────────────────
+                if exec_mode == "off":
+                    # Save signal, don't execute, don't notify
+                    _queue_signal(sig)
+                    logger.info("Signal queued (mode=off): %s %s %s", action, ticker, quantity)
+                    continue
+
+                if exec_mode == "approve":
+                    # Save signal + send phone notification, wait for approval
+                    _queue_signal(sig)
+                    await _notify_signal(sig)
+                    logger.info("Signal queued for approval: %s %s %s @ $%.2f (%d%%)",
+                                action, quantity, ticker, price, confidence)
+                    continue
+
+                # exec_mode == "full" — fire away
+                logger.info(
+                    "AUTO-EXECUTING: %s %s %s @ $%.2f (confidence: %d%%, stop: $%.2f)",
+                    action, quantity, ticker, price, confidence, stop_loss,
+                )
+
+                result = await trade_tool.execute(
+                    account=account,
+                    action=action,
+                    ticker=ticker,
+                    quantity=quantity,
+                    price=price,
+                    order_type="market",
+                    strategy="auto_signal",
+                    reason=sig.get("reason", "Auto-generated signal"),
+                    stop_loss=stop_loss,
+                )
+
+                # Log the execution
+                exec_log = {
+                    "timestamp": datetime.now().isoformat(),
+                    "signal": sig,
+                    "quantity": quantity,
+                    "executed": result.success,
+                    "result": result.output[:500],
+                    "error": result.error,
+                }
+                _save_intel("auto_executions", exec_log)
+
+                # Log earnings if it's a sell with profit
+                if result.success and action == "sell":
+                    try:
+                        from agentic_hub.core.trading.hustle import get_hustle_engine
+                        engine = get_hustle_engine()
+                        engine.log_earning("trade", price * quantity, f"Auto-sold {ticker}")
+                    except Exception:
+                        pass
+
+                logger.info("Auto-exec result: %s — %s", ticker, result.output[:200])
+
+        except Exception as e:
+            logger.warning("Auto-execution loop error: %s", e)
+
+        await asyncio.sleep(1800)  # Check every 30 minutes
+
+
+def _queue_signal(sig: dict) -> None:
+    """Add a signal to the pending approval queue."""
+    _ensure_dirs()
+    queue_path = INTEL_DIR / "pending_signals.json"
+    try:
+        pending = json.loads(queue_path.read_text()) if queue_path.exists() else []
+    except Exception:
+        pending = []
+    sig["queued_at"] = datetime.now().isoformat()
+    pending.append(sig)
+    # Keep last 50 signals max
+    pending = pending[-50:]
+    atomic_write(queue_path, json.dumps(pending, indent=2, default=str))
+
+
+async def _notify_signal(sig: dict) -> None:
+    """Send phone notification for trade approval."""
+    try:
+        from agentic_hub.core.tools.builtin import PhoneNotifyTool
+        tool = PhoneNotifyTool()
+        msg = (
+            f"TRADE SIGNAL: {sig.get('action','?').upper()} "
+            f"{sig.get('quantity',0)} {sig.get('ticker','?')} "
+            f"@ ${sig.get('price',0):.2f} "
+            f"(conf: {sig.get('confidence',0)}%)"
+        )
+        await tool.execute(message=msg, title="Money Maker")
+    except Exception as e:
+        logger.warning("Phone notification failed: %s", e)
+
+
 def _load_state(key: str) -> dict:
     _ensure_dirs()
     path = STATE_DIR / f"{key}.json"
@@ -376,7 +624,12 @@ async def _monitor_sources(spider_key: str, cfg: dict) -> dict:
     """Fetch configured sources, detect deltas, and return a compact snapshot."""
     sources = cfg.get("sources", {}) if isinstance(cfg.get("sources"), dict) else {}
     rss_urls: list[str] = list(sources.get("rss", []) or [])
-    pages: list[str] = list(sources.get("pages", []) or [])
+    # Pages can be strings or dicts with {url, selector} — normalize to URLs
+    raw_pages = list(sources.get("pages", []) or [])
+    pages: list[str] = [
+        p["url"] if isinstance(p, dict) and "url" in p else str(p)
+        for p in raw_pages
+    ]
     extractors: list[dict] = list(sources.get("extractors", []) or [])
     stockout_keywords: list[str] = list(sources.get("stockout_keywords", []) or [])
 
@@ -528,13 +781,17 @@ async def always_on_research_loop(spider_key: str):
 
 
 def _is_market_open() -> bool:
-    """Check if US stock market is currently open (rough check)."""
-    now = datetime.now()
-    # Weekday 9:30 AM - 4:00 PM ET (approximate — doesn't account for timezone perfectly)
+    """Check if US stock market is currently open (US Eastern time)."""
+    try:
+        from zoneinfo import ZoneInfo
+        now = datetime.now(tz=ZoneInfo("America/New_York"))
+    except Exception:
+        now = datetime.now()
     if now.weekday() >= 5:  # weekend
         return False
-    hour = now.hour
-    return 9 <= hour <= 16
+    market_open = now.replace(hour=9, minute=30, second=0, microsecond=0)
+    market_close = now.replace(hour=16, minute=0, second=0, microsecond=0)
+    return market_open <= now <= market_close
 
 
 def get_latest_intel() -> str:
@@ -621,6 +878,7 @@ async def start_daemon():
     logger.info("Starting Money Maker research daemon...")
     asyncio.create_task(market_data_loop())
     asyncio.create_task(deep_analysis_loop())
+    asyncio.create_task(auto_execution_loop())
     # Start any configured always-on Money Maker research spiders (lawful monitoring only)
     try:
         from agentic_hub.config import load_models_config
@@ -634,4 +892,4 @@ async def start_daemon():
                 if isinstance(cfg, dict) and cfg.get("always_on", False):
                     asyncio.create_task(always_on_research_loop(key))
     except Exception as e:
-        logger.debug("Always-on spider startup skipped: %s", e)
+        logger.warning("Always-on spider startup failed: %s", e)
