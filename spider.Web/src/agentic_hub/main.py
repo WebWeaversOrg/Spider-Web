@@ -106,8 +106,11 @@ async def lifespan(app: FastAPI):
     # Start Money Maker's 24/7 research daemon
     try:
         from agentic_hub.core.market_daemon import start_daemon
-        await start_daemon()
-        logger.info("Money Maker research daemon started — 24/7 market intelligence active")
+        daemon_started = await start_daemon()
+        if daemon_started:
+            logger.info("Money Maker research daemon started — 24/7 market intelligence active")
+        else:
+            logger.info("Money Maker daemon running in separate process — API server will read its data")
     except Exception as e:
         logger.warning(f"Market daemon failed to start (non-fatal): {e}")
 
@@ -211,6 +214,16 @@ async def lifespan(app: FastAPI):
     yield
 
     # Cleanup
+    # Release daemon lock if we own it
+    try:
+        from agentic_hub.core.market_daemon import _daemon_lock_fd, _daemon_is_owner
+        if _daemon_is_owner and _daemon_lock_fd is not None:
+            import os as _os
+            _os.close(_daemon_lock_fd)
+            logger.info("Market daemon lock released")
+    except Exception:
+        pass
+
     # Disconnect MCP servers
     try:
         from agentic_hub.core.mcp.client import get_mcp_client
@@ -951,7 +964,14 @@ STATIC_DIR = Path(__file__).parent / "static"
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "spider-web"}
+    from agentic_hub.core.market_daemon import is_daemon_running, get_daemon_owner_pid
+    daemon_running = is_daemon_running()
+    return {
+        "status": "ok",
+        "service": "spider-web",
+        "daemon_running": daemon_running,
+        "daemon_pid": get_daemon_owner_pid() if daemon_running else None,
+    }
 
 
 # Serve index.html at root — dashboard accessible at http://localhost:8420/

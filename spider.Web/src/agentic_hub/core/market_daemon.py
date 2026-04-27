@@ -10,9 +10,11 @@ Cycle: fetch raw data → spider analyzes → store findings → sleep → repea
 from __future__ import annotations
 
 import asyncio
+import fcntl
 import hashlib
 import json
 import logging
+import os
 import time
 from datetime import datetime
 from pathlib import Path
@@ -23,28 +25,109 @@ from agentic_hub.core.fs_safety import atomic_write
 
 logger = logging.getLogger(__name__)
 
+# Shared lock: prevents model-swapping race between deep_analysis and auto_execution
+_inference_lock = asyncio.Lock()
+
 # Daemon uptime tracking (for achievement: cron_overlord)
 _daemon_started_at: float = 0.0
 
-
-def get_daemon_uptime_hours() -> float:
-    """Return how long the market daemon has been running, in hours."""
-    if _daemon_started_at == 0.0:
-        return 0.0
-    return (time.time() - _daemon_started_at) / 3600
+# Dedup: suppress literal repeats (same ticker+action+price+stop+target)
+# Different order params = new signal = always notify
+_recent_signals: dict[str, bool] = {}
+_recent_signals_ts: dict[str, float] = {}
+DEDUP_WINDOW = 1800  # 30 min cooldown on exact duplicates
 
 DATA_DIR = Path(__file__).parent.parent.parent.parent / "data"
 INTEL_DIR = DATA_DIR / "market_intel"
 STATE_DIR = INTEL_DIR / "_state"
+LOCK_FILE = DATA_DIR / ".spider-daemon.lock"
+
+# Cross-process daemon lock — prevents duplicate spawns from API + standalone services
+_daemon_lock_fd: int | None = None       # held open for process lifetime
+_daemon_is_owner: bool = False           # True only in the process that won the lock
 
 # Research intervals (seconds)
-MARKET_INTERVAL = 900     # 15 min — stock/crypto prices
-DEEP_INTERVAL = 3600      # 1 hour — deep analysis via LLM
+MARKET_INTERVAL = 300     # 5 min — stock/crypto prices
+DEEP_INTERVAL = 300       # runs after every market data fetch (same cadence)
 
 
 def _ensure_dirs():
     INTEL_DIR.mkdir(parents=True, exist_ok=True)
     STATE_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _try_acquire_daemon_lock() -> bool:
+    """Try to acquire the cross-process daemon lock (non-blocking).
+
+    Returns True if this process now owns the lock (and should spawn loops).
+    Returns False if another process already holds it (skip spawning).
+    The lock fd is kept open in _daemon_lock_fd for the process lifetime.
+    """
+    global _daemon_lock_fd, _daemon_is_owner
+
+    _ensure_dirs()
+    try:
+        fd = os.open(str(LOCK_FILE), os.O_WRONLY | os.O_CREAT, 0o644)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except (BlockingIOError, OSError):
+            os.close(fd)
+            return False
+
+        # Won the lock — write our PID for diagnostics
+        os.ftruncate(fd, 0)
+        os.lseek(fd, 0, os.SEEK_SET)
+        os.write(fd, f"{os.getpid()}\n".encode())
+        _daemon_lock_fd = fd
+        _daemon_is_owner = True
+        return True
+    except Exception as e:
+        logger.error("Daemon lock acquisition failed: %s", e)
+        return False
+
+
+def is_daemon_running() -> bool:
+    """Check if the market daemon is running (in this or another process)."""
+    if _daemon_is_owner:
+        return True
+    if not LOCK_FILE.exists():
+        return False
+    try:
+        fd = os.open(str(LOCK_FILE), os.O_RDONLY)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            os.close(fd)
+            return False  # Nobody held it
+        except (BlockingIOError, OSError):
+            os.close(fd)
+            return True  # Another process holds it
+    except Exception:
+        return False
+
+
+def get_daemon_owner_pid() -> int | None:
+    """Read the PID from the lock file (best-effort, for diagnostics)."""
+    try:
+        content = LOCK_FILE.read_text().strip()
+        return int(content) if content.isdigit() else None
+    except Exception:
+        return None
+
+
+def get_daemon_uptime_hours() -> float:
+    """Return how long the market daemon has been running, in hours."""
+    if _daemon_started_at > 0.0:
+        return (time.time() - _daemon_started_at) / 3600
+    # Fallback: check lock file mtime (written when the owner started)
+    try:
+        if LOCK_FILE.exists():
+            mtime = LOCK_FILE.stat().st_mtime
+            if mtime > 0:
+                return (time.time() - mtime) / 3600
+    except Exception:
+        pass
+    return 0.0
 
 
 def _save_intel(category: str, data: dict):
@@ -187,7 +270,7 @@ async def _fetch_fear_greed() -> dict:
 
 
 async def market_data_loop():
-    """Continuously fetch raw market data (every 15 min)."""
+    """Continuously fetch raw market data (every 5 min)."""
     logger.info("Market data daemon started — fetching every %ds", MARKET_INTERVAL)
     while True:
         try:
@@ -207,62 +290,50 @@ async def market_data_loop():
             crypto_count = len(crypto)
             logger.info(f"Market data updated: {stock_count} stocks, {crypto_count} crypto")
 
+            # Pipeline: data → analyze → extract signals → notify (real-time)
+            intel["timestamp"] = datetime.now().isoformat()
+            await _run_analysis_pipeline(intel)
+
         except Exception as e:
-            logger.warning(f"Market data fetch error: {e}")
+            logger.error(f"Market data pipeline error: {e}")
 
         await asyncio.sleep(MARKET_INTERVAL)
 
 
-async def deep_analysis_loop():
-    """Spider-powered deep analysis (every 1 hour).
+async def _run_analysis_pipeline(market_data: dict):
+    """Real-time pipeline: analyze fresh data → extract signals → notify immediately."""
+    try:
+        from agentic_hub.config import get_settings, load_models_config
+        from agentic_hub.core.gpu_scheduler import get_gpu_scheduler
+        from agentic_hub.core.ollama_client import get_ollama
 
-    Uses the Markets research spider to analyze trends from the raw data.
-    """
-    logger.info("Deep analysis daemon started — analyzing every %ds", DEEP_INTERVAL)
-    # Wait for first market data fetch
-    await asyncio.sleep(60)
+        config = load_models_config()
+        mm_cfg = config.get("money_maker", {})
+        markets_model = mm_cfg.get("research_spiders", {}).get("markets", {}).get("model", "qwen-fast")
+        settings = get_settings()
 
-    while True:
-        try:
-            # Load latest market data
-            market_file = INTEL_DIR / "market_data.json"
-            if not market_file.exists():
-                await asyncio.sleep(300)
-                continue
+        # ── Phase 1: Deep analysis ────────────────────────────
+        stock_summary = ""
+        for sym, d in list(market_data.get("stocks", {}).items())[:15]:
+            pct = d.get("change_pct", 0)
+            arrow = "🟢" if pct > 0 else "🔴" if pct < 0 else "⚪"
+            stock_summary += f"  {arrow} {sym}: ${d.get('price', 0):.2f} ({pct:+.2f}%)\n"
 
-            market_data = json.loads(market_file.read_text())
+        crypto_summary = ""
+        for coin, d in market_data.get("crypto", {}).items():
+            pct = d.get("usd_24h_change", 0)
+            arrow = "🟢" if pct > 0 else "🔴"
+            crypto_summary += f"  {arrow} {coin}: ${d.get('usd', 0):,.2f} ({pct:+.1f}%)\n"
 
-            # Use the Markets research spider for analysis
-            from agentic_hub.config import get_settings, load_models_config
-            from agentic_hub.core.gpu_scheduler import get_gpu_scheduler
-            from agentic_hub.core.ollama_client import get_ollama
+        fng = market_data.get("fear_greed", {})
+        fng_text = f"Fear & Greed: {fng.get('value', '?')} ({fng.get('label', '?')})" if fng else ""
 
-            config = load_models_config()
-            mm_cfg = config.get("money_maker", {})
-            markets_model = mm_cfg.get("research_spiders", {}).get("markets", {}).get("model", "qwen-fast")
-            settings = get_settings()
-
+        async with _inference_lock:
             scheduler = get_gpu_scheduler()
             await scheduler.ensure_model(markets_model)
             ollama = get_ollama()
 
-            # Build analysis prompt with current data
-            stock_summary = ""
-            for sym, d in list(market_data.get("stocks", {}).items())[:15]:
-                pct = d.get("change_pct", 0)
-                arrow = "🟢" if pct > 0 else "🔴" if pct < 0 else "⚪"
-                stock_summary += f"  {arrow} {sym}: ${d.get('price', 0):.2f} ({pct:+.2f}%)\n"
-
-            crypto_summary = ""
-            for coin, d in market_data.get("crypto", {}).items():
-                pct = d.get("usd_24h_change", 0)
-                arrow = "🟢" if pct > 0 else "🔴"
-                crypto_summary += f"  {arrow} {coin}: ${d.get('usd', 0):,.2f} ({pct:+.1f}%)\n"
-
-            fng = market_data.get("fear_greed", {})
-            fng_text = f"Fear & Greed: {fng.get('value', '?')} ({fng.get('label', '?')})" if fng else ""
-
-            analysis = await ollama.chat(
+            analysis = await ollama.chat_stream_collect(
                 model=markets_model,
                 messages=[
                     {"role": "system", "content": (
@@ -279,242 +350,234 @@ async def deep_analysis_loop():
                         f"Market {'OPEN' if market_data.get('market_open') else 'CLOSED'}"
                     )},
                 ],
-                stream=False,
                 keep_alive=settings.model_keep_alive,
             )
 
-            _save_intel("deep_analysis", {
-                "analysis": analysis,
-                "based_on": market_data.get("timestamp", ""),
-            })
-            logger.info("Deep analysis updated")
+        # Guard: ollama.chat must return a string
+        if not isinstance(analysis, str) or not analysis.strip():
+            logger.warning("Deep analysis returned empty or non-string result")
+            return
 
-        except Exception as e:
-            logger.warning(f"Deep analysis error: {e}")
+        _save_intel("deep_analysis", {
+            "analysis": analysis,
+            "based_on": market_data.get("timestamp", ""),
+        })
+        logger.info("Deep analysis updated — extracting signals...")
 
-        await asyncio.sleep(DEEP_INTERVAL)
+        # ── Phase 2: Signal extraction (lock released — phase 2 acquires independently)
+        await _extract_and_notify_signals(analysis, mm_cfg, settings)
+
+    except Exception as e:
+        import traceback
+        logger.error(f"Analysis pipeline error: {e}\n{traceback.format_exc()}")
 
 
-async def auto_execution_loop():
-    """Autonomous trade execution — reads deep analysis, extracts signals, acts.
+async def _extract_and_notify_signals(analysis_text: str, mm_cfg: dict, settings):
+    """Extract trade signals from analysis and notify immediately."""
+    if not isinstance(analysis_text, str) or not analysis_text.strip():
+        return
 
-    Modes (set in models.yaml under money_maker.auto_execute):
-      "full"     — executes trades autonomously (risk guardrails still apply)
-      "approve"  — queues signals + sends phone notification, waits for OK (DEFAULT)
-      "off"      — signals saved to pending_signals.json, no execution
+    from agentic_hub.core.gpu_scheduler import get_gpu_scheduler
+    from agentic_hub.core.ollama_client import get_ollama
 
-    The approval queue lives at data/market_intel/pending_signals.json.
-    Approve via: hub approve <signal_id> or the /money command.
-    """
-    logger.info("Auto-execution loop started — checking signals every 30 min")
-    await asyncio.sleep(120)  # Wait for first analysis cycle
+    model = mm_cfg.get("model", "deepseek-r1:7b")
 
-    while True:
+    # Load spider intel for richer context
+    spider_context = ""
+    spider_sources = []
+    for f in sorted(INTEL_DIR.glob("*.json")):
+        if f.name in ("market_data.json", "deep_analysis.json"):
+            continue
         try:
-            # Load latest deep analysis
-            analysis_file = INTEL_DIR / "deep_analysis.json"
-            if not analysis_file.exists():
-                await asyncio.sleep(300)
+            d = json.loads(f.read_text())
+            summary = d.get("summary", "")
+            if summary:
+                name = d.get("display_name", f.stem)
+                spider_context += f"\n[{name}]: {summary[:500]}\n"
+                spider_sources.append(name)
+        except Exception:
+            pass
+
+    sources_used = [f"Deep Analysis ({datetime.now().isoformat(timespec='minutes')})"]
+    if spider_sources:
+        sources_used.extend(spider_sources)
+    sources_used.append("CoinGecko + yFinance (live quotes)")
+
+    async with _inference_lock:
+        scheduler = get_gpu_scheduler()
+        await scheduler.ensure_model(model)
+        ollama = get_ollama()
+
+        signal_extraction = await ollama.chat_stream_collect(
+            model=model,
+            messages=[
+                {"role": "system", "content": (
+                    "You are Money Maker's execution engine. Extract actionable trade signals "
+                    "from the research below. Output ONLY valid JSON — an array of signals. "
+                    "Each signal must match this schema:\n"
+                    '{"ticker": "BTC", "action": "buy"|"sell", "confidence": 0-100, '
+                    '"entry_price": 74000.0, "stop_loss": 71000.0, "take_profit": 80000.0, '
+                    '"quantity": 0.001, "reasoning": "why this trade", '
+                    '"time_horizon": "short_term"|"medium_term", '
+                    '"risk_level": "low"|"medium"|"high", '
+                    '"account": "coinbase"|"webull_brokerage"}\n'
+                    "Only include signals with confidence >= 75. "
+                    "Only include tickers tradeable on Coinbase (crypto) or Webull (stocks). "
+                    "If no signals meet the bar, return []. Raw JSON only, no markdown."
+                )},
+                {"role": "user", "content": (
+                    f"DEEP ANALYSIS:\n{analysis_text[:5000]}\n\n"
+                    f"SPIDER INTEL:\n{spider_context[:5000]}"
+                )},
+            ],
+            keep_alive=settings.model_keep_alive,
+        )
+
+    # Parse signals
+    signals = []
+    try:
+        text = signal_extraction.strip()
+        start = text.find("[")
+        end = text.rfind("]") + 1
+        if start >= 0 and end > start:
+            signals = json.loads(text[start:end])
+    except (json.JSONDecodeError, ValueError):
+        logger.debug("No valid signals extracted from analysis")
+
+    if not signals:
+        logger.info("No signals met the confidence bar this cycle")
+        return
+
+    logger.info("Real-time: %d signals extracted, processing...", len(signals))
+
+    exec_mode = mm_cfg.get("auto_execute", "approve")
+
+    for sig in signals[:3]:
+        if not isinstance(sig, dict):
+            continue
+        confidence = sig.get("confidence", 0)
+        if confidence < 75:
+            continue
+
+        ticker = sig.get("ticker", "").upper()
+        action = sig.get("action", "").lower()
+        price = float(sig.get("entry_price") or sig.get("price", 0))
+        stop_loss = float(sig.get("stop_loss", 0))
+        account = sig.get("account", "coinbase")
+
+        if not ticker or not action or not price:
+            continue
+
+        # Validate price against live data
+        from agentic_hub.core import fincept_client as _fc
+        try:
+            live = await _fc.stock_quote(ticker)
+            live_price = live.get("price", 0) if isinstance(live, dict) else 0
+            if live_price > 0 and abs(price - live_price) / live_price > 0.10:
+                logger.warning(
+                    "Real-time: LLM price $%.2f deviates >10%% from live $%.2f for %s — skipping",
+                    price, live_price, ticker,
+                )
                 continue
+            if live_price > 0:
+                price = live_price
+        except Exception:
+            pass
 
-            analysis_data = json.loads(analysis_file.read_text())
-            analysis_text = analysis_data.get("analysis", "")
-            if not analysis_text:
-                await asyncio.sleep(300)
-                continue
+        sig["price"] = price
+        sig["sources"] = sources_used
+        sig["signal_id"] = f"{ticker}_{action}_{int(time.time())}"
 
-            # Ask the LLM to extract structured trade signals from the analysis
-            from agentic_hub.config import get_settings, load_models_config
-            from agentic_hub.core.gpu_scheduler import get_gpu_scheduler
-            from agentic_hub.core.ollama_client import get_ollama
+        # Dedup: only suppress if it's a literal repeat (same ticker+action+price+stop+target)
+        # Different price/stop/target = different order = send the notification
+        dedup_key = f"{ticker}_{action}_{price:.2f}_{stop_loss:.2f}_{float(sig.get('take_profit', 0)):.2f}"
+        now = time.time()
 
-            config = load_models_config()
-            mm_cfg = config.get("money_maker", {})
-            model = mm_cfg.get("model", "deepseek-r1:7b")
-            settings = get_settings()
+        # Clean expired entries
+        expired = [k for k, ts in _recent_signals_ts.items() if now - ts > DEDUP_WINDOW]
+        for k in expired:
+            _recent_signals.pop(k, None)
+            _recent_signals_ts.pop(k, None)
 
-            scheduler = get_gpu_scheduler()
-            await scheduler.ensure_model(model)
-            ollama = get_ollama()
+        if dedup_key in _recent_signals:
+            logger.info("Dedup: exact repeat %s — skipping", dedup_key)
+            continue
 
-            # Also load latest spider intel for richer context
-            spider_context = ""
-            for f in sorted(INTEL_DIR.glob("*.json")):
-                if f.name in ("market_data.json", "deep_analysis.json"):
-                    continue
-                try:
-                    d = json.loads(f.read_text())
-                    summary = d.get("summary", "")
-                    if summary:
-                        spider_context += f"\n[{d.get('display_name', f.stem)}]: {summary[:500]}\n"
-                except Exception:
-                    pass
+        _recent_signals[dedup_key] = True
+        _recent_signals_ts[dedup_key] = now
 
-            signal_extraction = await ollama.chat(
-                model=model,
-                messages=[
-                    {"role": "system", "content": (
-                        "You are Money Maker's execution engine. Extract actionable trade signals "
-                        "from the research below. Output ONLY valid JSON — an array of signals. "
-                        "Each signal must match this schema:\n"
-                        '{"ticker": "BTC", "action": "buy"|"sell", "confidence": 0-100, '
-                        '"entry_price": 74000.0, "stop_loss": 71000.0, "take_profit": 80000.0, '
-                        '"quantity": 0.001, "reasoning": "why this trade", '
-                        '"time_horizon": "short_term"|"medium_term", '
-                        '"risk_level": "low"|"medium"|"high", '
-                        '"account": "coinbase"|"webull_brokerage"}\n'
-                        "Only include signals with confidence >= 75. "
-                        "Only include tickers tradeable on Coinbase (crypto) or Webull (stocks). "
-                        "If no signals meet the bar, return []. Raw JSON only, no markdown."
-                    )},
-                    {"role": "user", "content": (
-                        f"DEEP ANALYSIS:\n{analysis_text[:5000]}\n\n"
-                        f"SPIDER INTEL:\n{spider_context[:5000]}"
-                    )},
-                ],
-                stream=False,
-                keep_alive=settings.model_keep_alive,
-            )
+        if exec_mode == "off":
+            _queue_signal(sig)
+            logger.info("Signal queued (mode=off): %s %s @ $%.2f", action, ticker, price)
+            continue
 
-            # Parse signals
-            signals = []
+        if exec_mode == "approve":
+            _queue_signal(sig)
+            await _notify_signal(sig)
+            logger.info("Signal queued for approval: %s %s @ $%.2f (%d%%)",
+                        action, ticker, price, confidence)
+            continue
+
+        # exec_mode == "full" — execute
+        from agentic_hub.core.trading.tools import TradeTool
+        trade_tool = TradeTool()
+        portfolio_value = await trade_tool._get_portfolio_value()
+
+        if portfolio_value <= 0:
+            logger.warning("Real-time: portfolio value is $0 — refusing to trade")
+            break
+
+        risk_per_share = abs(price - stop_loss) if stop_loss else price * 0.05
+        position_risk = portfolio_value * 0.02
+        quantity = position_risk / risk_per_share if risk_per_share > 0 else 0
+
+        if quantity <= 0 or price * quantity > portfolio_value * 0.05:
+            logger.info("Real-time: %s %s skipped — position too large", action, ticker)
+            continue
+
+        if account == "coinbase":
+            quantity = round(quantity, 6)
+        else:
+            quantity = max(1, int(quantity))
+
+        sig["quantity"] = quantity
+
+        logger.info(
+            "AUTO-EXECUTING: %s %s %s @ $%.2f (confidence: %d%%, stop: $%.2f)",
+            action, quantity, ticker, price, confidence, stop_loss,
+        )
+
+        result = await trade_tool.execute(
+            account=account,
+            action=action,
+            ticker=ticker,
+            quantity=quantity,
+            price=price,
+            order_type="market",
+            strategy="auto_signal",
+            reason=sig.get("reasoning", "Auto-generated signal"),
+            stop_loss=stop_loss,
+        )
+
+        exec_log = {
+            "timestamp": datetime.now().isoformat(),
+            "signal": sig,
+            "quantity": quantity,
+            "executed": result.success,
+            "result": result.output[:500],
+            "error": result.error,
+        }
+        _save_intel("auto_executions", exec_log)
+
+        if result.success and action == "sell":
             try:
-                # Find JSON array in response
-                text = signal_extraction.strip()
-                start = text.find("[")
-                end = text.rfind("]") + 1
-                if start >= 0 and end > start:
-                    signals = json.loads(text[start:end])
-            except (json.JSONDecodeError, ValueError):
-                logger.debug("No valid signals extracted from analysis")
+                from agentic_hub.core.trading.hustle import get_hustle_engine
+                engine = get_hustle_engine()
+                engine.log_earning("trade", price * quantity, f"Auto-sold {ticker}")
+            except Exception as e:
+                logger.warning("Hustle earnings logging failed: %s", e)
 
-            if not signals:
-                await asyncio.sleep(1800)
-                continue
-
-            logger.info("Auto-exec: %d signals extracted, evaluating...", len(signals))
-
-            # Execute signals through risk guardrails
-            # Check execution mode — use same config loaded above (#8 TOCTOU fix)
-            exec_mode = mm_cfg.get("auto_execute", "approve")
-
-            for sig in signals[:3]:  # Max 3 trades per cycle
-                if not isinstance(sig, dict):
-                    continue
-                confidence = sig.get("confidence", 0)
-                if confidence < 75:
-                    continue
-
-                ticker = sig.get("ticker", "").upper()
-                action = sig.get("action", "").lower()
-                price = float(sig.get("price", 0))
-                stop_loss = float(sig.get("stop_loss", 0))
-                account = sig.get("account", "coinbase")
-
-                if not ticker or not action or not price:
-                    continue
-
-                # Validate price against live data before trusting LLM output
-                from agentic_hub.core import fincept_client as _fc
-                try:
-                    live = await _fc.stock_quote(ticker)
-                    live_price = live.get("price", 0) if isinstance(live, dict) else 0
-                    if live_price > 0 and abs(price - live_price) / live_price > 0.10:
-                        logger.warning(
-                            "Auto-exec: LLM price $%.2f deviates >10%% from live $%.2f for %s — skipping",
-                            price, live_price, ticker,
-                        )
-                        continue
-                    if live_price > 0:
-                        price = live_price  # Use live price, not LLM's stale number
-                except Exception:
-                    pass  # Live quote failed — proceed with LLM price cautiously
-
-                # Calculate position size: risk 2% of portfolio per trade
-                from agentic_hub.core.trading.tools import TradeTool
-                trade_tool = TradeTool()
-                portfolio_value = await trade_tool._get_portfolio_value()
-
-                if portfolio_value <= 0:
-                    logger.warning("Auto-exec: portfolio value is $0 — refusing to trade")
-                    break  # Exit signal loop entirely — can't size any trades
-
-                risk_per_share = abs(price - stop_loss) if stop_loss else price * 0.05
-                position_risk = portfolio_value * 0.02  # 2% risk
-                quantity = position_risk / risk_per_share if risk_per_share > 0 else 0
-
-                if quantity <= 0 or price * quantity > portfolio_value * 0.05:
-                    logger.info("Auto-exec: %s %s skipped — position too large", action, ticker)
-                    continue
-
-                # Round quantity for crypto (fractional OK) vs stocks (whole shares)
-                if account == "coinbase":
-                    quantity = round(quantity, 6)
-                else:
-                    quantity = max(1, int(quantity))
-
-                sig["quantity"] = quantity
-                sig["signal_id"] = f"{ticker}_{action}_{int(time.time())}"
-
-                # ── APPROVAL GATE ────────────────────────────────
-                if exec_mode == "off":
-                    # Save signal, don't execute, don't notify
-                    _queue_signal(sig)
-                    logger.info("Signal queued (mode=off): %s %s %s", action, ticker, quantity)
-                    continue
-
-                if exec_mode == "approve":
-                    # Save signal + send phone notification, wait for approval
-                    _queue_signal(sig)
-                    await _notify_signal(sig)
-                    logger.info("Signal queued for approval: %s %s %s @ $%.2f (%d%%)",
-                                action, quantity, ticker, price, confidence)
-                    continue
-
-                # exec_mode == "full" — fire away
-                logger.info(
-                    "AUTO-EXECUTING: %s %s %s @ $%.2f (confidence: %d%%, stop: $%.2f)",
-                    action, quantity, ticker, price, confidence, stop_loss,
-                )
-
-                result = await trade_tool.execute(
-                    account=account,
-                    action=action,
-                    ticker=ticker,
-                    quantity=quantity,
-                    price=price,
-                    order_type="market",
-                    strategy="auto_signal",
-                    reason=sig.get("reason", "Auto-generated signal"),
-                    stop_loss=stop_loss,
-                )
-
-                # Log the execution
-                exec_log = {
-                    "timestamp": datetime.now().isoformat(),
-                    "signal": sig,
-                    "quantity": quantity,
-                    "executed": result.success,
-                    "result": result.output[:500],
-                    "error": result.error,
-                }
-                _save_intel("auto_executions", exec_log)
-
-                # Log earnings if it's a sell with profit
-                if result.success and action == "sell":
-                    try:
-                        from agentic_hub.core.trading.hustle import get_hustle_engine
-                        engine = get_hustle_engine()
-                        engine.log_earning("trade", price * quantity, f"Auto-sold {ticker}")
-                    except Exception as e:
-                        logger.warning("Hustle earnings logging failed: %s", e)
-
-                logger.info("Auto-exec result: %s — %s", ticker, result.output[:200])
-
-        except Exception as e:
-            logger.warning("Auto-execution loop error: %s", e)
-
-        await asyncio.sleep(1800)  # Check every 30 minutes
+        logger.info("Real-time exec result: %s — %s", ticker, result.output[:200])
 
 
 def _queue_signal(sig: dict) -> None:
@@ -552,13 +615,74 @@ async def _notify_signal(sig: dict) -> None:
     try:
         from agentic_hub.core.tools.builtin import PhoneNotifyTool
         tool = PhoneNotifyTool()
+        ticker = sig.get('ticker', '?')
+        action = sig.get('action', '?').upper()
+        price = sig.get('price', 0)
+        confidence = sig.get('confidence', 0)
+        reasoning = sig.get('reasoning', '')
+        horizon = sig.get('time_horizon', '')
+        stop = sig.get('stop_loss', 0)
+        target = sig.get('take_profit', 0)
+
+        sources = sig.get('sources', [])
+        account = sig.get('account', 'coinbase')
+        risk_level = sig.get('risk_level', 'medium')
+
+        # Suggested position size based on risk level
+        suggested_amounts = {'low': 25, 'medium': 50, 'high': 10}
+        suggested_usd = suggested_amounts.get(risk_level, 25)
+
+        # Build pre-filled order deep link
+        quantity = sig.get('quantity', 0)
+        if account == 'coinbase':
+            pair = f"{ticker}-USD"
+            side = "buy" if action == "BUY" else "sell"
+            order_url = f"https://www.coinbase.com/advanced-trade/spot/{pair}"
+            # Source data links for crypto
+            source_url = f"https://www.coingecko.com/en/coins/{ticker.lower()}"
+        else:
+            order_url = f"https://app.webull.com/trade/{ticker}"
+            source_url = f"https://finance.yahoo.com/quote/{ticker}"
+
+        # Suggested quantity from dollar amount
+        suggested_qty = round(suggested_usd / price, 6) if price > 0 else 0
+
         msg = (
-            f"TRADE SIGNAL: {sig.get('action','?').upper()} "
-            f"{sig.get('quantity',0)} {sig.get('ticker','?')} "
-            f"@ ${sig.get('price',0):.2f} "
-            f"(conf: {sig.get('confidence',0)}%)"
+            f"{action} {ticker} @ ${price:,.2f} "
+            f"(conf: {confidence}% | risk: {risk_level})\n"
+            f"Stop: ${stop:,.2f} | Target: ${target:,.2f}\n"
+            f"Horizon: {horizon}\n"
+            f"Suggested: ${suggested_usd} ({suggested_qty} {ticker})\n"
         )
-        await tool.execute(message=msg, title="Money Maker")
+        if reasoning:
+            msg += f"Why: {reasoning[:200]}\n"
+        if sources:
+            msg += f"Sources: {', '.join(sources[:5])}\n"
+        msg += f"Data: {source_url}"
+
+        # ntfy: tap notification → opens pre-filled order page (reuse module httpx client)
+        import os
+        from agentic_hub.config import get_settings
+        settings = get_settings()
+        ntfy_topic = os.environ.get("NTFY_TOPIC", "") or getattr(settings, "ntfy_topic", "")
+        if ntfy_topic:
+            global _http_client
+            import httpx
+            if _http_client is None:
+                _http_client = httpx.AsyncClient(timeout=15, follow_redirects=True)
+            await _http_client.post(
+                f"https://ntfy.sh/{ntfy_topic}",
+                content=msg,
+                headers={
+                    "Title": f"Money Maker: {action} {ticker} @ ${price:,.2f}",
+                    "Priority": "high",
+                    "Tags": "chart_with_upwards_trend" if action == "BUY" else "chart_with_downwards_trend",
+                    "Click": order_url,
+                    "Actions": f"view, Go, {order_url}; view, Source, {source_url}",
+                },
+            )
+        else:
+            await tool.execute(title=f"Money Maker: {action} {ticker}", text=msg)
     except Exception as e:
         logger.warning("Phone notification failed: %s", e)
 
@@ -733,13 +857,11 @@ async def _monitor_sources(spider_key: str, cfg: dict) -> dict:
 
 
 async def always_on_research_loop(spider_key: str):
-    """Run a configured Money Maker research spider on a timer (lawful monitoring only)."""
-    logger.info("Always-on research loop started: %s", spider_key)
+    """Scrape + log data only. No inference — Money Maker reads the snapshots."""
+    logger.info("Always-on research spider started: %s (scrape-only)", spider_key)
     while True:
         try:
-            from agentic_hub.config import load_models_config, get_settings
-            from agentic_hub.core.gpu_scheduler import get_gpu_scheduler
-            from agentic_hub.core.ollama_client import get_ollama
+            from agentic_hub.config import load_models_config
 
             config = load_models_config()
             mm_cfg = config.get("money_maker", {}) or {}
@@ -751,46 +873,17 @@ async def always_on_research_loop(spider_key: str):
                 continue
 
             interval = int(cfg.get("interval_sec") or 3600)
-            model = str(cfg.get("model") or "qwen-fast")
-            focus = str(cfg.get("focus") or "")
 
+            # Scrape sources — no LLM, no GPU, just data collection
             snapshot = await _monitor_sources(spider_key, cfg)
-            summary = ""
 
-            should_summarize = bool(snapshot.get("new_items") or snapshot.get("page_changes") or snapshot.get("extracted"))
-            if should_summarize:
-                settings = get_settings()
-                scheduler = get_gpu_scheduler()
-                await scheduler.ensure_model(model)
-                ollama = get_ollama()
-
-                prompt = (
-                    f"ROLE: Money Maker private research spider ({spider_key}).\n"
-                    f"FOCUS: {focus}\n\n"
-                    "RULES:\n"
-                    "- Only lawful, ethical business intelligence and defensive monitoring.\n"
-                    "- Do NOT suggest deception, market manipulation, fraud, hacking, or targeting vulnerable people.\n"
-                    "- Provide specific signals, ranked opportunities, and concrete next steps.\n\n"
-                    "DATA:\n"
-                    f"{json.dumps(snapshot, indent=2)[:20_000]}"
-                )
-
-                summary = await ollama.chat(
-                    model=model,
-                    messages=[
-                        {"role": "system", "content": "You write concise, high-signal intel briefs."},
-                        {"role": "user", "content": prompt},
-                    ],
-                    stream=False,
-                    keep_alive=settings.model_keep_alive,
-                )
+            has_data = bool(snapshot.get("new_items") or snapshot.get("page_changes") or snapshot.get("extracted"))
 
             _save_intel(spider_key, {
                 "spider": spider_key,
                 "display_name": cfg.get("display_name", spider_key),
-                "model": model,
                 "snapshot": snapshot,
-                "summary": summary,
+                "has_new_data": has_data,
             })
 
             await asyncio.sleep(max(60, interval))
@@ -890,15 +983,35 @@ def get_latest_intel() -> str:
     return "\n".join(parts)
 
 
-async def start_daemon():
-    """Start all background research loops. Called on server startup."""
+async def start_daemon() -> bool:
+    """Start all background research loops. Called on server startup.
+
+    Uses a cross-process file lock so only one process spawns the loops,
+    even when both spider-money-maker.service and spider-web-api.service
+    call this function.
+
+    Returns True if this process spawned the loops, False if skipped.
+    """
     global _daemon_started_at
+
+    if not _try_acquire_daemon_lock():
+        owner_pid = get_daemon_owner_pid()
+        logger.info(
+            "Market daemon already running (lock held by PID %s) "
+            "— skipping spawn in this process (PID %d)",
+            owner_pid or "?",
+            os.getpid(),
+        )
+        return False
+
     _daemon_started_at = time.time()
     _ensure_dirs()
-    logger.info("Starting Money Maker research daemon...")
+    logger.info(
+        "Market daemon starting (PID %d acquired lock) — spawning research loops...",
+        os.getpid(),
+    )
+    # Single unified pipeline: data → analyze → signals → notify (every 5 min, 24/7)
     asyncio.create_task(market_data_loop())
-    asyncio.create_task(deep_analysis_loop())
-    asyncio.create_task(auto_execution_loop())
     # Start any configured always-on Money Maker research spiders (lawful monitoring only)
     try:
         from agentic_hub.config import load_models_config
@@ -913,6 +1026,7 @@ async def start_daemon():
                     asyncio.create_task(always_on_research_loop(key))
     except Exception as e:
         logger.warning("Always-on spider startup failed: %s", e)
+    return True
 
 
 if __name__ == "__main__":

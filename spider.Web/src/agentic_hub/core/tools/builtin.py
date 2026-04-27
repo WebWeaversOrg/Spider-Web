@@ -2297,6 +2297,9 @@ class PhoneNotifyTool(BaseTool):
 
     async def execute(self, **kwargs: Any) -> ToolResult:
         import os
+        from agentic_hub.config import get_settings
+
+        settings = get_settings()
         title = kwargs.get("title") or kwargs.get("message", "")
         text = kwargs.get("text", "")
         if not title:
@@ -2305,7 +2308,7 @@ class PhoneNotifyTool(BaseTool):
         results = []
 
         # 1. ntfy.sh push notification (free, no account needed)
-        ntfy_topic = os.environ.get("NTFY_TOPIC", "")
+        ntfy_topic = os.environ.get("NTFY_TOPIC", "") or settings.ntfy_topic
         if ntfy_topic:
             try:
                 import httpx
@@ -2324,9 +2327,9 @@ class PhoneNotifyTool(BaseTool):
                 results.append(f"ntfy:err({e})")
 
         # 2. Email via Gmail SMTP (free with app password)
-        smtp_user = os.environ.get("SMTP_USER", "")
-        smtp_pass = os.environ.get("SMTP_APP_PASSWORD", "")
-        smtp_to = os.environ.get("SMTP_TO", smtp_user)
+        smtp_user = os.environ.get("SMTP_USER", "") or settings.smtp_user
+        smtp_pass = os.environ.get("SMTP_APP_PASSWORD", "") or settings.smtp_app_password
+        smtp_to = os.environ.get("SMTP_TO", "") or settings.smtp_to or smtp_user
         if smtp_user and smtp_pass:
             try:
                 import smtplib
