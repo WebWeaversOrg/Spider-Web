@@ -12,6 +12,8 @@
 !test/**/
 !spider.Web/
 !spider.Web/**/
+!uwm-integration/lambda/
+!uwm-integration/lambda/**
 
 # Additionally whitelist specific root files if needed
 !spider.Web/data/rag.db
