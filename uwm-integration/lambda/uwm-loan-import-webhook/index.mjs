@@ -14,7 +14,7 @@
 // 7. Logs structured CloudWatch events with masked secrets.
 
 import crypto from "node:crypto";
-import { DynamoDBClient, QueryCommand } from "@aws-sdk/client-dynamodb";
+import { DynamoDBClient, QueryCommand, UpdateItemCommand } from "@aws-sdk/client-dynamodb";
 import { SecretsManagerClient, GetSecretValueCommand } from "@aws-sdk/client-secrets-manager";
 
 const ddbClient = new DynamoDBClient({});
@@ -110,6 +110,50 @@ async function lookupOriginatingSfOrg(transactionId, env) {
   } catch (err) {
     console.error("lookupOriginatingSfOrg failed", { transactionId, error: err?.message });
     return null;
+  }
+}
+
+/**
+ * Backfill loanNumber onto the DDB metadata item so that downstream
+ * webhooks (conditions, date-tracking, loan-export) can look up the
+ * originating SF org by loanNumber via the loanNumber-index GSI.
+ *
+ * Uses a conditional update: only writes if the item's loanNumber is
+ * currently NULL (avoids overwriting if somehow already set).
+ */
+async function backfillLoanNumber({ transactionId, loanNumber, env, correlationId }) {
+  if (!transactionId || !loanNumber || !env.LOAN_METADATA_TABLE_NAME) return;
+  try {
+    // First, find the item's pk/sk via the transactionId index
+    const lookup = await ddbClient.send(
+      new QueryCommand({
+        TableName: env.LOAN_METADATA_TABLE_NAME,
+        IndexName: env.LOAN_METADATA_TXN_INDEX,
+        KeyConditionExpression: "transactionId = :tid",
+        ExpressionAttributeValues: { ":tid": { S: transactionId } },
+        Limit: 1
+      })
+    );
+    const item = lookup?.Items?.[0];
+    if (!item?.pk?.S || !item?.sk?.S) return;
+
+    await ddbClient.send(
+      new UpdateItemCommand({
+        TableName: env.LOAN_METADATA_TABLE_NAME,
+        Key: { pk: item.pk, sk: item.sk },
+        UpdateExpression: "SET loanNumber = :ln",
+        ConditionExpression: "attribute_not_exists(loanNumber) OR attribute_type(loanNumber, :nullType)",
+        ExpressionAttributeValues: {
+          ":ln": { S: String(loanNumber) },
+          ":nullType": { S: "NULL" }
+        }
+      })
+    );
+    console.log(`[${correlationId}] Backfilled loanNumber to DDB`, { transactionId, loanNumber });
+  } catch (err) {
+    // ConditionalCheckFailedException means loanNumber was already set — fine
+    if (err?.name === "ConditionalCheckFailedException") return;
+    console.error(`[${correlationId}] backfillLoanNumber failed (non-fatal)`, { error: err?.message });
   }
 }
 
@@ -1085,6 +1129,17 @@ export const handler = async (event) => {
       success: false,
       message: error?.message || "Unknown Salesforce sync error"
     };
+  }
+
+  // Backfill loanNumber to DDB so downstream webhooks (conditions,
+  // date-tracking, loan-export) can look up the originating SF org.
+  if (eventSummary?.loanNumber && eventSummary?.transactionId) {
+    backfillLoanNumber({
+      transactionId: eventSummary.transactionId,
+      loanNumber: eventSummary.loanNumber,
+      env,
+      correlationId
+    }).catch(() => {}); // fire-and-forget; never block the 200 response
   }
 
   // Build a structured CloudWatch log.

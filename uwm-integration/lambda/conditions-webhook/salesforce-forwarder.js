@@ -6,12 +6,16 @@
  * Shared module for webhook Lambdas to forward validated payloads
  * to Salesforce Apex REST endpoints using Connected App OAuth.
  *
- * Reads credentials from Secrets Manager secret: salesforce/stage/outbound
- * Expected secret JSON: { base_url, token_url, client_id, client_secret }
+ * Multi-org aware: looks up the originating SF org from DynamoDB
+ * (uwm_prod_loan_metadata table, loanNumber-index GSI), then reads
+ * per-org credentials from Secrets Manager (salesforce/{orgId}/outbound).
+ * Falls back to the legacy single-org secret (SF_OUTBOUND_SECRET_NAME)
+ * when DDB lookup returns nothing or env vars aren't configured.
  *
  * Usage:
  *   const { forwardToSalesforce } = require('./salesforce-forwarder');
  *   const result = await forwardToSalesforce('/uwm/conditions-sync', payload, correlationId);
+ *   // payload.loanNumber is used for multi-org routing when present
  */
 
 const {
@@ -19,24 +23,103 @@ const {
   GetSecretValueCommand
 } = require('@aws-sdk/client-secrets-manager');
 
+const {
+  DynamoDBClient,
+  QueryCommand
+} = require('@aws-sdk/client-dynamodb');
+
 const secretsClient = new SecretsManagerClient({});
+const ddbClient = new DynamoDBClient({});
 
 // In-memory cache for SF credentials and access token
-let cachedCreds = null;
-let cachedCredsExpiresAt = 0;
+const orgCredsCache = new Map();
 let cachedToken = null;
 let cachedTokenExpiresAt = 0;
 
 const CREDS_CACHE_TTL_MS = 300000; // 5 minutes
 const TOKEN_BUFFER_SECS = 60;
 
+/* ─── Multi-org DDB Lookup ──────────────────────────────────── */
+
 /**
- * Load Salesforce Connected App credentials from Secrets Manager.
+ * Look up the originating Salesforce org for a given loan number
+ * from the uwm_prod_loan_metadata DynamoDB table.
+ *
+ * @returns {{ orgId: string, instanceUrl: string } | null}
  */
-async function getSalesforceCredentials() {
+async function lookupOriginatingSfOrg(loanNumber) {
+  const tableName = process.env.LOAN_METADATA_TABLE_NAME || 'uwm_prod_loan_metadata';
+  const indexName = process.env.LOAN_METADATA_LOAN_INDEX || 'loanNumber-index';
+
+  if (!loanNumber || !tableName || !indexName) return null;
+
+  try {
+    const result = await ddbClient.send(
+      new QueryCommand({
+        TableName: tableName,
+        IndexName: indexName,
+        KeyConditionExpression: 'loanNumber = :ln',
+        ExpressionAttributeValues: { ':ln': { S: String(loanNumber) } },
+        Limit: 1
+      })
+    );
+    const item = result?.Items?.[0];
+    if (!item) return null;
+    return {
+      orgId: item.salesforceOrgId?.S || null,
+      instanceUrl: item.salesforceInstanceUrl?.S || null
+    };
+  } catch (err) {
+    console.error('lookupOriginatingSfOrg failed', { loanNumber, error: err?.message });
+    return null;
+  }
+}
+
+/* ─── Per-Org Credentials from Secrets Manager ──────────────── */
+
+/**
+ * Load per-org SF credentials from Secrets Manager.
+ * Template: salesforce/{orgId}/outbound → { base_url, token_url, client_id, client_secret }
+ */
+async function getOrgSalesforceCreds(orgId) {
+  if (!orgId) return null;
+  if (orgCredsCache.has(orgId)) return orgCredsCache.get(orgId);
+
+  const template = process.env.ORG_CREDS_SECRET_TEMPLATE || 'salesforce/{orgId}/outbound';
+  const secretId = template.replace('{orgId}', orgId);
+
+  try {
+    const res = await secretsClient.send(new GetSecretValueCommand({ SecretId: secretId }));
+    const parsed = JSON.parse(res.SecretString || '{}');
+    const creds = {
+      baseUrl: parsed.base_url?.replace(/\/+$/, ''),
+      tokenUrl: parsed.token_url,
+      clientId: parsed.client_id,
+      clientSecret: parsed.client_secret,
+      source: secretId
+    };
+    if (!creds.clientId || !creds.clientSecret) return null;
+    orgCredsCache.set(orgId, creds);
+    return creds;
+  } catch (err) {
+    if (err?.name === 'ResourceNotFoundException') {
+      orgCredsCache.set(orgId, null);
+      return null;
+    }
+    console.error('getOrgSalesforceCreds failed', { orgId, secretId, error: err?.message });
+    return null;
+  }
+}
+
+/* ─── Legacy Single-Org Credentials ─────────────────────────── */
+
+/**
+ * Load legacy SF credentials from the single shared secret.
+ */
+async function getLegacySalesforceCreds() {
   const now = Date.now();
-  if (cachedCreds && now < cachedCredsExpiresAt) {
-    return cachedCreds;
+  if (orgCredsCache.has('legacy') && now < (orgCredsCache.get('legacy-expiry') || 0)) {
+    return orgCredsCache.get('legacy');
   }
 
   const secretName = process.env.SF_OUTBOUND_SECRET_NAME || 'salesforce/stage/outbound';
@@ -51,28 +134,50 @@ async function getSalesforceCredentials() {
 
   const parsed = JSON.parse(result.SecretString);
 
-  cachedCreds = {
+  const creds = {
     baseUrl: parsed.base_url?.replace(/\/+$/, ''),
     tokenUrl: parsed.token_url,
     clientId: parsed.client_id,
-    clientSecret: parsed.client_secret
+    clientSecret: parsed.client_secret,
+    source: 'legacy'
   };
 
-  if (!cachedCreds.baseUrl || !cachedCreds.tokenUrl || !cachedCreds.clientId || !cachedCreds.clientSecret) {
+  if (!creds.baseUrl || !creds.tokenUrl || !creds.clientId || !creds.clientSecret) {
     throw new Error('Salesforce outbound secret missing required fields (base_url, token_url, client_id, client_secret)');
   }
 
-  cachedCredsExpiresAt = now + CREDS_CACHE_TTL_MS;
-  return cachedCreds;
+  orgCredsCache.set('legacy', creds);
+  orgCredsCache.set('legacy-expiry', now + CREDS_CACHE_TTL_MS);
+  return creds;
 }
+
+/* ─── Credential Resolution (multi-org → legacy fallback) ───── */
+
+/**
+ * Resolve SF credentials: try per-org first, then legacy.
+ */
+async function getSalesforceCredentials(orgId) {
+  if (orgId) {
+    const orgCreds = await getOrgSalesforceCreds(orgId);
+    if (orgCreds) return orgCreds;
+  }
+  return getLegacySalesforceCreds();
+}
+
+/* ─── OAuth Token ───────────────────────────────────────────── */
 
 /**
  * Get a Salesforce access token using client_credentials flow.
+ * Token is cached per creds source to avoid cross-org token reuse.
  */
 async function getAccessToken(creds) {
+  // Use creds source as cache key to support multi-org
+  const cacheKey = `token:${creds.source || 'legacy'}`;
+  const cached = orgCredsCache.get(cacheKey);
   const now = Date.now();
-  if (cachedToken && now < cachedTokenExpiresAt) {
-    return cachedToken;
+
+  if (cached && now < (orgCredsCache.get(`${cacheKey}:expiry`) || 0)) {
+    return cached;
   }
 
   const body = new URLSearchParams({
@@ -99,50 +204,23 @@ async function getAccessToken(creds) {
     throw new Error('SF OAuth response missing access_token');
   }
 
-  cachedToken = json.access_token;
-  // Cache for slightly less than the token lifetime
   const expiresIn = json.expires_in || 7200;
-  cachedTokenExpiresAt = now + (Math.max(expiresIn - TOKEN_BUFFER_SECS, 30) * 1000);
+  orgCredsCache.set(cacheKey, json.access_token);
+  orgCredsCache.set(`${cacheKey}:expiry`, now + (Math.max(expiresIn - TOKEN_BUFFER_SECS, 30) * 1000));
 
-  return cachedToken;
+  return json.access_token;
 }
 
 /**
- * Forward a payload to a Salesforce Apex REST endpoint.
- *
- * @param {string} restPath - The Apex REST URL path (e.g., '/uwm/conditions-sync')
- * @param {object} payload  - The JSON payload to POST
- * @param {string} correlationId - For logging
- * @returns {object} { success, statusCode, body }
+ * Invalidate a cached token for the given creds source.
  */
-async function forwardToSalesforce(restPath, payload, correlationId) {
-  const enabled = process.env.SF_FORWARDING_ENABLED !== 'false';
-  if (!enabled) {
-    return { success: true, statusCode: 0, body: 'SF forwarding disabled', skipped: true };
-  }
-
-  const creds = await getSalesforceCredentials();
-  let accessToken = await getAccessToken(creds);
-  const url = `${creds.baseUrl}/services/apexrest${restPath}`;
-
-  console.log(`[${correlationId}] Forwarding to Salesforce`, {
-    url,
-    payloadKeys: Object.keys(payload)
-  });
-
-  let result = await callSalesforce(url, accessToken, payload, correlationId);
-
-  // Retry once on 401 with a fresh token
-  if (result.statusCode === 401) {
-    console.warn(`[${correlationId}] SF 401 — clearing token cache and retrying`);
-    cachedToken = null;
-    cachedTokenExpiresAt = 0;
-    accessToken = await getAccessToken(creds);
-    result = await callSalesforce(url, accessToken, payload, `${correlationId}-retry`);
-  }
-
-  return result;
+function invalidateToken(creds) {
+  const cacheKey = `token:${creds.source || 'legacy'}`;
+  orgCredsCache.delete(cacheKey);
+  orgCredsCache.delete(`${cacheKey}:expiry`);
 }
+
+/* ─── HTTP Call to Salesforce ───────────────────────────────── */
 
 async function callSalesforce(url, accessToken, payload, correlationId) {
   const response = await fetch(url, {
@@ -177,6 +255,61 @@ async function callSalesforce(url, accessToken, payload, correlationId) {
   }
 
   return { success, statusCode: response.status, body, skipped: false };
+}
+
+/* ─── Main Export ───────────────────────────────────────────── */
+
+/**
+ * Forward a payload to a Salesforce Apex REST endpoint.
+ * Multi-org aware: extracts loanNumber from payload to resolve org.
+ *
+ * @param {string} restPath - The Apex REST URL path (e.g., '/uwm/conditions-sync')
+ * @param {object} payload  - The JSON payload to POST (must include loanNumber for multi-org routing)
+ * @param {string} correlationId - For logging
+ * @returns {object} { success, statusCode, body }
+ */
+async function forwardToSalesforce(restPath, payload, correlationId) {
+  const enabled = process.env.SF_FORWARDING_ENABLED !== 'false';
+  if (!enabled) {
+    return { success: true, statusCode: 0, body: 'SF forwarding disabled', skipped: true };
+  }
+
+  // Multi-org routing: look up originating org from DDB using loan number
+  let orgId = null;
+  const loanNumber = payload?.loanNumber;
+  if (loanNumber) {
+    const originating = await lookupOriginatingSfOrg(loanNumber);
+    if (originating?.orgId) {
+      orgId = originating.orgId;
+      console.log(`[${correlationId}] Multi-org routing resolved`, {
+        orgId,
+        instanceUrl: originating.instanceUrl
+      });
+    }
+  }
+
+  const creds = await getSalesforceCredentials(orgId);
+  let accessToken = await getAccessToken(creds);
+  const url = `${creds.baseUrl}/services/apexrest${restPath}`;
+
+  console.log(`[${correlationId}] Forwarding to Salesforce`, {
+    url,
+    payloadKeys: Object.keys(payload),
+    orgId: orgId || 'fallback',
+    credsSource: creds.source || 'legacy'
+  });
+
+  let result = await callSalesforce(url, accessToken, payload, correlationId);
+
+  // Retry once on 401 with a fresh token
+  if (result.statusCode === 401) {
+    console.warn(`[${correlationId}] SF 401 — clearing token cache and retrying`);
+    invalidateToken(creds);
+    accessToken = await getAccessToken(creds);
+    result = await callSalesforce(url, accessToken, payload, `${correlationId}-retry`);
+  }
+
+  return result;
 }
 
 module.exports = { forwardToSalesforce };
