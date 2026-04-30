@@ -20,9 +20,13 @@ What this Lambda does
 What this Lambda does NOT do
 ----------------------------
 - Create OAuth tokens
-- Upload raw files to the Documents API
-- Retrieve outstanding conditions
 - Verify JWT signatures locally
+
+Additional actions (v2 — document-upload):
+- document-upload: POST file to UWM Documents API sub-endpoint, return
+  integer documentId for use in subsequent attachment submissions.
+  URL pattern: /public/v1/deal/loans/{loanNumber}/documents
+  Same auth (Authorization Code grant, same bearer token).
 */
 
 const https = require('https');
@@ -40,6 +44,9 @@ const DEFAULT_ALLOWED_METHODS = 'POST,OPTIONS';
 
 const DEFAULT_STAGE_SAFE_URL_TEMPLATE =
   'https://api.uwm.com/public/v1/deal/loans/{loanNumber}/condition-attachments-submissions';
+
+const DEFAULT_DOCUMENT_UPLOAD_URL_TEMPLATE =
+  'https://api.uwm.com/public/v1/deal/loans/{loanNumber}/documents';
 
 const ALLOWED_DOCUMENT_TYPES = new Set([
   'All Conditions',
@@ -395,7 +402,10 @@ function normalizeAction(value) {
     submit: 'submit',
     attachmentsubmit: 'submit',
     'attachment-submit': 'submit',
-    attachmentsubmission: 'submit'
+    attachmentsubmission: 'submit',
+    'document-upload': 'document-upload',
+    documentupload: 'document-upload',
+    upload: 'document-upload'
   };
 
   return map[raw] || raw;
@@ -425,7 +435,10 @@ function getConfig() {
       process.env.ALLOW_WILDCARD_ORIGIN_IN_STAGE,
       false
     ),
-    logTokenDebug: coerceBoolean(process.env.LOG_TOKEN_DEBUG, false)
+    logTokenDebug: coerceBoolean(process.env.LOG_TOKEN_DEBUG, false),
+    documentUploadUrlTemplate:
+      safeTrim(process.env.UWM_DOCUMENT_UPLOAD_URL_TEMPLATE) ||
+      DEFAULT_DOCUMENT_UPLOAD_URL_TEMPLATE
   };
 }
 
@@ -568,6 +581,28 @@ function validateRequest({ action, event, request, config, useMock }) {
     }
   }
 
+  if (action === 'document-upload') {
+    if (!loanNumber) {
+      errors.push('loanNumber is required.');
+    }
+
+    const file = request?.file;
+    if (!file || typeof file !== 'object') {
+      errors.push('file is required (object with fileName, contentBase64).');
+    } else {
+      if (!file.fileName || typeof file.fileName !== 'string') {
+        errors.push('file.fileName is required.');
+      }
+      if (!file.contentBase64 || typeof file.contentBase64 !== 'string') {
+        errors.push('file.contentBase64 is required (base64-encoded file content).');
+      }
+      // Lambda request body limit is ~6MB; base64 adds ~33% overhead
+      if (file.contentBase64 && file.contentBase64.length > 7_000_000) {
+        errors.push('file exceeds Lambda payload limit. Use S3 pre-signed upload for large files.');
+      }
+    }
+  }
+
   const allowedOrigin = safeTrim(process.env.ALLOWED_ORIGIN) || DEFAULT_ALLOWED_ORIGIN;
 
   if (
@@ -606,6 +641,34 @@ function buildRequestDescriptor(action, request, config) {
           attachments
         }
       };
+
+    case 'document-upload': {
+      const file = request?.file || {};
+      const fileBuffer = Buffer.from(file.contentBase64 || '', 'base64');
+      const fileName = safeTrim(file.fileName) || 'document.pdf';
+      const contentType = safeTrim(file.contentType) || 'application/pdf';
+      const boundary = `----UWMDoc${Date.now()}${Math.random().toString(36).slice(2, 8)}`;
+
+      // Build multipart/form-data body — standard pattern for file upload APIs
+      const parts = [];
+      parts.push(`--${boundary}`);
+      parts.push(`Content-Disposition: form-data; name="file"; filename="${fileName}"`);
+      parts.push(`Content-Type: ${contentType}`);
+      parts.push('');
+
+      // Combine text header + binary file content + closing boundary
+      const headerBuf = Buffer.from(parts.join('\r\n') + '\r\n', 'utf8');
+      const closingBuf = Buffer.from(`\r\n--${boundary}--\r\n`, 'utf8');
+      const rawBody = Buffer.concat([headerBuf, fileBuffer, closingBuf]);
+
+      return {
+        action,
+        method: 'POST',
+        url: fillTemplate(config.documentUploadUrlTemplate, { loanNumber }),
+        contentType: `multipart/form-data; boundary=${boundary}`,
+        rawBody
+      };
+    }
 
     default:
       throw createError(400, `Unsupported action '${action}'.`, 'UNSUPPORTED_ACTION');
@@ -711,7 +774,10 @@ async function executeUwmRequest({ descriptor, accessToken, config, correlationI
     Accept: 'application/json'
   };
 
-  if (bodyString) {
+  if (descriptor.rawBody) {
+    headers['Content-Type'] = descriptor.contentType;
+    headers['Content-Length'] = descriptor.rawBody.length;
+  } else if (bodyString) {
     headers['Content-Type'] = 'application/json';
     headers['Content-Length'] = Buffer.byteLength(bodyString);
   }
@@ -731,12 +797,14 @@ async function executeUwmRequest({ descriptor, accessToken, config, correlationI
 
   console.log(`[${correlationId}] attachment-submit upstream request`, requestLogPayload);
 
+  const requestBody = descriptor.rawBody || bodyString;
+
   const firstResponse = await httpRequest({
     method: descriptor.method,
     url: descriptor.url,
     headers,
     timeoutMs: config.timeoutMs,
-    body: bodyString
+    body: requestBody
   });
 
   if (
@@ -755,7 +823,7 @@ async function executeUwmRequest({ descriptor, accessToken, config, correlationI
       url: descriptor.url,
       headers,
       timeoutMs: config.timeoutMs,
-      body: bodyString
+      body: requestBody
     });
   }
 
@@ -778,6 +846,18 @@ function buildMockUwmResponse(action, request) {
     .filter(Boolean);
 
   const mockOutcome = String(request?.mockOutcome || 'success').trim().toLowerCase();
+
+  if (action === 'document-upload') {
+    return {
+      statusCode: 200,
+      headers: {},
+      body: JSON.stringify({
+        documentId: 100000 + Math.floor(Math.random() * 99999),
+        fileName: request?.file?.fileName || 'mock-document.pdf',
+        status: 'uploaded'
+      })
+    };
+  }
 
   if (action !== 'submit') {
     return {
@@ -1105,7 +1185,7 @@ exports.handler = async (event) => {
 
     const request = parseEvent(event);
     const action = normalizeAction(
-      request?.action || (Object.keys(request || {}).length === 0 ? 'selftest' : 'submit')
+      request?.action || (Object.keys(request || {}).length === 0 ? 'selftest' : (request?.file ? 'document-upload' : 'submit'))
     );
 
     if (!action) {
