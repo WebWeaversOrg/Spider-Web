@@ -9,6 +9,8 @@
  * - mortgage-layout-light
  * - mortgage-layout-full
  * - scenario-info
+ * - heloc-layout
+ * - heloc-pricequote
  *
  * Notes:
  * - Uses native fetch in modern Lambda Node runtimes.
@@ -353,6 +355,8 @@ async function getSecret(secretName, correlationId) {
     pricing_disclaimers_url: secret.pricing_disclaimers_url,
     pricing_mortgage_layout_url_v1: secret.pricing_mortgage_layout_url_v1,
     pricing_mortgage_layout_url_v2: secret.pricing_mortgage_layout_url_v2,
+    pricing_heloc_layout_url: secret.pricing_heloc_layout_url,
+    heloc_create_quote_url: secret.heloc_create_quote_url,
     client_id_masked: mask(secret.client_id),
     username_masked: mask(secret.username)
   });
@@ -576,7 +580,9 @@ function requireAction(action) {
     'scenario-info',
     'pricequote',
     'float',
-    'lock'
+    'lock',
+    'heloc-layout',
+    'heloc-pricequote'
   ];
 
   if (!allowed.includes(action)) {
@@ -689,6 +695,21 @@ function buildMockResponse(action, body) {
       return {
         Mock: true,
         LayoutType: 'v2'
+      };
+
+    case 'heloc-layout':
+      return {
+        Mock: true,
+        LayoutType: 'heloc'
+      };
+
+    case 'heloc-pricequote':
+      return {
+        obfuscatedScenarioId: 'mock-heloc-scenario',
+        commitmentPeriod: 'Mock',
+        validQuoteItems: [],
+        invalidQuoteItems: [],
+        errorMessages: []
       };
 
     case 'scenario-info':
@@ -829,6 +850,149 @@ async function handleMortgageLayoutFull(
     ...normalized
   });
 }
+
+/**
+ * Handle HELOC pricing layout.
+ *
+ * Mirrors mortgage-layout-full but hits the HELOC-specific endpoint.
+ * UWM returns a different product/field schema for HELOCs (line amounts,
+ * draw schedules, variable-rate tiers) so Apex must parse accordingly.
+ */
+async function handleHelocLayout(
+  secret,
+  accessToken,
+  correlationId
+) {
+  const helocUrl = secret.pricing_heloc_layout_url;
+  if (!helocUrl) {
+    throw new Error(
+      'Secret missing pricing_heloc_layout_url. Add the URL to uwm/<env>/public-apis.'
+    );
+  }
+
+  // UWM's HELOC layout endpoint rejects null for ObfuscatedScenarioId
+  // (wants int) despite the IPQ V6 spec showing null. Send 0 to get the
+  // initial layout without an existing scenario. Mortgage endpoints accept
+  // null fine — this is a HELOC-specific API quirk.
+  const payload = {
+    PreScenarioId: "",
+    ObfuscatedScenarioId: 0
+  };
+
+  const raw = CONFIG.useMock
+    ? buildMockResponse('heloc-layout', payload)
+    : await uwmPost(
+        helocUrl,
+        accessToken,
+        payload,
+        correlationId
+      );
+
+  // UWM returns the layout as a JSON-encoded string (same double-encode
+  // behavior as mortgage endpoints). Unwrap one level.
+  let unwrapped = raw;
+  if (typeof unwrapped === 'string') {
+    try { unwrapped = JSON.parse(unwrapped); } catch (e) { /* keep as string */ }
+  }
+
+  const normalized = normalizeLayout(unwrapped, 'heloc');
+
+  log('info', correlationId, 'HELOC layout succeeded', {
+    itemCount: Array.isArray(unwrapped) ? unwrapped.length : 0
+  });
+
+  return success(200, {
+    correlationId,
+    action: 'heloc-layout',
+    ...normalized
+  });
+}
+
+/**
+ * Handle HELOC price quote.
+ *
+ * Same flow as mortgage pricequote but uses heloc_create_quote_url.
+ * HELOC-specific: UWM returns 500 when "initial draw amounts
+ * mathematically violate the total approved line amount" — we catch
+ * that and translate to a user-readable 422.
+ */
+async function handleHelocPriceQuote(secret, accessToken, body, correlationId) {
+  const quoteUrl = secret.heloc_create_quote_url;
+  if (!quoteUrl) {
+    throw new Error(
+      'Secret missing heloc_create_quote_url. Add the URL to uwm/<env>/public-apis.'
+    );
+  }
+
+  const scenario = body && typeof body.scenario === 'object' ? body.scenario : null;
+  if (!scenario || Array.isArray(scenario)) {
+    throw new Error("Request body must include a 'scenario' object.");
+  }
+
+  log('info', correlationId, 'HELOC pricequote: submitting scenario', {
+    loanAmount: scenario.loanAmount,
+    initialDrawAmount: scenario.initialDrawAmount
+  });
+
+  let raw;
+  try {
+    raw = CONFIG.useMock
+      ? buildMockResponse('heloc-pricequote', scenario)
+      : await uwmPost(quoteUrl, accessToken, scenario, correlationId);
+  } catch (err) {
+    // UWM returns HTTP 500 for HELOC draw-amount math violations.
+    // Translate to 422 so Apex can surface a clean user message.
+    if (
+      err?.message?.includes('500') &&
+      (scenario.initialDrawAmount != null || scenario.lineAmount != null)
+    ) {
+      log('warn', correlationId, 'HELOC pricequote 500 — likely draw-amount violation', {
+        initialDrawAmount: scenario.initialDrawAmount,
+        lineAmount: scenario.lineAmount,
+        error: err.message
+      });
+      return failure(422, {
+        correlationId,
+        action: 'heloc-pricequote',
+        error: 'HELOC pricing failed — verify initial draw amount does not exceed the total approved line amount.',
+        code: 'HELOC_DRAW_AMOUNT_VIOLATION',
+        upstreamError: err.message
+      });
+    }
+    throw err;
+  }
+
+  if (typeof raw === 'string') {
+    try { raw = JSON.parse(raw); } catch (e) { /* keep as string */ }
+  }
+
+  const errors = Array.isArray(raw?.errorMessages) ? raw.errorMessages : [];
+  const scenarioId = raw?.obfuscatedScenarioId ?? raw?.ObfuscatedScenarioId ?? null;
+
+  log('info', correlationId, 'HELOC pricequote succeeded', {
+    obfuscatedScenarioId: scenarioId,
+    validQuoteItemsCount: Array.isArray(raw?.validQuoteItems)
+      ? raw.validQuoteItems.length
+      : 0,
+    errorMessages: errors.length
+  });
+
+  return success(200, {
+    correlationId,
+    action: 'heloc-pricequote',
+    obfuscatedScenarioId: scenarioId,
+    commitmentPeriod: raw?.commitmentPeriod ?? null,
+    loanAmount: raw?.loanAmount ?? null,
+    borrowerName: raw?.borrowerName ?? null,
+    legalDisclaimer: raw?.legalDisclaimer ?? null,
+    errorMessages: errors,
+    validQuoteItems: Array.isArray(raw?.validQuoteItems) ? raw.validQuoteItems : [],
+    invalidQuoteItemsCount: Array.isArray(raw?.invalidQuoteItems)
+      ? raw.invalidQuoteItems.length
+      : 0
+  });
+}
+
 
 /**
  * Handle create-pricing-quote (Instant Price Quote API).
@@ -1221,6 +1385,21 @@ exports.handler = async (event) => {
 
       case 'lock':
         return await handleLock(
+          secret,
+          accessToken,
+          body,
+          correlationId
+        );
+
+      case 'heloc-layout':
+        return await handleHelocLayout(
+          secret,
+          accessToken,
+          correlationId
+        );
+
+      case 'heloc-pricequote':
+        return await handleHelocPriceQuote(
           secret,
           accessToken,
           body,
