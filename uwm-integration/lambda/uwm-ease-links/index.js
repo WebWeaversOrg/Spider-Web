@@ -369,43 +369,87 @@ function sanitizeAllowedMethods(value, enablePostBodyLookup) {
 }
 
 /**
- * Sanitize and normalize the allowed origin.
+ * Sanitize and normalize allowed origins from a comma-separated env var.
  *
- * This strips trailing slashes and returns just the origin.
+ * Returns { wildcard: bool, list: string[] }. Single value is treated as a
+ * 1-element list; multi-value support added 2026-04-30 to allow sandbox
+ * Lightning origins (devsandbox + qatesting) alongside prod.
  */
-function sanitizeOrigin(value, requireHttps) {
+function sanitizeAllowedOrigins(value, requireHttps) {
   const raw = stripEnvComments(value);
 
   if (!raw) {
+    return { wildcard: false, list: [] };
+  }
+
+  if (raw.trim() === '*') {
+    return { wildcard: true, list: [] };
+  }
+
+  const parts = raw
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  const list = [];
+  for (const part of parts) {
+    if (part === '*') {
+      return { wildcard: true, list: [] };
+    }
+
+    let parsed;
+    try {
+      parsed = new URL(part);
+    } catch {
+      throw createHttpError({
+        message: `Invalid ALLOWED_ORIGIN entry: ${part}`,
+        statusCode: 500,
+        userMessage: 'CORS origin is invalid.',
+        code: 'INVALID_ENV_VAR'
+      });
+    }
+
+    if (requireHttps && parsed.protocol !== 'https:') {
+      throw createHttpError({
+        message: `ALLOWED_ORIGIN entry must use HTTPS: ${part}`,
+        statusCode: 500,
+        userMessage: 'CORS origin must use HTTPS.',
+        code: 'INSECURE_ENV_VAR'
+      });
+    }
+
+    list.push(parsed.origin);
+  }
+
+  return { wildcard: false, list };
+}
+
+/**
+ * Pick the allowed origin for the response based on the inbound request's
+ * Origin header. Echoes the matching list entry, falls back to the first
+ * allowed origin (legacy behavior) if no header match.
+ */
+function pickAllowedOrigin(allowedOrigins, event) {
+  if (!allowedOrigins) {
     return null;
   }
 
-  if (raw === '*') {
+  if (allowedOrigins.wildcard) {
     return '*';
   }
 
-  let parsed;
-  try {
-    parsed = new URL(raw);
-  } catch {
-    throw createHttpError({
-      message: `Invalid ALLOWED_ORIGIN: ${raw}`,
-      statusCode: 500,
-      userMessage: 'CORS origin is invalid.',
-      code: 'INVALID_ENV_VAR'
-    });
+  if (!Array.isArray(allowedOrigins.list) || allowedOrigins.list.length === 0) {
+    return null;
   }
 
-  if (requireHttps && parsed.protocol !== 'https:') {
-    throw createHttpError({
-      message: `ALLOWED_ORIGIN must use HTTPS: ${raw}`,
-      statusCode: 500,
-      userMessage: 'CORS origin must use HTTPS.',
-      code: 'INSECURE_ENV_VAR'
-    });
+  const headers = event?.headers || {};
+  const reqOrigin = headers.origin || headers.Origin || headers.ORIGIN || null;
+
+  if (reqOrigin && allowedOrigins.list.includes(reqOrigin)) {
+    return reqOrigin;
   }
 
-  return parsed.origin;
+  return allowedOrigins.list[0];
 }
 
 /**
@@ -562,7 +606,7 @@ function getConfig() {
       process.env.ALLOW_WILDCARD_ORIGIN,
       false
     ),
-    allowedOrigin: sanitizeOrigin(process.env.ALLOWED_ORIGIN, requireHttps),
+    allowedOrigins: sanitizeAllowedOrigins(process.env.ALLOWED_ORIGIN, requireHttps),
     allowedHeaders: sanitizeHeaderList(process.env.ALLOWED_HEADERS),
     allowedMethods: sanitizeAllowedMethods(
       process.env.ALLOWED_METHODS,
@@ -695,7 +739,11 @@ function validateConfig(config) {
     });
   }
 
-  if (!config.allowedOrigin && !config.allowWildcardOrigin) {
+  if (
+    config.allowedOrigins.list.length === 0 &&
+    !config.allowedOrigins.wildcard &&
+    !config.allowWildcardOrigin
+  ) {
     throw createHttpError({
       message:
         'Missing ALLOWED_ORIGIN environment variable while wildcard origin is disabled.',
@@ -705,7 +753,7 @@ function validateConfig(config) {
     });
   }
 
-  if (config.allowedOrigin === '*' && !config.allowWildcardOrigin) {
+  if (config.allowedOrigins.wildcard && !config.allowWildcardOrigin) {
     throw createHttpError({
       message: 'ALLOWED_ORIGIN cannot be * unless ALLOW_WILDCARD_ORIGIN=true.',
       statusCode: 500,
@@ -1228,6 +1276,12 @@ exports.handler = async (event) => {
 
   try {
     config = getConfig();
+
+    // Resolve the response Access-Control-Allow-Origin once per request from
+    // the (possibly multi-entry) allowedOrigins list against this event's
+    // Origin header. Downstream jsonResponse reads config.allowedOrigin as
+    // a single string (back-compat).
+    config.allowedOrigin = pickAllowedOrigin(config.allowedOrigins, event);
 
     if (method === 'OPTIONS') {
       return jsonResponse(200, { ok: true }, config);

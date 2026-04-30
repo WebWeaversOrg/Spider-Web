@@ -96,12 +96,39 @@ const ALLOWED_CORRESPONDENT_REASONS = new Set([
 /* Generic helpers                                                            */
 /* -------------------------------------------------------------------------- */
 
-function jsonResponse(statusCode, payload) {
+/**
+ * Resolve the response Access-Control-Allow-Origin from a (possibly
+ * comma-separated) ALLOWED_ORIGIN env var. Echoes the request Origin header
+ * if it matches the list; falls back to the first allowed origin.
+ *
+ * Multi-origin support added 2026-04-30 to allow sandbox Lightning origins
+ * (devsandbox + qatesting) alongside prod.
+ */
+function resolveAllowedOriginHeader(event) {
+  const raw = (process.env.ALLOWED_ORIGIN || DEFAULT_ALLOWED_ORIGIN).trim();
+  if (raw === '*') return '*';
+
+  const list = raw
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  if (list.length === 0) return DEFAULT_ALLOWED_ORIGIN;
+  if (list.includes('*')) return '*';
+
+  const headers = event?.headers || {};
+  const reqOrigin = headers.origin || headers.Origin || headers.ORIGIN || null;
+  if (reqOrigin && list.includes(reqOrigin)) return reqOrigin;
+
+  return list[0];
+}
+
+function jsonResponse(statusCode, payload, event = null) {
   return {
     statusCode,
     headers: {
       'Content-Type': 'application/json',
-      'Access-Control-Allow-Origin': process.env.ALLOWED_ORIGIN || DEFAULT_ALLOWED_ORIGIN,
+      'Access-Control-Allow-Origin': resolveAllowedOriginHeader(event),
       'Access-Control-Allow-Headers': process.env.ALLOWED_HEADERS || DEFAULT_ALLOWED_HEADERS,
       'Access-Control-Allow-Methods': process.env.ALLOWED_METHODS || DEFAULT_ALLOWED_METHODS,
       'Cache-Control': 'no-store',
@@ -596,7 +623,7 @@ exports.handler = async (event) => {
 
   try {
     const method = event?.requestContext?.http?.method || event?.httpMethod || 'POST';
-    if (method === 'OPTIONS') return jsonResponse(200, { ok: true });
+    if (method === 'OPTIONS') return jsonResponse(200, { ok: true }, event);
 
     const request = parseEvent(event, config);
     const action = String(request.action || 'import').toLowerCase();
@@ -621,7 +648,7 @@ exports.handler = async (event) => {
     /* ---- selftest ---- */
     if (action === 'selftest') {
       const selfTest = await runSelfTests(config, correlationId);
-      return jsonResponse(selfTest.passed ? 200 : 500, { success: selfTest.passed, correlationId, action, metadata: buildMetadata(config), selfTest });
+      return jsonResponse(selfTest.passed ? 200 : 500, { success: selfTest.passed, correlationId, action, metadata: buildMetadata(config), selfTest }, event);
     }
 
     const payload = request.payload || request;
@@ -638,7 +665,7 @@ exports.handler = async (event) => {
         normalized: config.includeNormalizedInResponse ? validationResponse?.normalized : undefined,
         diagnostics: config.includeNormalizedInResponse ? validationResponse?.diagnostics : undefined,
         validation: validationResponse?.validation || null
-      });
+      }, event);
     }
 
     /* ---- buildxml ---- */
@@ -652,7 +679,7 @@ exports.handler = async (event) => {
         importRouting: routing,
         normalized: config.includeNormalizedInResponse ? mismoResponse?.normalized : undefined,
         validation: mismoResponse?.validation || null
-      });
+      }, event);
     }
 
     const xml = mismoResponse?.xml;
@@ -669,7 +696,7 @@ exports.handler = async (event) => {
           importRouting: routing,
           normalized: config.includeNormalizedInResponse ? mismoResponse?.normalized : undefined,
           validation: mismoResponse?.validation || null, workerSelfTest: workerSelfTest.body
-        });
+        }, event);
       }
       const authContext = await resolveAuthContext(request, config);
       return jsonResponse(200, {
@@ -680,7 +707,7 @@ exports.handler = async (event) => {
         normalized: config.includeNormalizedInResponse ? mismoResponse?.normalized : undefined,
         validation: mismoResponse?.validation || null,
         authContext: { mode: authContext.mode, authUserKey: authContext.authUserKey, accessTokenFingerprint: authContext.accessTokenFingerprint, entityId: authContext.entityId, contactId: authContext.contactId, alternativeContactId: authContext.alternativeContactId, username: authContext.username }
-      });
+      }, event);
     }
 
     /* ---- import ---- */
@@ -784,7 +811,7 @@ exports.handler = async (event) => {
         persistence
       };
       console.log(`[${correlationId}] loan-import-orchestrator response (worker delegation path)`, JSON.stringify(responsePayload, null, 2));
-      return jsonResponse(workerResponse.statusCode, responsePayload);
+      return jsonResponse(workerResponse.statusCode, responsePayload, event);
     }
 
     // Direct fallback path
@@ -807,9 +834,9 @@ exports.handler = async (event) => {
       persistence
     };
     console.log(`[${correlationId}] loan-import-orchestrator response (direct path)`, JSON.stringify(directResponsePayload, null, 2));
-    return jsonResponse(200, directResponsePayload);
+    return jsonResponse(200, directResponsePayload, event);
   } catch (error) {
     console.error(`[${correlationId}] loan-import-orchestrator failure`, { message: error?.message, code: error?.code, statusCode: error?.statusCode, details: JSON.stringify(error?.details || null), stack: error?.stack });
-    return jsonResponse(error?.statusCode || 500, { success: false, correlationId, code: error?.code || 'UNHANDLED_ERROR', message: error?.message || 'Unhandled error.', details: error?.details || null });
+    return jsonResponse(error?.statusCode || 500, { success: false, correlationId, code: error?.code || 'UNHANDLED_ERROR', message: error?.message || 'Unhandled error.', details: error?.details || null }, event);
   }
 };
