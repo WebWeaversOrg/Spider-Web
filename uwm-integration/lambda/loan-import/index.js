@@ -196,6 +196,26 @@ exports.handler = async (event) => {
         const status = error.response?.status;
         const errorData = error.response?.data || {};
 
+        // Explicit CloudWatch logging so failures surface in logs, not just in
+        // the response body. Without this, the function appeared to "silently
+        // exit" because the catch returned a json() response without logging.
+        // Redact secrets/tokens from any nested error context before logging.
+        const redact = (obj) => {
+            if (!obj || typeof obj !== 'object') return obj;
+            return Object.fromEntries(
+                Object.entries(obj).filter(([k]) => !/auth|token|secret|password|bearer/i.test(k))
+            );
+        };
+        console.error('loan-import: caught error', {
+            message: error?.message,
+            httpStatus: status || null,
+            errorType: error?.name || null,
+            errorCode: error?.code || null,
+            url: error?.config?.url || error?.request?.path || null,
+            errorData: redact(typeof errorData === 'object' ? errorData : { detail: String(errorData) }),
+            stack: error?.stack
+        });
+
         // If UWM says the loan already exists, treat as success so SF
         // can proceed with Lead → Opportunity conversion.
         if (isAlreadyImported(status, errorData)) {
