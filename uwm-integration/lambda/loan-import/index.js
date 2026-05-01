@@ -110,7 +110,8 @@ exports.handler = async (event) => {
         // ── V3 Step 3: Scan XML content & format ─────────────────────
         console.log('loan-import: step 3 — scanning XML');
         const loanOriginatorType = body.loanOriginatorType || 'Broker';
-        const correspondentReason = body.correspondentReason || null;
+        const correspondentReason = body.correspondentReason
+            || (loanOriginatorType === 'Correspondent' ? 'BranchNotCorrespondent' : null);
         const scanBody = {
             entityId: String(entityId),
             contactId: String(contactId),

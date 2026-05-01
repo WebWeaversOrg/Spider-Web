@@ -365,15 +365,12 @@ function resolveImportRouting(request, payload) {
   if (!loanOriginatorType && inferredHeloc) loanOriginatorType = LOAN_ORIGINATOR_TYPE_BROKER;
   if (!correspondentReason && inferredHeloc) correspondentReason = CORRESPONDENT_REASON_WAREHOUSE_LINE_PRODUCT_TYPE_NOT_ALLOWED;
   if (!loanOriginatorType) loanOriginatorType = DEFAULT_NON_BROKER_LOAN_ORIGINATOR_TYPE;
-  // Per UWM Public API Loan Import Onboarding Guide V3 §body parameters:
-  // correspondentReason is "only applicable if loanOriginatorType is Correspondent"
-  // and Nullable: True. The field is also valid for Broker (HELOC inferred path
-  // uses WarehouseLineProductTypeNotAllowed). For Lender/Other the field has no
-  // semantic meaning — null it out so we don't pass a misleading value to UWM.
-  if (
-    loanOriginatorType !== LOAN_ORIGINATOR_TYPE_BROKER &&
-    loanOriginatorType !== LOAN_ORIGINATOR_TYPE_CORRESPONDENT
-  ) {
+  // UWM requires correspondentReason when loanOriginatorType is Correspondent.
+  // Only null it out for Broker/Lender/Other. Default to BranchNotCorrespondent
+  // when Correspondent has no explicit reason.
+  if (loanOriginatorType === LOAN_ORIGINATOR_TYPE_CORRESPONDENT && !correspondentReason) {
+    correspondentReason = 'BranchNotCorrespondent';
+  } else if (loanOriginatorType === LOAN_ORIGINATOR_TYPE_BROKER) {
     correspondentReason = null;
   }
 
@@ -616,8 +613,8 @@ async function runSelfTests(config, correlationId) {
   await record('OAuth scope matches env', async () => { assert(config.expectedOauthScope === OAUTH_SCOPE_BY_ENV[config.uwmEnv], 'Scope mismatch.'); });
   await record('MISMO generator configured', async () => { assert(hasText(config.mismoGeneratorFunctionName), 'Not configured.'); });
   await record('Loan-import worker or URL configured', async () => { assert(hasText(config.loanImportFunctionName) || hasText(config.loanImportUrl), 'Neither configured.'); });
-  await record('Non-HELOC defaults to Correspondent', async () => { const r = resolveImportRouting({}, { loan: { sourceLoanPurposeSelection: 'Purchase' } }); assert(r.loanOriginatorType === LOAN_ORIGINATOR_TYPE_CORRESPONDENT, 'Wrong type.'); assert(r.correspondentReason === null, 'Should be null.'); });
-  await record('HELOC routes to Broker', async () => { const r = resolveImportRouting({}, { loan: { sourceLoanPurposeSelection: 'HELOC' } }); assert(r.loanOriginatorType === LOAN_ORIGINATOR_TYPE_BROKER, 'Wrong type.'); assert(r.correspondentReason === CORRESPONDENT_REASON_WAREHOUSE_LINE_PRODUCT_TYPE_NOT_ALLOWED, 'Wrong reason.'); });
+  await record('Non-HELOC defaults to Correspondent with BranchNotCorrespondent reason', async () => { const r = resolveImportRouting({}, { loan: { sourceLoanPurposeSelection: 'Purchase' } }); assert(r.loanOriginatorType === LOAN_ORIGINATOR_TYPE_CORRESPONDENT, 'Wrong type.'); assert(r.correspondentReason === 'BranchNotCorrespondent', 'Should default to BranchNotCorrespondent.'); });
+  await record('HELOC routes to Broker with null correspondentReason', async () => { const r = resolveImportRouting({}, { loan: { sourceLoanPurposeSelection: 'HELOC' } }); assert(r.loanOriginatorType === LOAN_ORIGINATOR_TYPE_BROKER, 'Wrong type.'); assert(r.correspondentReason === null, 'Broker path should null out correspondentReason.'); });
   if (hasText(config.loanImportFunctionName)) {
     await record('Loan-import worker selftest', async () => { const r = await invokeLoanImportWorker('selftest', {}, correlationId, config); assert(Number.isInteger(r.statusCode), 'No statusCode.'); assert(r.body && typeof r.body === 'object', 'No body.'); });
   }
