@@ -870,21 +870,19 @@ async function handleHelocLayout(
     );
   }
 
-  // HELOC layout (V6 IPQ): UWM's heloclayout endpoint expects a `request`
-  // wrapper around PreScenarioId + ObfuscatedScenarioId — different from the
-  // mortgage layout endpoints which accept the params at the top level.
-  // Evidence: 2026-04-30T20:15 CloudWatch failure showed UWM 400 with
-  //   { "request": ["The request field is required."],
-  //     "$.ObfuscatedScenarioId": ["The JSON value could not be converted..."] }
-  // The `$.ObfuscatedScenarioId` JSONPath being at root + the explicit
-  // "request field is required" error indicate the body itself must be
-  // wrapped under a `request` key. PreScenarioId/ObfuscatedScenarioId stay
-  // null per V6 spec (the outer body's null was the problem, not the inner).
+  // HELOC layout per IPQ V8 spec (PDF received from pabraham@uwm.com on
+  // 2026-04-09, page 122). Body is FLAT (no wrapper), camelCase fields:
+  //   preScenarioId        — String, Nullable: True  → send null
+  //   obfuscatedScenarioId — Number/Int32, Nullable: FALSE → send 0
+  // The 2026-04-30T20:15 CloudWatch 400 ("request field required" + JSON
+  // conversion error) was caused by hitting the V6 URL
+  // (/instantpricequote/v1/heloclayout) with the old PascalCase body shape.
+  // V8 endpoint at /public/products/v1/heloc-pricing-layout (set in
+  // Secrets Manager `uwm/prod/public-apis.pricing_heloc_layout_url`) accepts
+  // this flat camelCase shape.
   const payload = {
-    request: {
-      PreScenarioId: null,
-      ObfuscatedScenarioId: null
-    }
+    preScenarioId: null,
+    obfuscatedScenarioId: 0
   };
 
   const raw = CONFIG.useMock
