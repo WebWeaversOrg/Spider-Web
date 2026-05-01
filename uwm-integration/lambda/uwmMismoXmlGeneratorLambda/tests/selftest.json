@@ -1,0 +1,12 @@
+{
+  "headers": {
+    "correlationid": "mismo-stage-selftest-001"
+  },
+  "requestContext": {
+    "http": {
+      "method": "POST",
+      "path": "/mismo"
+    }
+  },
+  "body": "{\"action\":\"selftest\"}"
+}
