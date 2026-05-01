@@ -365,7 +365,14 @@ function resolveImportRouting(request, payload) {
   if (!loanOriginatorType && inferredHeloc) loanOriginatorType = LOAN_ORIGINATOR_TYPE_BROKER;
   if (!correspondentReason && inferredHeloc) correspondentReason = CORRESPONDENT_REASON_WAREHOUSE_LINE_PRODUCT_TYPE_NOT_ALLOWED;
   if (!loanOriginatorType) loanOriginatorType = DEFAULT_NON_BROKER_LOAN_ORIGINATOR_TYPE;
-  if (loanOriginatorType !== LOAN_ORIGINATOR_TYPE_BROKER) correspondentReason = null;
+  // UWM requires correspondentReason when loanOriginatorType is Correspondent.
+  // Only null it out for Broker/Lender/Other. Default to BranchNotCorrespondent
+  // when Correspondent has no explicit reason.
+  if (loanOriginatorType === LOAN_ORIGINATOR_TYPE_CORRESPONDENT && !correspondentReason) {
+    correspondentReason = 'BranchNotCorrespondent';
+  } else if (loanOriginatorType === LOAN_ORIGINATOR_TYPE_BROKER) {
+    correspondentReason = null;
+  }
 
   return { rawPurposeSelection: rawPurposeSelection || null, isHelocSelection: inferredHeloc, explicitHelocFlag, loanOriginatorType, correspondentReason };
 }
@@ -576,7 +583,8 @@ async function persistLoanMetadata(mismoResponse, importResult, authContext, cor
     pk: `UWM_IMPORT#${correlationId}`, sk: `UWM_IMPORT#${Date.now()}`, correlationId,
     authUserKey: authContext?.authUserKey || null, username: authContext?.username || null,
     entityId: authContext?.entityId || null, contactId: authContext?.contactId || null, alternativeContactId: authContext?.alternativeContactId || null,
-    loanNumber: normalized.loanNumber || null, transactionId: normalized.transactionId || null,
+    ...(hasText(normalized.transactionId) ? { transactionId: normalized.transactionId } : {}),
+    ...(hasText(normalized.loanNumber) ? { loanNumber: normalized.loanNumber } : {}),
     loanStatus: normalized.loanStatus || null,
     obfuscatedLoanRecordId: normalized.obfuscatedLoanRecordId || null, obfuscatedLenderDatabaseId: normalized.obfuscatedLenderDatabaseId || null,
     xmlSha256: mismoResponse?.metadata?.xmlSha256 || null, xmlLength: mismoResponse?.metadata?.xmlLength || null,
@@ -808,6 +816,7 @@ exports.handler = async (event) => {
         validation: mismoResponse?.validation || null,
         brokerContext,
         importResult: delegatedImport,
+        workerError: workerBody?.error || null,
         persistence
       };
       console.log(`[${correlationId}] loan-import-orchestrator response (worker delegation path)`, JSON.stringify(responsePayload, null, 2));
