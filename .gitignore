@@ -18,15 +18,13 @@
 !uwm-integration/scripts/**
 
 # Additionally whitelist specific root files if needed
-!spider.Web/data/rag.db
-!spider.Web/data/rag.db-journal
 !.gemini/
 !.claude/
 !.claude/commands/
 !.claude/agents/
-# Whitelist specific files under spider.Web (previously missing !)
-!spider.Web/data/rag.db
-!spider.Web/data/rag.db-journal
+# Ignore data artifacts (rag.db is large and dynamic)
+spider.Web/data/rag.db
+spider.Web/data/rag.db-journal
 !spider.Web/desktop/target/
 !spider.Web/docs/anthropic/cookbook/
 !spider.Web/docs/anthropic/sdk-python/

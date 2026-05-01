@@ -20,6 +20,8 @@ from agentic_hub.api.chat import router as chat_router
 from agentic_hub.api.gamification import router as game_router
 from agentic_hub.api.models import router as models_router
 from agentic_hub.api.traces import router as traces_router
+from agentic_hub.api.mcp_router import mcp_app
+from agentic_hub.core.mcp.sse_server import create_sse_mcp_router
 from agentic_hub.core.ollama_client import get_ollama
 
 logging.basicConfig(
@@ -289,7 +291,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
         path = request.url.path
 
         # Skip auth for exempt paths (health, static, websocket)
-        if path in AUTH_EXEMPT or not path.startswith("/api/"):
+        if path in AUTH_EXEMPT or (not path.startswith("/api/") and not path.startswith("/mcp")):
             return await call_next(request)
 
         # Allow token via header or query param (SSE needs query param)
@@ -346,6 +348,12 @@ app.include_router(agents_router)
 app.include_router(models_router)
 app.include_router(game_router)
 app.include_router(traces_router)
+
+# Mount SSE MCP router
+app.include_router(create_sse_mcp_router())
+
+# Mount MCP HTTP endpoint for tool access via Claude Code plugin
+app.mount("/mcp", mcp_app)
 
 # ── Live spider activity (bridges TUI ↔ Dashboard) ─────────────────
 
