@@ -1,0 +1,15 @@
+{
+  "name": "uwm-integration",
+  "version": "1.0.0",
+  "main": "run-local.js",
+  "scripts": {
+    "test:auth-token": "node run-local.js auth-token events/auth-token.json",
+    "test:auth-refresh": "node run-local.js auth-refresh events/auth-refresh.json"
+  },
+  "dependencies": {
+    "@aws-sdk/client-secrets-manager": "^3.1029.0",
+    "axios": "^1.13.5",
+    "dotenv": "^17.2.1",
+    "xmlbuilder2": "^3.1.1"
+  }
+}

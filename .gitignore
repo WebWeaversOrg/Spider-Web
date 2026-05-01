@@ -48,3 +48,4 @@
 !.env.example
 uwm-integration/src/functions/nexa-hub-api/node_modules/
 .gitnexus
+uwm-integration/lambda/loan-import/node_modules/
