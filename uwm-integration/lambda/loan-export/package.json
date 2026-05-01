@@ -1,0 +1,7 @@
+{
+  "name": "uwm-loan-export",
+  "version": "1.0.0",
+  "description": "UWM Loan Export Lambda - calls /GetExportedLoan to download ULAD XML",
+  "main": "index.js",
+  "private": true
+}
