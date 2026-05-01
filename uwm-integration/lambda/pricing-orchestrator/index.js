@@ -870,13 +870,21 @@ async function handleHelocLayout(
     );
   }
 
-  // UWM's HELOC layout endpoint rejects null for ObfuscatedScenarioId
-  // (wants int) despite the IPQ V6 spec showing null. Send 0 to get the
-  // initial layout without an existing scenario. Mortgage endpoints accept
-  // null fine — this is a HELOC-specific API quirk.
+  // HELOC layout (V6 IPQ): UWM's heloclayout endpoint expects a `request`
+  // wrapper around PreScenarioId + ObfuscatedScenarioId — different from the
+  // mortgage layout endpoints which accept the params at the top level.
+  // Evidence: 2026-04-30T20:15 CloudWatch failure showed UWM 400 with
+  //   { "request": ["The request field is required."],
+  //     "$.ObfuscatedScenarioId": ["The JSON value could not be converted..."] }
+  // The `$.ObfuscatedScenarioId` JSONPath being at root + the explicit
+  // "request field is required" error indicate the body itself must be
+  // wrapped under a `request` key. PreScenarioId/ObfuscatedScenarioId stay
+  // null per V6 spec (the outer body's null was the problem, not the inner).
   const payload = {
-    PreScenarioId: "",
-    ObfuscatedScenarioId: 0
+    request: {
+      PreScenarioId: null,
+      ObfuscatedScenarioId: null
+    }
   };
 
   const raw = CONFIG.useMock
