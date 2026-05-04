@@ -9,7 +9,7 @@ async function getBrokerInfo(accessToken, cfg) {
     const response = await http.get(cfg.uwm.brokerInfoUrl, {
         headers: { Authorization: `Bearer ${accessToken}` }
     });
-    return response.data;
+    return response.data?.data || response.data;
 }
 
 function determineEaseLinks({ obfuscatedLoanRecordId, obfuscatedLenderDatabaseId }) {
@@ -63,16 +63,21 @@ exports.handler = async (event) => {
 
         const cfg = await getConfig();
         const token = await getAccessToken();
-        const brokerInfo = await getBrokerInfo(token.access_token, cfg);
+        const brokerInfoRaw = await getBrokerInfo(token.access_token, cfg);
+        // UWM returns an array of broker associations; grab the first entry
+        const brokerInfo = Array.isArray(brokerInfoRaw) ? brokerInfoRaw[0] : brokerInfoRaw;
+        console.log('loan-import: brokerInfo resolved', { entityId: brokerInfo?.entityId, branchCount: brokerInfo?.branches?.length });
 
         const xml = body.mismoXml || buildMismoLoanXml(body);
 
-        entityId = body.entityId || brokerInfo.entityId || brokerInfo.EntityId;
-        contactId = body.contactId || brokerInfo.contactId || brokerInfo.ContactId;
+        // V3 doc: use branch entityId/contactId when branches exist; fall back to root only if no branches
+        const branch = (brokerInfo?.branches || [])[0] || null;
+        entityId = body.entityId || (branch ? branch.entityId : null) || brokerInfo?.entityId || brokerInfo?.EntityId;
+        contactId = body.contactId || (branch ? (branch.contacts?.[0]?.contactId || branch.accountExecutive?.contactId) : null) || brokerInfo?.contactId || brokerInfo?.ContactId;
         alternativeContactId =
             body.alternativeContactId ||
-            brokerInfo.alternativeContactId ||
-            brokerInfo.AlternativeContactId;
+            brokerInfo?.alternativeContactId ||
+            brokerInfo?.AlternativeContactId;
 
         const authHeader = { Authorization: `Bearer ${token.access_token}` };
         const apiBase = process.env.UWM_API_BASE_URL || 'https://api.uwm.com';
@@ -108,18 +113,20 @@ exports.handler = async (event) => {
         console.log('loan-import: step 2 done — XML uploaded to Azure');
 
         // ── V3 Step 3: Scan XML content & format ─────────────────────
-        console.log('loan-import: step 3 — scanning XML');
+        console.log('loan-import: step 3 — scanning XML', { entityId, contactId, alternativeContactId });
         const loanOriginatorType = body.loanOriginatorType || 'Broker';
+        // Default Correspondent → BranchNotCorrespondent. loan-import is invoked directly by API Gateway
+        // (not via the orchestrator), so it must own this default for the NEXA-as-Correspondent path.
         const correspondentReason = body.correspondentReason
             || (loanOriginatorType === 'Correspondent' ? 'BranchNotCorrespondent' : null);
         const scanBody = {
             entityId: String(entityId),
             contactId: String(contactId),
             loanOriginatorType,
-            correspondentReason,
             lockAndShop: false,
             teamMemberLoan: false
         };
+        if (correspondentReason && loanOriginatorType === 'Correspondent') scanBody.correspondentReason = correspondentReason;
         if (alternativeContactId) {
             scanBody.alternativeContactId = String(alternativeContactId);
         }
@@ -190,7 +197,7 @@ exports.handler = async (event) => {
                 obfuscatedLoanRecordId: loan.obfuscatedLoanRecordId,
                 obfuscatedLenderDatabaseId: loan.obfuscatedLenderDatabaseId,
                 easeLinks,
-                raw: data
+                raw: importData
             }
         });
     } catch (error) {

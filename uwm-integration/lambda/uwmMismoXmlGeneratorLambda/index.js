@@ -1007,8 +1007,8 @@ function validateNormalizedLoan(normalized) {
   if (normalized.importContext.correspondentReasonType && !CORRESPONDENT_REASON_TYPES.has(normalized.importContext.correspondentReasonType)) {
     errors.push({ field: 'importContext.correspondentReasonType', code: 'INVALID_CORRESPONDENT_REASON_TYPE', message: 'CorrespondentReasonType must be a supported UWM enum.' });
   }
-  if (normalized.importContext.loanOriginatorType === 'Broker' && !normalized.importContext.correspondentReasonType) {
-    errors.push({ field: 'importContext.correspondentReasonType', code: 'BROKER_REASON_REQUIRED', message: 'CorrespondentReasonType is required when LoanOriginatorType is Broker.' });
+  if (normalized.importContext.loanOriginatorType === 'Correspondent' && !normalized.importContext.correspondentReasonType) {
+    errors.push({ field: 'importContext.correspondentReasonType', code: 'CORRESPONDENT_REASON_REQUIRED', message: 'CorrespondentReasonType is required when LoanOriginatorType is Correspondent.' });
   }
   if (normalized.loan.loanPurposeType === 'Refinance' && !normalized.subjectProperty.propertyOriginalCostAmount) {
     errors.push({ field: 'subjectProperty.propertyOriginalCostAmount', code: 'REFINANCE_REQUIRES_PROPERTY_ORIGINAL_COST_AMOUNT', message: 'PropertyOriginalCostAmount is required when LoanPurposeType is Refinance.' });

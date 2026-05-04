@@ -365,12 +365,11 @@ function resolveImportRouting(request, payload) {
   if (!loanOriginatorType && inferredHeloc) loanOriginatorType = LOAN_ORIGINATOR_TYPE_BROKER;
   if (!correspondentReason && inferredHeloc) correspondentReason = CORRESPONDENT_REASON_WAREHOUSE_LINE_PRODUCT_TYPE_NOT_ALLOWED;
   if (!loanOriginatorType) loanOriginatorType = DEFAULT_NON_BROKER_LOAN_ORIGINATOR_TYPE;
-  // UWM requires correspondentReason when loanOriginatorType is Correspondent.
-  // Only null it out for Broker/Lender/Other. Default to BranchNotCorrespondent
-  // when Correspondent has no explicit reason.
+  // correspondentReason is required for Correspondent; null is correct for non-HELOC Broker per UWM V3 docs.
+  // HELOC keeps WarehouseLineProductTypeNotAllowed (set at line 366) — needed in MISMO XML for Correspondent entities.
   if (loanOriginatorType === LOAN_ORIGINATOR_TYPE_CORRESPONDENT && !correspondentReason) {
     correspondentReason = 'BranchNotCorrespondent';
-  } else if (loanOriginatorType === LOAN_ORIGINATOR_TYPE_BROKER) {
+  } else if (loanOriginatorType !== LOAN_ORIGINATOR_TYPE_CORRESPONDENT && !inferredHeloc) {
     correspondentReason = null;
   }
 
