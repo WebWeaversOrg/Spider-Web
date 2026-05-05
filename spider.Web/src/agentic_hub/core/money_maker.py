@@ -231,8 +231,8 @@ class MoneyMaker:
         messages = [{"role": "system", "content": sys_content}]
 
         if research_context:
-            # Only include last 500 chars of research
-            messages.append({"role": "system", "content": f"Intel: {research_context[-500:]}"})
+            # Keep intel compact, but include enough for multiple always-on spiders.
+            messages.append({"role": "system", "content": f"Intel: {research_context[-2000:]}"})
 
         if conversation_history:
             messages.extend(conversation_history[-6:])

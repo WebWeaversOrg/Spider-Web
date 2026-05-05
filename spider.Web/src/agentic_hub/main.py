@@ -2,12 +2,28 @@
 from __future__ import annotations
 
 import logging
-import secrets as _secrets
 import tempfile
 import os
 from contextlib import asynccontextmanager
 
 from pathlib import Path
+
+# Sentry/GlitchTip — must init before FastAPI app is created so middleware sees all requests.
+# Fails open if SENTRY_DSN is unset or unreachable.
+_SENTRY_DSN = os.getenv("SENTRY_DSN", "").strip()
+if _SENTRY_DSN:
+    try:
+        import sentry_sdk
+        sentry_sdk.init(
+            dsn=_SENTRY_DSN,
+            environment=os.getenv("SENTRY_ENVIRONMENT", "local"),
+            release=os.getenv("SENTRY_RELEASE") or None,
+            traces_sample_rate=float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.0")),
+            profiles_sample_rate=float(os.getenv("SENTRY_PROFILES_SAMPLE_RATE", "0.0")),
+            send_default_pii=False,
+        )
+    except Exception:
+        pass
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,6 +37,8 @@ from agentic_hub.api.chat import router as chat_router
 from agentic_hub.api.gamification import router as game_router
 from agentic_hub.api.models import router as models_router
 from agentic_hub.api.traces import router as traces_router
+from agentic_hub.api.mcp_router import mcp_app
+from agentic_hub.core.mcp.sse_server import create_sse_mcp_router
 from agentic_hub.core.ollama_client import get_ollama
 
 logging.basicConfig(
@@ -30,9 +48,9 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # ── Auth Token — printed to console on startup, required for all /api/* ──
-AUTH_TOKEN = _secrets.token_urlsafe(32)
+from agentic_hub.core.auth import AUTH_TOKEN, token_paths
 # Public endpoints that don't require auth
-AUTH_EXEMPT = {"/health", "/", "/favicon.png", "/ws/chat"}
+AUTH_EXEMPT = {"/health", "/", "/favicon.png"}
 
 
 @asynccontextmanager
@@ -44,13 +62,14 @@ async def lifespan(app: FastAPI):
     print(f"  ║  🔑 Auth Token (terminal only — not logged)      ║", flush=True)
     print(f"  ║  {AUTH_TOKEN}  ║", flush=True)
     print(f"  ╚══════════════════════════════════════════════════╝\n", flush=True)
-    # Also write token to a temp file so launchers (and the UI) can display it.
-    # Use OS temp dir (Windows-safe) instead of hardcoding /tmp.
+    # Token persistence is handled by agentic_hub.core.auth (home + temp paths).
+    # Still print the locations to help users find it without searching.
     try:
-        token_path = Path(tempfile.gettempdir()) / ".spider-web-token"
-        token_path.write_text(AUTH_TOKEN)
-        if os.name != "nt":
-            token_path.chmod(0o600)
+        paths = token_paths()
+        print("  Token saved to:", flush=True)
+        for p in paths:
+            print(f"   - {p}", flush=True)
+        print("", flush=True)
     except Exception:
         pass
 
@@ -106,8 +125,11 @@ async def lifespan(app: FastAPI):
     # Start Money Maker's 24/7 research daemon
     try:
         from agentic_hub.core.market_daemon import start_daemon
-        await start_daemon()
-        logger.info("Money Maker research daemon started — 24/7 market intelligence active")
+        daemon_started = await start_daemon()
+        if daemon_started:
+            logger.info("Money Maker research daemon started — 24/7 market intelligence active")
+        else:
+            logger.info("Money Maker daemon running in separate process — API server will read its data")
     except Exception as e:
         logger.warning(f"Market daemon failed to start (non-fatal): {e}")
 
@@ -211,12 +233,30 @@ async def lifespan(app: FastAPI):
     yield
 
     # Cleanup
+    # Release daemon lock if we own it
+    try:
+        from agentic_hub.core.market_daemon import _daemon_lock_fd, _daemon_is_owner
+        if _daemon_is_owner and _daemon_lock_fd is not None:
+            import os as _os
+            _os.close(_daemon_lock_fd)
+            logger.info("Market daemon lock released")
+    except Exception:
+        pass
+
     # Disconnect MCP servers
     try:
         from agentic_hub.core.mcp.client import get_mcp_client
         await get_mcp_client().disconnect_all()
     except Exception:
         pass
+
+    # Shutdown Hermes bridge (kills ACP subprocess) — only if it was started
+    try:
+        from agentic_hub.core.hermes import _bridge
+        if _bridge is not None:
+            await _bridge.shutdown()
+    except Exception:
+        logger.warning("Hermes bridge shutdown failed", exc_info=True)
 
     # Log shutdown event to Redis
     try:
@@ -268,7 +308,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
         path = request.url.path
 
         # Skip auth for exempt paths (health, static, websocket)
-        if path in AUTH_EXEMPT or not path.startswith("/api/"):
+        if path in AUTH_EXEMPT or (not path.startswith("/api/") and not path.startswith("/mcp")):
             return await call_next(request)
 
         # Allow token via header or query param (SSE needs query param)
@@ -325,6 +365,12 @@ app.include_router(agents_router)
 app.include_router(models_router)
 app.include_router(game_router)
 app.include_router(traces_router)
+
+# Mount SSE MCP router
+app.include_router(create_sse_mcp_router())
+
+# Mount MCP HTTP endpoint for tool access via Claude Code plugin
+app.mount("/mcp", mcp_app)
 
 # ── Live spider activity (bridges TUI ↔ Dashboard) ─────────────────
 
@@ -943,7 +989,14 @@ STATIC_DIR = Path(__file__).parent / "static"
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "spider-web"}
+    from agentic_hub.core.market_daemon import is_daemon_running, get_daemon_owner_pid
+    daemon_running = is_daemon_running()
+    return {
+        "status": "ok",
+        "service": "spider-web",
+        "daemon_running": daemon_running,
+        "daemon_pid": get_daemon_owner_pid() if daemon_running else None,
+    }
 
 
 # Serve index.html at root — dashboard accessible at http://localhost:8420/
@@ -952,7 +1005,11 @@ async def serve_index():
     """Serve the spider.Web dashboard."""
     index = STATIC_DIR / "index.html"
     if index.exists():
-        return FileResponse(str(index), media_type="text/html")
+        return FileResponse(
+            str(index),
+            media_type="text/html",
+            headers={"Cache-Control": "no-store"},
+        )
     return {"status": "error", "message": "Dashboard not found. Place index.html in src/agentic_hub/static/"}
 
 

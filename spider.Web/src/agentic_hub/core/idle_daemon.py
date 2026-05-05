@@ -19,6 +19,8 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+from agentic_hub.core.fs_safety import atomic_write
+
 logger = logging.getLogger(__name__)
 
 DATA_DIR = Path(__file__).parent.parent.parent.parent / "data"
@@ -67,7 +69,7 @@ def _save_research(spider: str, data: dict):
     data["timestamp"] = datetime.now().isoformat()
     data["spider"] = spider
     filepath = RESEARCH_DIR / f"{spider}_latest.json"
-    filepath.write_text(json.dumps(data, indent=2, default=str))
+    atomic_write(filepath, json.dumps(data, indent=2, default=str))
 
     # Rolling log
     log_file = RESEARCH_DIR / f"{spider}_log.jsonl"
@@ -77,7 +79,7 @@ def _save_research(spider: str, data: dict):
     try:
         lines = log_file.read_text().strip().split("\n")
         if len(lines) > 100:
-            log_file.write_text("\n".join(lines[-100:]) + "\n")
+            atomic_write(log_file, "\n".join(lines[-100:]) + "\n")
     except Exception:
         pass
 
@@ -187,6 +189,9 @@ async def _scholar_research():
 async def _automator_research():
     """Automator's idle work: system health monitoring."""
     import subprocess
+    import platform
+    import shutil as _shutil
+    from pathlib import Path as _Path
 
     while True:
         if not _is_idle:
@@ -196,25 +201,50 @@ async def _automator_research():
         try:
             checks = {}
 
-            # Disk space — no shell
-            try:
-                result = subprocess.run(
-                    ["df", "-h", "/", "/home", "--output=pcent,avail"],
-                    capture_output=True, text=True, timeout=5
-                )
-                lines = result.stdout.strip().split("\n")
-                checks["disk"] = "\n".join(lines[1:]) if len(lines) > 1 else result.stdout.strip()
-            except Exception:
-                pass
+            sysname = platform.system().lower()
 
-            # Memory — no shell
+            # Disk space — Python first, OS commands as fallback
             try:
-                result = subprocess.run(
-                    ["free", "-h"],
-                    capture_output=True, text=True, timeout=5
-                )
-                lines = result.stdout.strip().split("\n")
-                checks["memory"] = "\n".join(lines[:2])
+                usage = _shutil.disk_usage(str(_Path.home()))
+                checks["disk"] = f"home: {usage.free/1e9:.1f} GB free / {usage.total/1e9:.1f} GB"
+            except Exception:
+                if "windows" not in sysname:
+                    try:
+                        result = subprocess.run(
+                            ["df", "-h", "/", str(_Path.home()), "--output=pcent,avail"],
+                            capture_output=True, text=True, timeout=5
+                        )
+                        lines = result.stdout.strip().split("\n")
+                        checks["disk"] = "\n".join(lines[1:]) if len(lines) > 1 else result.stdout.strip()
+                    except Exception:
+                        pass
+
+            # Memory — cross-platform best-effort (no extra deps)
+            try:
+                if "windows" in sysname:
+                    import ctypes
+                    class _MEM(ctypes.Structure):
+                        _fields_ = [
+                            ("dwLength", ctypes.c_uint32),
+                            ("dwMemoryLoad", ctypes.c_uint32),
+                            ("ullTotalPhys", ctypes.c_uint64),
+                            ("ullAvailPhys", ctypes.c_uint64),
+                            ("ullTotalPageFile", ctypes.c_uint64),
+                            ("ullAvailPageFile", ctypes.c_uint64),
+                            ("ullTotalVirtual", ctypes.c_uint64),
+                            ("ullAvailVirtual", ctypes.c_uint64),
+                            ("ullAvailExtendedVirtual", ctypes.c_uint64),
+                        ]
+                    m = _MEM()
+                    m.dwLength = ctypes.sizeof(_MEM)
+                    if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
+                        checks["memory"] = f"RAM: {m.ullAvailPhys/1e9:.1f} GB free / {m.ullTotalPhys/1e9:.1f} GB"
+                else:
+                    # Linux/macOS: try `free` if present, otherwise skip
+                    if _shutil.which("free"):
+                        result = subprocess.run(["free", "-h"], capture_output=True, text=True, timeout=5)
+                        lines = result.stdout.strip().split("\n")
+                        checks["memory"] = "\n".join(lines[:2])
             except Exception:
                 pass
 

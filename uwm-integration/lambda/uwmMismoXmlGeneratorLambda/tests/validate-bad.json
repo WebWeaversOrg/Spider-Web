@@ -1,0 +1,12 @@
+{
+  "headers": {
+    "correlationid": "mismo-stage-validate-002"
+  },
+  "requestContext": {
+    "http": {
+      "method": "POST",
+      "path": "/mismo"
+    }
+  },
+  "body": "{\"action\":\"validate\",\"payload\":{\"FirstName\":\"John\",\"LoanPurpose__c\":\"Refi\",\"CreditScore__c\":920,\"EstimatedClosingDate__c\":\"2020-01-01\"}}"
+}

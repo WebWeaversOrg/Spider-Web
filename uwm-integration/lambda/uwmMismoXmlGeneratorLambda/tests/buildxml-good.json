@@ -1,0 +1,12 @@
+{
+  "headers": {
+    "correlationid": "mismo-stage-buildxml-001"
+  },
+  "requestContext": {
+    "http": {
+      "method": "POST",
+      "path": "/mismo"
+    }
+  },
+  "body": "{\"action\":\"buildxml\",\"payload\":{\"FirstName\":\"John\",\"LastName\":\"Homeowner\",\"SSN__c\":\"123-45-6789\",\"LoanPurpose__c\":\"Purchase\",\"CreditScore__c\":720,\"EstimatedClosingDate__c\":\"2099-12-31\",\"PropertyStreet__c\":\"123 Main St\",\"PropertyCity__c\":\"Pontiac\",\"PropertyState__c\":\"MI\",\"PropertyPostalCode__c\":\"48341\"}}"
+}

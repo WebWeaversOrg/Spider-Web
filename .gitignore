@@ -1,64 +1,51 @@
 # Ignore everything by default
 *
 
-# Allow Git to see directories
+# Allow Git to see directories (needed for traversing into whitelisted folders)
 !*/
 
-# Whitelist only the project directories you actually want
-!uwm-stub/
-!hello/
-!hello_api/
-!hello_cross/
+# Whitelist specific directories and their contents
+# Project files you actually want to track
 !project/
+!project/**/
 !test/
+!test/**/
 !spider.Web/
-!spider.Web/**
-!salesforce-backup/
-!salesforce-backup/README.md
-!salesforce-backup/sfdx-project.json
-!salesforce-backup/package.json
-!salesforce-backup/package-lock.json
-!salesforce-backup/eslint.config.js
-!salesforce-backup/jest.config.js
-!salesforce-backup/destructivePackage.xml
-!salesforce-backup/destructiveChanges.xml
-!salesforce-backup/config/
-!salesforce-backup/config/**
-!salesforce-backup/manifest/
-!salesforce-backup/manifest/**
-!salesforce-backup/scripts/
-!salesforce-backup/scripts/**
-!salesforce-backup/force-app/
-!salesforce-backup/force-app/main/
-!salesforce-backup/force-app/main/default/
-!salesforce-backup/force-app/main/default/lwc/
-!salesforce-backup/force-app/main/default/lwc/loanTeamManager/**
-!salesforce-backup/force-app/main/default/lwc/submitToUwmButton/**
-!salesforce-backup/force-app/main/default/classes/
-!salesforce-backup/force-app/main/default/classes/OpportunityTriggerHandler.cls
-!salesforce-backup/force-app/main/default/classes/OpportunityTriggerHandler.cls-meta.xml
-!salesforce-backup/force-app/main/default/classes/LeadTriggerHandler.cls
-!salesforce-backup/force-app/main/default/classes/LeadTriggerHandler.cls-meta.xml
-!salesforce-backup/force-app/main/default/triggers/
-!salesforce-backup/force-app/main/default/triggers/OpportunityTrigger.trigger
-!salesforce-backup/force-app/main/default/triggers/OpportunityTrigger.trigger-meta.xml
-!salesforce-backup/force-app/main/default/triggers/LeadTrigger.trigger
-!salesforce-backup/force-app/main/default/triggers/LeadTrigger.trigger-meta.xml
-!salesforce-backup/force-app/main/default/objects/
-!salesforce-backup/force-app/main/default/objects/Opportunity/
-!salesforce-backup/force-app/main/default/objects/Opportunity/validationRules/
-!salesforce-backup/force-app/main/default/objects/Opportunity/validationRules/Sales_Director_Required.validationRule-meta.xml
-!salesforce-backup/force-app/main/default/objects/Opportunity/validationRules/Sales_Director_Edit_Restricted.validationRule-meta.xml
-!salesforce-backup/force-app/main/default/objects/Lead/
-!salesforce-backup/force-app/main/default/objects/Lead/validationRules/
-!salesforce-backup/force-app/main/default/objects/Lead/validationRules/Sales_Director_Edit_Restricted.validationRule-meta.xml
+!spider.Web/**/
+!uwm-integration/lambda/
+!uwm-integration/lambda/**
+!uwm-integration/scripts/
+!uwm-integration/scripts/**
 
-# Whitelist specific files if needed
-!app32.exe
-!app64.exe
-!hello.exe
+# Additionally whitelist specific root files if needed
+!.gemini/
+!.claude/
+!.claude/commands/
+!.claude/agents/
+# Ignore data artifacts (rag.db is large and dynamic)
 spider.Web/data/rag.db
 spider.Web/data/rag.db-journal
-spider.Web/desktop/target/
-spider.Web/docs/anthropic/cookbook/
-spider.Web/docs/anthropic/sdk-python/
+!spider.Web/desktop/target/
+!spider.Web/docs/anthropic/cookbook/
+!spider.Web/docs/anthropic/sdk-python/
+!spider.Web/docs/workspace-recovery-runbook.md
+.aider*
+
+# Build artifacts and dependencies
+**/node_modules/
+**/dist/
+**/build/
+**/.pytest_cache/
+**/.venv/
+**/.ruff_cache/
+**/.mypy_cache/
+**/__pycache__/
+
+# Logs and secrets
+*.log
+.env
+.env.*
+!.env.example
+uwm-integration/src/functions/nexa-hub-api/node_modules/
+.gitnexus
+uwm-integration/lambda/loan-import/node_modules/

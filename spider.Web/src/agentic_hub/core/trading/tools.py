@@ -45,7 +45,6 @@ class TradeTool(BaseTool):
         ]
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        import asyncio
         from agentic_hub.core.trading.risk import TradeRequest
         from agentic_hub.core.trading.executor import get_executor
 
@@ -125,7 +124,9 @@ class TradeTool(BaseTool):
                             total += sum(b.get("current", 0) for b in balances)
         except Exception:
             pass
-        return total or 10000.0  # Default $10K if no accounts connected
+        if total == 0.0:
+            logger.warning("Portfolio value is $0 — no accounts connected or all lookups failed")
+        return total  # Return actual value; callers must handle $0
 
 
 class QuoteTool(BaseTool):
@@ -165,24 +166,21 @@ class QuoteTool(BaseTool):
                         )
             except Exception:
                 pass
-            # Fallback to CoinGecko
-            try:
-                import httpx
-                gecko_ids = {"BTC": "bitcoin", "ETH": "ethereum", "SOL": "solana",
-                            "DOGE": "dogecoin", "ADA": "cardano", "XRP": "ripple"}
-                gid = gecko_ids.get(ticker, ticker.lower())
-                async with httpx.AsyncClient() as client:
-                    r = await client.get(f"https://api.coingecko.com/api/v3/simple/price?ids={gid}&vs_currencies=usd&include_24hr_change=true")
-                    data = r.json()
-                    if gid in data:
-                        price = data[gid]["usd"]
-                        change = data[gid].get("usd_24h_change", 0)
-                        return ToolResult(
-                            output=f"{ticker}: ${price:,.2f} ({change:+.2f}% 24h)",
-                            success=True,
-                        )
-            except Exception as e:
-                return ToolResult(output="", success=False, error=f"Quote failed: {e}")
+            # Fallback via fincept coingecko connector
+            from agentic_hub.core import fincept_client
+            gecko_ids = {"BTC": "bitcoin", "ETH": "ethereum", "SOL": "solana",
+                        "DOGE": "dogecoin", "ADA": "cardano", "XRP": "ripple"}
+            gid = gecko_ids.get(ticker, ticker.lower())
+            data = await fincept_client.crypto_price(gid)
+            if gid in data and isinstance(data[gid], dict):
+                price = data[gid]["usd"]
+                change = data[gid].get("usd_24h_change", 0)
+                return ToolResult(
+                    output=f"{ticker}: ${price:,.2f} ({change:+.2f}% 24h)",
+                    success=True,
+                )
+            return ToolResult(output="", success=False,
+                              error=f"Quote failed: {data.get('error', 'no data')}")
 
         # Stock quote via Webull or Yahoo
         try:
@@ -201,29 +199,19 @@ class QuoteTool(BaseTool):
         except Exception:
             pass
 
-        # Yahoo Finance fallback
-        try:
-            import httpx
-            async with httpx.AsyncClient() as client:
-                r = await client.get(
-                    f"https://query1.finance.yahoo.com/v8/finance/chart/{ticker}?interval=1d&range=1d",
-                    headers={"User-Agent": "spider.Web/2.5"},
-                )
-                data = r.json()
-                meta = data["chart"]["result"][0]["meta"]
-                price = meta["regularMarketPrice"]
-                prev = meta.get("chartPreviousClose", price)
-                change = ((price - prev) / prev * 100) if prev else 0
-                return ToolResult(
-                    output=(
-                        f"{ticker}: ${price:.2f} ({change:+.2f}%)\n"
-                        f"High: ${meta.get('regularMarketDayHigh', 0):.2f} "
-                        f"Low: ${meta.get('regularMarketDayLow', 0):.2f}"
-                    ),
-                    success=True,
-                )
-        except Exception as e:
-            return ToolResult(output="", success=False, error=f"Quote failed for {ticker}: {e}")
+        # Fallback via fincept yfinance connector
+        from agentic_hub.core import fincept_client
+        data = await fincept_client.stock_quote(ticker)
+        if isinstance(data, dict) and "price" in data:
+            return ToolResult(
+                output=(
+                    f"{ticker}: ${data['price']:.2f} ({data.get('change_percent', 0):+.2f}%)\n"
+                    f"High: ${data.get('high', 0):.2f} Low: ${data.get('low', 0):.2f}"
+                ),
+                success=True,
+            )
+        return ToolResult(output="", success=False,
+                          error=f"Quote failed for {ticker}: {data.get('error', 'unknown') if isinstance(data, dict) else 'bad response'}")
 
 
 class PortfolioTool(BaseTool):
@@ -285,16 +273,6 @@ class PortfolioTool(BaseTool):
                         total += a["total_value"]
             except Exception as e:
                 lines.append(f"\n🏦 WEBULL: {e}")
-
-        # Manual accounts from vault
-        try:
-            import json as _json
-            vault_accounts = _json.loads(
-                __import__("builtins").__dict__["__import__"]("os")
-                .environ.get("_vault_accounts", "[]")
-            )
-        except Exception:
-            pass
 
         lines.append(f"\n💰 NET WORTH: ${total:,.2f}" if total > 0 else "\n💰 No accounts connected")
 
@@ -590,3 +568,427 @@ class EarnTool(BaseTool):
             return ToolResult(output="No campaigns completed — may need to log in first", success=True)
 
         return ToolResult(output="", success=False, error="action must be 'run' or 'check'")
+
+
+# ── FinceptTerminal-powered research tools ───────────────────
+
+
+class MacroTool(BaseTool):
+    """Get macroeconomic data: yield curves, mortgage rates, GDP, financial stress."""
+
+    @property
+    def name(self) -> str:
+        return "macro"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Fetch macroeconomic data: yield curve, mortgage rates, financial stress, "
+            "FRED series, Treasury rates, World Bank indicators, IMF data. "
+            "Use for macro analysis, rate environment, and economic context."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("indicator", "string",
+                          "What to fetch: yield_curve, mortgage_rates, financial_stress, "
+                          "treasury_rates, exchange_rates, fred_series, world_bank, imf",
+                          required=True),
+            ToolParameter("series_id", "string",
+                          "FRED series ID (e.g. GDP, UNRATE, CPIAUCSL) — required for fred_series"),
+            ToolParameter("country", "string", "Country code (default: US) — for world_bank/imf"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        from agentic_hub.core import fincept_client
+
+        indicator = kwargs.get("indicator", "").lower()
+        dispatch = {
+            "yield_curve": lambda: fincept_client.fred_yield_curve(),
+            "mortgage_rates": lambda: fincept_client.fred_mortgage_rates(),
+            "financial_stress": lambda: fincept_client.fred_financial_stress(),
+            "treasury_rates": lambda: fincept_client.treasury_interest_rates(),
+            "exchange_rates": lambda: fincept_client.treasury_exchange_rates(),
+        }
+
+        if indicator in dispatch:
+            data = await dispatch[indicator]()
+        elif indicator == "fred_series":
+            series_id = kwargs.get("series_id", "")
+            if not series_id:
+                return ToolResult(output="", success=False, error="series_id required for fred_series")
+            data = await fincept_client.fred_series(series_id)
+        elif indicator == "world_bank":
+            sid = kwargs.get("series_id", "NY.GDP.MKTP.CD")
+            country = kwargs.get("country", "US")
+            data = await fincept_client.world_bank_indicator(sid, country)
+        elif indicator == "imf":
+            sid = kwargs.get("series_id", "IFS")
+            country = kwargs.get("country", "US")
+            data = await fincept_client.imf_data(sid, country)
+        else:
+            return ToolResult(output="", success=False,
+                              error=f"Unknown indicator: {indicator}. Use: yield_curve, mortgage_rates, "
+                                    "financial_stress, treasury_rates, exchange_rates, fred_series, world_bank, imf")
+
+        if isinstance(data, dict) and "error" in data:
+            return ToolResult(output="", success=False, error=data["error"])
+
+        return ToolResult(
+            output=f"MACRO: {indicator}\n{json.dumps(data, indent=2)[:4000]}",
+            success=True,
+        )
+
+
+class EDGARTool(BaseTool):
+    """Deep-dive SEC EDGAR analysis: 10-K sections, financials, insider trades, 13F."""
+
+    @property
+    def name(self) -> str:
+        return "edgar"
+
+    @property
+    def description(self) -> str:
+        return (
+            "SEC EDGAR deep analysis. Extract 10-K sections (business, risk factors), "
+            "XBRL financial statements, insider transactions, and institutional 13F holdings. "
+            "Use for fundamental analysis and due diligence."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("action", "string",
+                          "Action: 10k_sections, financials, insider_trades, 13f_holdings",
+                          required=True),
+            ToolParameter("ticker", "string", "Stock ticker (e.g. AAPL, MSFT)", required=True),
+            ToolParameter("sections", "string",
+                          "Comma-separated 10-K sections: business, risk_factors, mda, financials"),
+            ToolParameter("statement", "string",
+                          "Financial statement type: income, balance, cashflow (default: income)"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        from agentic_hub.core import fincept_client
+
+        action = kwargs.get("action", "").lower()
+        ticker = kwargs.get("ticker", "").upper()
+        if not ticker:
+            return ToolResult(output="", success=False, error="ticker required")
+
+        if action == "10k_sections":
+            sections = kwargs.get("sections", "business,risk_factors")
+            data = await fincept_client.edgar_10k_sections(ticker, sections)
+        elif action == "financials":
+            statement = kwargs.get("statement", "income")
+            data = await fincept_client.edgar_financials(ticker, statement)
+        elif action == "insider_trades":
+            data = await fincept_client.edgar_insider_transactions(ticker)
+        elif action == "13f_holdings":
+            data = await fincept_client.edgar_13f_holdings(ticker)
+        else:
+            return ToolResult(output="", success=False,
+                              error=f"Unknown action: {action}. Use: 10k_sections, financials, insider_trades, 13f_holdings")
+
+        if isinstance(data, dict) and "error" in data:
+            return ToolResult(output="", success=False, error=data["error"])
+
+        return ToolResult(
+            output=f"EDGAR {action} — {ticker}\n{json.dumps(data, indent=2)[:4000]}",
+            success=True,
+        )
+
+
+class TechnicalAnalysisTool(BaseTool):
+    """Compute technical indicators: RSI, MACD, Bollinger, moving averages, etc."""
+
+    @property
+    def name(self) -> str:
+        return "technicals"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Compute technical indicators for a stock/crypto. Available: "
+            "rsi, macd, sma_20, sma_50, sma_200, ema_12, ema_26, bollinger, "
+            "atr, obv, stochastic, williams_r, adx, cci, mfi. "
+            "Use for timing entries/exits and trend analysis."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("ticker", "string", "Ticker symbol (e.g. AAPL, BTC-USD)", required=True),
+            ToolParameter("indicators", "string",
+                          "Comma-separated indicators (default: rsi,macd,sma_20,bollinger)"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        from agentic_hub.core import fincept_client
+
+        ticker = kwargs.get("ticker", "").upper()
+        if not ticker:
+            return ToolResult(output="", success=False, error="ticker required")
+
+        indicators = kwargs.get("indicators", "rsi,macd,sma_20,bollinger")
+        data = await fincept_client.technical_indicators(ticker, indicators)
+
+        if isinstance(data, dict) and "error" in data:
+            return ToolResult(output="", success=False, error=data["error"])
+
+        lines = [f"TECHNICALS — {ticker}"]
+        if isinstance(data, dict):
+            for k, v in data.items():
+                if k == "error":
+                    continue
+                if isinstance(v, dict):
+                    lines.append(f"  {k}: {json.dumps(v)}")
+                else:
+                    lines.append(f"  {k}: {v}")
+        return ToolResult(output="\n".join(lines), success=True)
+
+
+class RealEstateTool(BaseTool):
+    """Real estate market data: Zillow home values, rentals, HUD fair market rent."""
+
+    @property
+    def name(self) -> str:
+        return "real_estate"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Real estate market data. Zillow home values, rental indices, "
+            "and HUD Fair Market Rent. Use for housing market analysis "
+            "and real estate investment research."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("action", "string",
+                          "Action: home_values, rental, hud_rent", required=True),
+            ToolParameter("region", "string",
+                          "Region name (e.g. 'New York', 'Los Angeles')", required=True),
+            ToolParameter("region_type", "string",
+                          "Region type: metro, state, city, zip (default: metro)"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        from agentic_hub.core import fincept_client
+
+        action = kwargs.get("action", "").lower()
+        region = kwargs.get("region", "")
+        region_type = kwargs.get("region_type", "metro")
+
+        if not region:
+            return ToolResult(output="", success=False, error="region required")
+
+        if action == "home_values":
+            data = await fincept_client.zillow_home_values(region, region_type)
+        elif action == "rental":
+            data = await fincept_client.zillow_rental(region, region_type)
+        elif action == "hud_rent":
+            data = await fincept_client.hud_fair_market_rent(region)
+        else:
+            return ToolResult(output="", success=False,
+                              error=f"Unknown action: {action}. Use: home_values, rental, hud_rent")
+
+        if isinstance(data, dict) and "error" in data:
+            return ToolResult(output="", success=False, error=data["error"])
+
+        return ToolResult(
+            output=f"REAL ESTATE {action} — {region}\n{json.dumps(data, indent=2)[:4000]}",
+            success=True,
+        )
+
+
+# ── Prediction Markets & DeFi ────────────────────────────────
+
+
+class PolymarketTool(BaseTool):
+    """Search and analyze Polymarket prediction markets."""
+
+    @property
+    def name(self) -> str:
+        return "polymarket"
+
+    @property
+    def description(self) -> str:
+        return (
+            "Search Polymarket prediction markets, get prices, and find mispriced contracts. "
+            "Actions: search, top_markets, get_prices, place_order (requires wallet)."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("action", "string",
+                          "Action: search, top_markets, get_prices, place_order",
+                          required=True),
+            ToolParameter("query", "string", "Search query (for search action)"),
+            ToolParameter("token_id", "string", "Token ID (for get_prices/place_order)"),
+            ToolParameter("side", "string", "BUY or SELL (for place_order)"),
+            ToolParameter("size", "number", "Amount in USDC (for place_order)"),
+            ToolParameter("price", "number", "Price 0.01-0.99 (for place_order)"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        from agentic_hub.core.polymarket_client import get_polymarket
+
+        action = kwargs.get("action", "").lower()
+        pm = get_polymarket()
+
+        if action == "top_markets":
+            markets = await pm.list_markets(limit=20)
+            if isinstance(markets, list) and markets and "error" not in markets[0]:
+                lines = ["TOP POLYMARKET MARKETS (by volume)"]
+                for m in markets[:15]:
+                    q = m.get("question", m.get("title", "?"))
+                    vol = m.get("volume", m.get("volumeNum", 0))
+                    lines.append(f"  {q[:80]} — Vol: ${vol:,.0f}")
+                return ToolResult(output="\n".join(lines), success=True)
+            return ToolResult(output="", success=False,
+                              error=markets[0].get("error", "unknown") if markets else "empty")
+
+        elif action == "search":
+            query = kwargs.get("query", "")
+            if not query:
+                return ToolResult(output="", success=False, error="query required for search")
+            markets = await pm.search_markets(query)
+            if isinstance(markets, list) and markets and "error" not in markets[0]:
+                lines = [f"POLYMARKET SEARCH: {query}"]
+                for m in markets[:10]:
+                    q = m.get("question", m.get("title", "?"))
+                    lines.append(f"  {q[:80]}")
+                    for t in m.get("tokens", [])[:2]:
+                        lines.append(f"    {t.get('outcome','?')}: {t.get('price','?')}")
+                return ToolResult(output="\n".join(lines), success=True)
+            return ToolResult(output="", success=False, error="no results")
+
+        elif action == "get_prices":
+            token_id = kwargs.get("token_id", "")
+            if not token_id:
+                return ToolResult(output="", success=False, error="token_id required")
+            data = await pm.get_midpoint(token_id)
+            if "error" in data:
+                return ToolResult(output="", success=False, error=data["error"])
+            return ToolResult(output=f"Midpoint: {json.dumps(data)}", success=True)
+
+        elif action == "place_order":
+            order = {
+                "token_id": kwargs.get("token_id", ""),
+                "side": kwargs.get("side", "BUY"),
+                "size": kwargs.get("size", 0),
+                "price": kwargs.get("price", 0),
+            }
+            result = await pm.place_order(order)
+            if "error" in result:
+                return ToolResult(output="", success=False, error=result["error"])
+            return ToolResult(output=f"Order placed: {json.dumps(result)}", success=True)
+
+        return ToolResult(output="", success=False,
+                          error=f"Unknown action: {action}")
+
+
+class DeFiYieldTool(BaseTool):
+    """Find top DeFi yields and get swap quotes on Solana/EVM."""
+
+    @property
+    def name(self) -> str:
+        return "defi"
+
+    @property
+    def description(self) -> str:
+        return (
+            "DeFi operations: find top yields (DeFiLlama), get swap quotes (Jupiter/Solana), "
+            "check protocol TVL. Actions: top_yields, swap_quote, protocol_tvl."
+        )
+
+    @property
+    def parameters(self) -> list[ToolParameter]:
+        return [
+            ToolParameter("action", "string",
+                          "Action: top_yields, swap_quote, protocol_tvl",
+                          required=True),
+            ToolParameter("chain", "string", "Filter by chain (e.g. Ethereum, Solana, Arbitrum)"),
+            ToolParameter("stablecoin", "string", "Filter stablecoin pools only: true/false"),
+            ToolParameter("input_token", "string", "Input token for swap (SOL, USDC)"),
+            ToolParameter("output_token", "string", "Output token for swap"),
+            ToolParameter("amount", "number", "Amount to swap (in token units)"),
+            ToolParameter("protocol", "string", "Protocol name for TVL lookup"),
+        ]
+
+    async def execute(self, **kwargs: Any) -> ToolResult:
+        from agentic_hub.core.jupiter_client import get_jupiter
+
+        action = kwargs.get("action", "").lower()
+        jup = get_jupiter()
+
+        if action == "top_yields":
+            chain = kwargs.get("chain", "")
+            stablecoin = kwargs.get("stablecoin", "").lower() == "true"
+            pools = await jup.get_top_yields(chain=chain, stablecoin=stablecoin, limit=15)
+            if isinstance(pools, list) and pools and "error" not in pools[0]:
+                lines = [f"TOP DEFI YIELDS{' (' + chain + ')' if chain else ''}"]
+                for p in pools:
+                    lines.append(
+                        f"  {p['project']}/{p['symbol']} on {p['chain']} — "
+                        f"APY: {p['apy']:.1f}% | TVL: ${p['tvl']:,.0f}"
+                        f"{' [STABLE]' if p.get('stablecoin') else ''}"
+                    )
+                return ToolResult(output="\n".join(lines), success=True)
+            return ToolResult(output="", success=False,
+                              error=pools[0].get("error", "no yields") if pools else "empty")
+
+        elif action == "swap_quote":
+            input_token = kwargs.get("input_token", "SOL").upper()
+            output_token = kwargs.get("output_token", "USDC").upper()
+            amount = float(kwargs.get("amount", 0))
+            if amount <= 0:
+                return ToolResult(output="", success=False, error="amount must be positive")
+
+            # Map common names to mints
+            mint_map = {"SOL": jup.SOL, "USDC": jup.USDC, "USDT": jup.USDT}
+            in_mint = mint_map.get(input_token, input_token)
+            out_mint = mint_map.get(output_token, output_token)
+
+            # Convert to lamports (SOL has 9 decimals, USDC has 6)
+            decimals = 9 if input_token == "SOL" else 6
+            lamports = int(amount * (10 ** decimals))
+
+            quote = await jup.get_quote(in_mint, out_mint, lamports)
+            if "error" in quote:
+                return ToolResult(output="", success=False, error=quote["error"])
+
+            out_amount = int(quote.get("outAmount", 0))
+            out_decimals = 9 if output_token == "SOL" else 6
+            human_amount = out_amount / (10 ** out_decimals)
+            price_impact = quote.get("priceImpactPct", "?")
+
+            return ToolResult(
+                output=(
+                    f"SWAP QUOTE: {amount} {input_token} → {human_amount:.4f} {output_token}\n"
+                    f"Price impact: {price_impact}%\n"
+                    f"Route: {quote.get('routePlan', [{}])[0].get('swapInfo', {}).get('label', '?') if quote.get('routePlan') else 'direct'}"
+                ),
+                success=True,
+            )
+
+        elif action == "protocol_tvl":
+            protocol = kwargs.get("protocol", "")
+            if not protocol:
+                return ToolResult(output="", success=False, error="protocol name required")
+            data = await jup.get_protocol_tvl(protocol)
+            if "error" in data:
+                return ToolResult(output="", success=False, error=data["error"])
+            tvl = data.get("tvl", [])
+            current = tvl[-1] if tvl else {}
+            return ToolResult(
+                output=f"{protocol} TVL: ${current.get('totalLiquidityUSD', 0):,.0f}",
+                success=True,
+            )
+
+        return ToolResult(output="", success=False,
+                          error=f"Unknown action: {action}")

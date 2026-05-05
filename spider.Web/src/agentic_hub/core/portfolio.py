@@ -12,6 +12,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from agentic_hub.core.fs_safety import atomic_write
+
 logger = logging.getLogger(__name__)
 
 DATA_DIR = Path(__file__).parent.parent.parent.parent / "data"
@@ -54,9 +56,8 @@ def load_portfolio() -> dict:
 
 def save_portfolio(portfolio: dict):
     """Save portfolio to disk."""
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
     portfolio["stats"]["last_updated"] = datetime.now().isoformat()
-    PORTFOLIO_FILE.write_text(json.dumps(portfolio, indent=2, default=str))
+    atomic_write(PORTFOLIO_FILE, json.dumps(portfolio, indent=2, default=str))
 
 
 def log_trade(

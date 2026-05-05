@@ -322,7 +322,11 @@ nav::after{content:'';position:absolute;bottom:-1px;left:0;width:100%;height:2px
 .conv-item{padding:0.35rem 0.5rem;border-radius:3px;cursor:pointer;font-size:0.6rem;color:var(--dim);border:1px solid transparent;transition:all 0.2s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .conv-item:hover{background:rgba(196,30,58,0.05);border-color:var(--border);color:var(--bone)}
 .conv-item.active{background:var(--red-dim);border-color:rgba(196,30,58,0.2);color:var(--bone)}
+.conv-item{position:relative}
 .conv-item .ci-time{font-size:0.45rem;color:var(--dim2);margin-left:0.3rem}
+.ci-del{display:none;position:absolute;right:4px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--dim);cursor:pointer;font-size:0.7rem;padding:0 4px}
+.conv-item:hover .ci-del{display:block}
+.ci-del:hover{color:var(--red)}
 .hud-badge{font-size:0.6rem;padding:0.25rem 0.5rem;background:var(--red-dim);border:1px solid rgba(196,30,58,0.25);border-radius:3px;display:flex;align-items:center;gap:0.25rem;animation:badgePop 0.5s ease}
 @keyframes badgePop{0%{transform:scale(0.5);opacity:0}100%{transform:scale(1);opacity:1}}
 /* XP flash animation on earn */
@@ -1304,16 +1308,28 @@ body.mm-mode .mm-exit{display:block}
 <script>
 const A='';let sid=null;
 
-// ── Auth Token ──────────────────────────────────────────
-let _authToken=localStorage.getItem('spider_auth_token')||'';
-function authHeaders(){return _authToken?{'Authorization':'Bearer '+_authToken}:{}}
-function authFetch(url,opts={}){
-    opts.headers={...(opts.headers||{}),...authHeaders()};
-    return fetch(url,opts).then(r=>{
-        if(r.status===401){_authToken='';localStorage.removeItem('spider_auth_token');showAuthPrompt();throw new Error('Unauthorized')}
-        return r;
-    });
-}
+	// ── Auth Token ──────────────────────────────────────────
+	let _authToken=localStorage.getItem('spider_auth_token')||'';
+	function authHeaders(){return _authToken?{'Authorization':'Bearer '+_authToken}:{}}
+	function _urlWithToken(url){
+	    if(!_authToken) return url;
+	    try{
+	        const u=new URL(url, window.location.href);
+	        if(u.pathname.startsWith('/api/')){
+	            if(!u.searchParams.get('token')) u.searchParams.set('token', _authToken);
+	            return u.toString();
+	        }
+	    }catch(e){}
+	    return url;
+	}
+	function authFetch(url,opts={}){
+	    url=_urlWithToken(url);
+	    opts.headers={...(opts.headers||{}),...authHeaders()};
+	    return fetch(url,opts).then(r=>{
+	        if(r.status===401){_authToken='';localStorage.removeItem('spider_auth_token');showAuthPrompt();throw new Error('Unauthorized')}
+	        return r;
+	    });
+	}
 function showAuthPrompt(){
     let ov=document.getElementById('auth-overlay');
     if(ov){ov.style.display='flex';return}
@@ -3206,19 +3222,18 @@ function saveChat(){
     const msgs=document.getElementById('chat-msgs');
     const html=msgs.innerHTML;
     if(!activeConvo){
-        // Create new conversation entry
         activeConvo='c_'+Date.now();
-        // Auto-title from first user message
         const firstMsg=msgs.querySelector('.msg.user .msg-body');
         const title=firstMsg?firstMsg.textContent.slice(0,40):'New conversation';
         convos.unshift({id:activeConvo, title, time:Date.now(), sid:sid});
     }
-    // Update existing convo
     const c=convos.find(x=>x.id===activeConvo);
     if(c){c.sid=sid;c.time=Date.now()}
     localStorage.setItem('sw-convo-'+activeConvo, html);
     localStorage.setItem('sw-convos', JSON.stringify(convos));
     localStorage.setItem('sw-active-convo', activeConvo);
+    // Sync title to server
+    if(c&&c.sid){authFetch(`${A}/api/conversations/${c.sid}/title`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:c.title})}).catch(()=>{})}
     renderConvoList();
 }
 
@@ -3241,12 +3256,21 @@ function switchConvo(id){
     }
     activeConvo=id;
     localStorage.setItem('sw-active-convo', id);
-    const html=localStorage.getItem('sw-convo-'+id);
-    if(html&&el) el.innerHTML=html;
     const c=convos.find(x=>x.id===id);
     sid=c?.sid||null;
+    // Try server messages, fall back to localStorage cache
+    const _loadLocal=()=>{const h=localStorage.getItem('sw-convo-'+id);if(h&&el)el.innerHTML=h;scr()};
+    if(sid){
+        authFetch(`${A}/api/conversations/${sid}/messages`).then(r=>r.json()).then(data=>{
+            if(data.messages&&data.messages.length&&el){
+                while(el.firstChild)el.removeChild(el.firstChild);
+                data.messages.forEach(m=>{addM(m.role,fmt(m.content))});
+                scr();return;
+            }
+            _loadLocal();
+        }).catch(()=>{_loadLocal()});
+    }else{_loadLocal()}
     renderConvoList();
-    scr();
 }
 
 function newConvo(){
@@ -3264,9 +3288,12 @@ function newChat(){newConvo()}
 
 function deleteConvo(id,e){
     e.stopPropagation();
+    const c=convos.find(x=>x.id===id);
     convos=convos.filter(x=>x.id!==id);
     localStorage.removeItem('sw-convo-'+id);
     localStorage.setItem('sw-convos',JSON.stringify(convos));
+    // Delete from server too
+    if(c&&c.sid){authFetch(`${A}/api/chat/${c.sid}`,{method:'DELETE'}).catch(()=>{})}
     if(activeConvo===id){activeConvo=null;newConvo()}
     renderConvoList();
 }
@@ -3274,13 +3301,31 @@ function deleteConvo(id,e){
 function renderConvoList(){
     const list=document.getElementById('convo-list');
     if(!list)return;
-    list.innerHTML=convos.slice(0,20).map(c=>{
-        const active=c.id===activeConvo?'active':'';
-        const ago=timeAgo(c.time);
-        return `<div class="conv-item ${active}" onclick="switchConvo('${c.id}')" title="${c.title}">
-            ${c.title}<span class="ci-time">${ago}</span>
-        </div>`;
-    }).join('')||'<div style="font-size:0.55rem;color:var(--dim2);padding:0.5rem">No conversations yet</div>';
+    const _renderItems=()=>{
+        list.textContent='';
+        if(!convos.length){const d=document.createElement('div');d.style.cssText='font-size:0.55rem;color:var(--dim2);padding:0.5rem';d.textContent='No conversations yet';list.appendChild(d);return}
+        convos.slice(0,30).forEach(c=>{
+            const d=document.createElement('div');d.className='conv-item'+(c.id===activeConvo?' active':'');
+            d.title=c.title;d.onclick=()=>switchConvo(c.id);
+            d.textContent=c.title;
+            const t=document.createElement('span');t.className='ci-time';t.textContent=timeAgo(c.time);d.appendChild(t);
+            const x=document.createElement('button');x.className='ci-del';x.textContent='\u00d7';x.onclick=(e)=>deleteConvo(c.id,e);d.appendChild(x);
+            list.appendChild(d);
+        });
+    };
+    _renderItems();
+    // Merge server conversations in background
+    authFetch(`${A}/api/conversations?limit=30`).then(r=>r.json()).then(data=>{
+        if(!data.conversations||!data.conversations.length)return;
+        let changed=false;
+        data.conversations.forEach(sc=>{
+            if(!convos.find(x=>x.sid===sc.session_id)){
+                convos.push({id:'s_'+sc.session_id,title:sc.title||'Untitled',time:sc.updated_at?new Date(sc.updated_at).getTime():Date.now(),sid:sc.session_id});
+                changed=true;
+            }
+        });
+        if(changed){convos.sort((a,b)=>b.time-a.time);localStorage.setItem('sw-convos',JSON.stringify(convos));_renderItems()}
+    }).catch(()=>{});
 }
 
 function timeAgo(ts){

@@ -1,0 +1,16 @@
+{
+  "name": "pricing-orchestrator",
+  "version": "1.0.0",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "@aws-sdk/client-secrets-manager": "^3.1009.0",
+    "undici": "^6.24.1"
+  }
+}

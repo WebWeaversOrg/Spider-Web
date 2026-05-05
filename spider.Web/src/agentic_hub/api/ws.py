@@ -33,6 +33,7 @@ from fastapi import WebSocket, WebSocketDisconnect
 
 from agentic_hub.core.memory import ConversationMemory, Message
 from agentic_hub.core.orchestrator import Orchestrator
+from agentic_hub.core.auth import AUTH_TOKEN
 
 logger = logging.getLogger(__name__)
 
@@ -106,6 +107,17 @@ def _get_or_create_session(session_id: str | None) -> tuple[str, ConversationMem
 
 async def ws_chat(websocket: WebSocket):
     """Main WebSocket chat handler. Mounted by main.py."""
+    # WebSockets bypass normal HTTP middleware, so we enforce auth here.
+    token = websocket.query_params.get("token", "")
+    if not token:
+        auth_header = websocket.headers.get("authorization", "")
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:]
+    if token != AUTH_TOKEN:
+        # 1008 = Policy Violation (closest thing to 401 for WS)
+        await websocket.close(code=1008)
+        return
+
     manager = get_ws_manager()
     session_id = str(uuid.uuid4())
     await manager.connect(websocket, session_id)

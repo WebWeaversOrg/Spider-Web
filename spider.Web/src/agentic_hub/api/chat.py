@@ -40,6 +40,10 @@ class ChatResponse(BaseModel):
     achievements: list[dict] | None = None
 
 
+class ConversationTitleRequest(BaseModel):
+    title: str
+
+
 def _get_or_create_session(session_id: str | None) -> tuple[str, ConversationMemory]:
     if session_id and session_id in _sessions:
         return session_id, _sessions[session_id]
@@ -47,6 +51,49 @@ def _get_or_create_session(session_id: str | None) -> tuple[str, ConversationMem
     mem = ConversationMemory(sid)
     _sessions[sid] = mem
     return sid, mem
+
+
+@router.get("/conversations")
+async def list_conversations(limit: int = 50):
+    """List persisted conversations (server-side)."""
+    from agentic_hub.core.memory import list_conversations as _list
+    # Off-load sync disk I/O so the event loop stays responsive under load.
+    convs = await asyncio.to_thread(_list, limit=limit)
+    return {"conversations": convs}
+
+
+@router.get("/conversations/{session_id}")
+async def get_conversation(session_id: str):
+    """Get conversation metadata. Bad IDs return an empty conversation, not 500."""
+    from agentic_hub.core.memory import get_conversation_meta
+    try:
+        meta = await asyncio.to_thread(get_conversation_meta, session_id)
+    except ValueError:
+        meta = {}
+    return {"conversation": meta}
+
+
+@router.get("/conversations/{session_id}/messages")
+async def get_conversation_messages(session_id: str, limit: int = 0):
+    """Load conversation messages from disk (limit=0 → all). Bad IDs return [], not 500."""
+    from agentic_hub.core.memory import load_conversation_messages
+    # Long conversations can read MB of JSONL — off-load to a thread.
+    try:
+        msgs = await asyncio.to_thread(load_conversation_messages, session_id, limit)
+    except ValueError:
+        msgs = []
+    return {"session_id": session_id, "messages": msgs}
+
+
+@router.post("/conversations/{session_id}/title")
+async def set_conversation_title(session_id: str, req: ConversationTitleRequest):
+    """Set a conversation title (server-side index only). Bad IDs are no-ops, not 500."""
+    from agentic_hub.core.memory import set_conversation_title as _set
+    try:
+        meta = await _set(session_id, req.title)
+    except ValueError:
+        return {"status": "ignored", "conversation": {}}
+    return {"status": "ok", "conversation": meta}
 
 
 def _resolve_agent_xp(agent_name: str) -> tuple[int, str]:
@@ -589,8 +636,12 @@ async def chat_stream(request: Request, message: str, session_id: str | None = N
 @router.delete("/chat/{session_id}")
 async def clear_session(session_id: str):
     """Clear a chat session."""
+    mem = _sessions.get(session_id) or ConversationMemory(session_id)
+    try:
+        await mem.clear()
+    except Exception:
+        pass
     if session_id in _sessions:
-        await _sessions[session_id].clear()
         del _sessions[session_id]
     return {"status": "cleared"}
 
