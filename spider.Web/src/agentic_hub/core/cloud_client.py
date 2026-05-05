@@ -10,6 +10,7 @@ import anthropic
 import openai
 
 from agentic_hub.config import get_settings
+from agentic_hub.core.observability import traced
 from agentic_hub.core.tools.llm_response import LLMResponse, ToolCall
 
 logger = logging.getLogger(__name__)
@@ -104,6 +105,7 @@ class AnthropicClient:
 
     _provider_name: str = "anthropic"
 
+    @traced("anthropic.chat")
     async def chat(
         self,
         messages: list[dict],
@@ -1723,12 +1725,30 @@ class GoogleClient:
 
     @staticmethod
     def _is_rate_limit(exc: BaseException) -> bool:
-        """Best-effort 429 detection — Google SDKs vary (google-genai vs api_core)."""
+        """Best-effort 429 detection — Google SDKs vary (google-genai vs api_core).
+
+        Strict: matches by exception type OR by an attached HTTP status code,
+        falling back to message keywords ONLY when paired with an explicit 429
+        marker. Avoids false positives from "quota project" misconfig errors
+        and other non-rate-limit messages that contain "quota" or "limit".
+        """
         name = type(exc).__name__
         if name in ("ResourceExhausted", "TooManyRequests"):
             return True
+        # Many SDK error classes expose .code / .status_code / .response.status_code
+        for attr_path in (("code",), ("status_code",), ("response", "status_code")):
+            obj: object = exc
+            try:
+                for attr in attr_path:
+                    obj = getattr(obj, attr)
+                if obj == 429 or obj == "429":
+                    return True
+            except AttributeError:
+                continue
         msg = str(exc).lower()
-        return any(k in msg for k in ("429", "resource_exhausted", "rate limit", "quota"))
+        # Require an explicit 429 marker. Bare "quota" / "rate limit" matches
+        # too many non-rate-limit errors (quota-project misconfig, IAM, etc.).
+        return "429" in msg or "resource_exhausted" in msg
 
     def __init__(self):
         from google import genai as _genai

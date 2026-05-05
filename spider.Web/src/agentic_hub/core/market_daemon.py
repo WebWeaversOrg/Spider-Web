@@ -603,7 +603,27 @@ def _queue_signal(sig: dict) -> None:
                     pass
                 pending = []
             sig["queued_at"] = datetime.now().isoformat()
-            pending.append(sig)
+            # Dedup by (ticker, action, hour) — collapse near-duplicate signals from
+            # the same spider re-emitting within an hour. Keep the highest-confidence one.
+            new_key = (
+                sig.get("ticker"),
+                sig.get("action"),
+                sig["queued_at"][:13],  # YYYY-MM-DDTHH
+            )
+            replaced = False
+            for i, existing in enumerate(pending):
+                ex_key = (
+                    existing.get("ticker"),
+                    existing.get("action"),
+                    (existing.get("queued_at") or "")[:13],
+                )
+                if ex_key == new_key:
+                    if sig.get("confidence", 0) > existing.get("confidence", 0):
+                        pending[i] = sig
+                    replaced = True
+                    break
+            if not replaced:
+                pending.append(sig)
             pending = pending[-50:]
             atomic_write(queue_path, json.dumps(pending, indent=2, default=str))
     except Exception as e:

@@ -21,3 +21,8 @@ data/benchmark_scores.json
 data/model_suggestions.json
 data/system_profile.json
 data/market_intel/pending_signals.json.bak-*
+
+# Track tests
+!tests/
+!tests/**
+tests/__pycache__/
