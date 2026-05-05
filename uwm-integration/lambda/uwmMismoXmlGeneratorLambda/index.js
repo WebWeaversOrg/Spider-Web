@@ -787,7 +787,10 @@ function normalizeImportContext(request, payload, config) {
     (isHelocSelection ? 'Broker' : null) ||
     config.defaults.loanOriginatorType;
 
-  if (loanOriginatorType !== 'Broker') {
+  // correspondentReason is required for Correspondent (validateNormalizedLoan enforces this)
+  // and allowed for Broker per UWM V3 (Broker+WarehouseLineProductTypeNotAllowed = HELOC).
+  // Only null it for Lender/Other where the field has no semantic meaning.
+  if (loanOriginatorType !== 'Broker' && loanOriginatorType !== 'Correspondent') {
     correspondentReasonType = null;
   }
 
