@@ -16,13 +16,29 @@ async def list_agents():
     agents = []
 
     for name, cfg in config.get("agents", {}).items():
+        cfg = cfg or {}
+        if "display_name" not in cfg:
+            continue
         agents.append({
             "name": name,
             "display_name": cfg["display_name"],
-            "description": cfg["description"],
-            "local_model": cfg["local_model"],
+            "description": cfg.get("description", ""),
+            "local_model": cfg.get("local_model"),
             "xp_base": cfg.get("xp_base", 0),
             "type": "local",
+        })
+
+    for key, cfg in (config.get("money_maker", {}).get("research_spiders", {}) or {}).items():
+        cfg = cfg or {}
+        if "display_name" not in cfg:
+            continue
+        agents.append({
+            "name": f"spider.{key}",
+            "display_name": cfg["display_name"],
+            "description": cfg.get("description", ""),
+            "local_model": cfg.get("local_model") or cfg.get("model"),
+            "xp_base": cfg.get("xp_base", 0),
+            "type": "spider",
         })
 
     # Add code team
