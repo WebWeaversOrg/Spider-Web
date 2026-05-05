@@ -1,0 +1,11 @@
+{
+  "name": "uwm-loan-import-v2-orchestrator",
+  "version": "1.0.0",
+  "description": "Side-by-side V3-spec UWM Loan Import orchestrator (does not replace legacy uwmLoanImportOrchestrator)",
+  "type": "module",
+  "main": "index.mjs",
+  "private": true,
+  "dependencies": {
+    "@aws-sdk/client-lambda": "^3.967.0"
+  }
+}
