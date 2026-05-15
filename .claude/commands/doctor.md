@@ -13,6 +13,7 @@ docker ps --format '{{.Names}} {{.Status}}' 2>/dev/null | grep -E 'postgres|redi
 
 ```bash
 node --version 2>/dev/null || echo "node: not found"
+bun --version 2>/dev/null || echo "bun: not found"
 ollama --version 2>/dev/null || echo "ollama: not found"
 sf --version 2>/dev/null || echo "sf: not found"
 ```
@@ -20,7 +21,7 @@ sf --version 2>/dev/null || echo "sf: not found"
 ## Git
 
 ```bash
-git -C /home/user/Spider-Web status --short
+git status --short
 ```
 
 Report results as a markdown table with columns: Check, Status. Flag anything that is DOWN or missing.

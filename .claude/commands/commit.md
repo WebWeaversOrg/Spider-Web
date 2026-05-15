@@ -9,7 +9,7 @@ Commit staged changes with a well-crafted message.
 5. When committing, append this trailer on its own line after a blank line:
 
 ```
-Co-Authored-By: Claude Opus 4.6 <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 4.7 <noreply@anthropic.com>
 ```
 
 6. After the commit succeeds, run `git status` to confirm a clean working tree.
