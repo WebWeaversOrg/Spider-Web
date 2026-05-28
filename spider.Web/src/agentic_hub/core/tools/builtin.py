@@ -2274,7 +2274,7 @@ class BalanceCheckTool(BaseTool):
 
 
 class PhoneNotifyTool(BaseTool):
-    """Send a notification to the user's iPhone."""
+    """Send notifications via ntfy.sh (phone push) + email (Gmail SMTP)."""
 
     @property
     def name(self) -> str:
@@ -2283,9 +2283,8 @@ class PhoneNotifyTool(BaseTool):
     @property
     def description(self) -> str:
         return (
-            "Send a push notification to the user's iPhone. Use to alert about "
-            "completed tasks, trade executions, price alerts, or anything urgent. "
-            "The notification can trigger a Shortcut on the phone."
+            "Send a push notification to phone (ntfy.sh) and/or email (Gmail SMTP). "
+            "Use to alert about trade signals, completed tasks, or anything urgent."
         )
 
     @property
@@ -2296,22 +2295,78 @@ class PhoneNotifyTool(BaseTool):
         ]
 
     async def execute(self, **kwargs: Any) -> ToolResult:
-        title = kwargs.get("title", "")
+        import os
+        from agentic_hub.config import get_settings
+
+        settings = get_settings()
+        title = kwargs.get("title") or kwargs.get("message", "")
         text = kwargs.get("text", "")
-        if not title or not text:
-            return ToolResult(output="", success=False, error="title and text required")
+        if not title:
+            return ToolResult(output="", success=False, error="title required")
+
+        results = []
+
+        # 1. ntfy.sh push notification (free, no account needed)
+        ntfy_topic = os.environ.get("NTFY_TOPIC", "") or settings.ntfy_topic
+        if ntfy_topic:
+            try:
+                import httpx
+                async with httpx.AsyncClient() as client:
+                    r = await client.post(
+                        f"https://ntfy.sh/{ntfy_topic}",
+                        content=text or title,
+                        headers={"Title": title, "Priority": "high", "Tags": "money_with_wings"},
+                        timeout=10,
+                    )
+                    if r.status_code == 200:
+                        results.append("ntfy:ok")
+                    else:
+                        results.append(f"ntfy:err({r.status_code})")
+            except Exception as e:
+                results.append(f"ntfy:err({e})")
+
+        # 2. Email via Gmail SMTP (free with app password)
+        smtp_user = os.environ.get("SMTP_USER", "") or settings.smtp_user
+        smtp_pass = os.environ.get("SMTP_APP_PASSWORD", "") or settings.smtp_app_password
+        smtp_to = os.environ.get("SMTP_TO", "") or settings.smtp_to or smtp_user
+        if smtp_user and smtp_pass:
+            try:
+                import smtplib
+                from email.mime.text import MIMEText
+                msg = MIMEText(text or title)
+                msg["Subject"] = f"[Money Maker] {title}"
+                msg["From"] = smtp_user
+                msg["To"] = smtp_to
+                with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=10) as server:
+                    server.login(smtp_user, smtp_pass)
+                    server.send_message(msg)
+                results.append("email:ok")
+            except Exception as e:
+                results.append(f"email:err({e})")
+
+        # 3. Desktop notification (always available on Linux)
         try:
-            from agentic_hub.core.shortcuts_client import get_shortcuts_client
-            client = get_shortcuts_client()
-            if not client.is_configured:
-                return ToolResult(output="", success=False,
-                                  error="Phone notifications not configured (set PUSHCUT_API_KEY or IFTTT_WEBHOOK_KEY)")
-            result = await client.notify(title, text)
-            provider = result.get("provider", "unknown")
-            return ToolResult(output=f"Notification sent via {provider}: {title}", success=result.get("ok", False),
-                              metadata={"provider": provider})
-        except Exception as e:
-            return ToolResult(output="", success=False, error=f"Phone notify error: {e}")
+            import subprocess
+            subprocess.run(
+                ["notify-send", title, text or ""],
+                timeout=5, capture_output=True,
+            )
+            results.append("desktop:ok")
+        except Exception:
+            pass
+
+        if not results:
+            return ToolResult(
+                output="", success=False,
+                error="No notification channels configured. Set NTFY_TOPIC and/or SMTP_USER+SMTP_APP_PASSWORD in .env",
+            )
+
+        success = any("ok" in r for r in results)
+        return ToolResult(
+            output=f"Notifications: {', '.join(results)}",
+            success=success,
+            metadata={"channels": results},
+        )
 
 
 class OracleGuardrailsTool(BaseTool):
@@ -3006,13 +3061,18 @@ class BatchEditTool(BaseTool):
                 error=f"{len(errors)} edit(s) failed validation",
             )
 
-        # All validated — apply atomically
+        # Per-file atomic writes. NOTE: this is NOT transactionally atomic
+        # across the batch — if the process dies partway through, earlier
+        # edits are durable on disk while later ones aren't. Each individual
+        # file is crash-safe (via atomic_write: fsync + os.replace + dir fsync).
+        # For true cross-file atomicity we'd need a WAL or per-edit snapshots.
+        from agentic_hub.core.fs_safety import atomic_write
         applied = []
         for edit in resolved_edits:
             p = edit["path"]
             content = p.read_text()
             new_content = content.replace(edit["old"], edit["new"], 1)
-            p.write_text(new_content)
+            atomic_write(p, new_content)
             applied.append(f"  #{edit['index']} {p.name}: applied")
 
         return ToolResult(

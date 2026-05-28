@@ -62,8 +62,8 @@ class OllamaClient:
         if self._client is None or self._client.is_closed:
             self._client = httpx.AsyncClient(
                 base_url=self.base_url,
-                # 5 min read timeout — thinking-mode models (qwen3.5) need time
-                timeout=httpx.Timeout(connect=10.0, read=300.0, write=10.0, pool=10.0),
+                # 10 min read timeout — 9B models on single GPU need time for full analysis
+                timeout=httpx.Timeout(connect=10.0, read=600.0, write=10.0, pool=10.0),
             )
         return self._client
 
@@ -112,6 +112,46 @@ class OllamaClient:
             return content
 
         return self._stream_chat(client, payload)
+
+    async def chat_stream_collect(
+        self,
+        model: str,
+        messages: list[dict],
+        keep_alive: str = "10m",
+        temperature: float = 0.7,
+        num_ctx: int = 4096,
+        num_predict: int | None = None,
+    ) -> str:
+        """Stream tokens from Ollama and collect into a single string. Never times out."""
+        client = await self._get_client()
+        options = {"temperature": temperature, "num_ctx": num_ctx}
+        if num_predict is not None:
+            options["num_predict"] = num_predict
+        payload = {
+            "model": model,
+            "messages": messages,
+            "stream": True,
+            "keep_alive": keep_alive,
+            "options": options,
+        }
+        parts = []
+        thinking_parts = []
+        async with client.stream("POST", "/api/chat", json=payload) as resp:
+            resp.raise_for_status()
+            async for line in resp.aiter_lines():
+                if not line:
+                    continue
+                data = json.loads(line)
+                if content := data.get("message", {}).get("content", ""):
+                    parts.append(content)
+                if thinking := data.get("message", {}).get("thinking", ""):
+                    thinking_parts.append(thinking)
+                if data.get("done", False):
+                    break
+        result = "".join(parts)
+        if not result.strip() and thinking_parts:
+            result = _extract_from_thinking("".join(thinking_parts))
+        return result
 
     async def _stream_chat(
         self, client: httpx.AsyncClient, payload: dict

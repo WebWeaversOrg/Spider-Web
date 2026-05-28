@@ -243,7 +243,12 @@ def _register_builtins(registry: ToolRegistry) -> None:
 
     # Trading tools — Money Maker only (trade, portfolio access restricted)
     try:
-        from agentic_hub.core.trading.tools import TradeTool, QuoteTool, PortfolioTool, RiskStatusTool, HustleTool, StrategyTool, EarnTool
+        from agentic_hub.core.trading.tools import (
+            TradeTool, QuoteTool, PortfolioTool, RiskStatusTool,
+            HustleTool, StrategyTool, EarnTool,
+            MacroTool, EDGARTool, TechnicalAnalysisTool, RealEstateTool,
+            PolymarketTool, DeFiYieldTool,
+        )
         from agentic_hub.core.trading.plaid_tools import (
             PlaidAccountsTool, PlaidTransactionsTool, PlaidInvestmentsTool,
             PlaidTransferTool, PlaidTransferRecurringTool, PlaidTransferRefundTool,
@@ -261,6 +266,13 @@ def _register_builtins(registry: ToolRegistry) -> None:
         registry.register(HustleTool(), agents=["money_maker"])
         registry.register(StrategyTool(), agents=["money_maker"])
         registry.register(EarnTool(), agents=["money_maker"])
+        # FinceptTerminal research tools — money_maker + scholar for analysis
+        registry.register(MacroTool(), agents=["money_maker", "scholar"])
+        registry.register(EDGARTool(), agents=["money_maker", "scholar"])
+        registry.register(TechnicalAnalysisTool(), agents=["money_maker", "scholar"])
+        registry.register(RealEstateTool(), agents=["money_maker", "scholar"])
+        registry.register(PolymarketTool(), agents=["money_maker", "scholar"])
+        registry.register(DeFiYieldTool(), agents=["money_maker", "scholar"])
         # Plaid: read-only tools → money_maker + scholar
         registry.register(PlaidAccountsTool(), agents=["money_maker", "scholar"])
         registry.register(PlaidTransactionsTool(), agents=["money_maker", "scholar"])

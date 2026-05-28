@@ -30,9 +30,16 @@ alembic upgrade head        # Run migrations
 - `core/orchestrator.py` — Opus brain: classifies user input, routes to agents, verifies results
 - `core/code_team.py` — Opus ↔ Codex multi-turn coding collaboration
 - `core/ollama_client.py` — Async wrapper for Ollama HTTP API
+- `core/cloud_client.py` — Cloud LLM clients with circuit breaker (trips after 2× 429s, 5 min cooldown)
 - `core/gpu_scheduler.py` — Single-GPU model loading/unloading coordinator
-- `agents/` — Local model agents (Scholar, Automator, Oracle)
+- `agents/` — Local model agents (Scholar, Automator, Oracle, Money Maker, War Room, plus 9 identity spiders: Root/Scraper/Proxy/Payload/Router/Cron/Wolf/Exploit/Zero)
 - `config/models.yaml` — Agent ↔ model mapping (user-configurable)
+
+## Non-Obvious Rules
+- **Automated research spiders MUST use local Ollama only** — never cloud APIs. Cloud is reserved for interactive user chat.
+- **Local-only mode works without API keys** — `.env` is optional; missing keys disable cloud providers, everything else still runs.
+- **Circuit breaker is authoritative** — don't retry-loop around 429s; let `cloud_client.py` handle cooldown.
+- **Auto-reprice only fires after LO has clicked Get Price Quote at least once** (UWM pricing flow; never auto-reprice on first load).
 
 ## AWS Fast Path (Latency)
 - Default to the fast settings + patterns in `docs/skills/aws-fast.md`.

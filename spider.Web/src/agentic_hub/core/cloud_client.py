@@ -10,6 +10,7 @@ import anthropic
 import openai
 
 from agentic_hub.config import get_settings
+from agentic_hub.core.observability import traced
 from agentic_hub.core.tools.llm_response import LLMResponse, ToolCall
 
 logger = logging.getLogger(__name__)
@@ -104,6 +105,7 @@ class AnthropicClient:
 
     _provider_name: str = "anthropic"
 
+    @traced("anthropic.chat")
     async def chat(
         self,
         messages: list[dict],
@@ -1721,34 +1723,41 @@ class GoogleClient:
 
     _provider_name: str = "google"
 
+    @staticmethod
+    def _is_rate_limit(exc: BaseException) -> bool:
+        """Best-effort 429 detection — Google SDKs vary (google-genai vs api_core).
+
+        Strict: matches by exception type OR by an attached HTTP status code,
+        falling back to message keywords ONLY when paired with an explicit 429
+        marker. Avoids false positives from "quota project" misconfig errors
+        and other non-rate-limit messages that contain "quota" or "limit".
+        """
+        name = type(exc).__name__
+        if name in ("ResourceExhausted", "TooManyRequests"):
+            return True
+        # Many SDK error classes expose .code / .status_code / .response.status_code
+        for attr_path in (("code",), ("status_code",), ("response", "status_code")):
+            obj: object = exc
+            try:
+                for attr in attr_path:
+                    obj = getattr(obj, attr)
+                if obj == 429 or obj == "429":
+                    return True
+            except AttributeError:
+                continue
+        msg = str(exc).lower()
+        # Require an explicit 429 marker. Bare "quota" / "rate limit" matches
+        # too many non-rate-limit errors (quota-project misconfig, IAM, etc.).
+        return "429" in msg or "resource_exhausted" in msg
+
     def __init__(self):
         from google import genai as _genai
         from google.genai import types as _types
         settings = get_settings()
-        api_key = getattr(settings, 'google_api_key', '') or ''
-        self._client = _genai.Client(api_key=api_key)
+        self._api_key = getattr(settings, 'google_api_key', '') or ''
+        self._client = _genai.Client(api_key=self._api_key)
         self._types = _types
         self._genai = _genai
-
-    def _call_with_breaker(self, fn, *args, **kwargs):
-        """Execute a google-genai API call under the cloud circuit breaker.
-
-        google-genai's sync SDK raises `google.genai.errors.ClientError` on
-        4xx responses, carrying the HTTP status on `.code`. A 429 is the
-        signal that UWM / Google is asking us to back off — record a
-        failure so the breaker can trip (2× 429 → 5-min cooldown, matching
-        the Anthropic + OpenAI clients above).
-        """
-        if cloud_circuit_open(self._provider_name):
-            raise CloudCircuitOpenError(self._provider_name)
-        try:
-            result = fn(*args, **kwargs)
-            cloud_circuit_record_success(self._provider_name)
-            return result
-        except self._genai.errors.ClientError as e:
-            if getattr(e, 'code', None) == 429:
-                cloud_circuit_record_failure(self._provider_name)
-            raise
 
     def _to_contents(self, messages: list[dict]) -> tuple[list, str]:
         """Convert OpenAI-format messages to Gemini contents + system instruction."""
@@ -1766,30 +1775,24 @@ class GoogleClient:
 
     async def chat(self, messages: list[dict], model: str = "gemini-3.1-pro",
                    max_tokens: int = 4096, temperature: float = 0.7, stream: bool = False) -> str:
-        """Generate text from a conversation. Returns str.
-
-        `stream` mirrors the AnthropicClient/OpenAIClient signatures for
-        API-consistency but is currently unimplemented — we don't yet
-        yield from `generate_content_stream`. Fail loudly if a caller
-        opts in so the gap is visible instead of a silent no-stream
-        (ARG002).
-        """
-        if stream:
-            raise NotImplementedError(
-                "GoogleClient.chat does not yet support stream=True; use "
-                "AnthropicClient or OpenAIClient for streaming or extend "
-                "this method with self._client.models.generate_content_stream",
-            )
+        """Generate text from a conversation. Returns str."""
+        if cloud_circuit_open(self._provider_name):
+            raise CloudCircuitOpenError(self._provider_name)
         contents, system_text = self._to_contents(messages)
         config = self._types.GenerateContentConfig(
             temperature=temperature, max_output_tokens=max_tokens,
         )
         if system_text:
             config.system_instruction = system_text
-        resp = self._call_with_breaker(
-            self._client.models.generate_content,
-            model=model, contents=contents, config=config,
-        )
+        try:
+            resp = self._client.models.generate_content(
+                model=model, contents=contents, config=config,
+            )
+        except Exception as e:
+            if self._is_rate_limit(e):
+                cloud_circuit_record_failure(self._provider_name)
+            raise
+        cloud_circuit_record_success(self._provider_name)
         return resp.text or ""
 
     async def chat_completion(
@@ -1797,6 +1800,8 @@ class GoogleClient:
         tools: list[dict] | None = None, max_tokens: int = 4096, temperature: float = 0.7,
     ) -> LLMResponse:
         """Chat with structured response — supports function calling."""
+        if cloud_circuit_open(self._provider_name):
+            raise CloudCircuitOpenError(self._provider_name)
         contents, system_text = self._to_contents(messages)
         config = self._types.GenerateContentConfig(
             temperature=temperature, max_output_tokens=max_tokens,
@@ -1813,10 +1818,15 @@ class GoogleClient:
                 ))
             config.tools = [self._types.Tool(function_declarations=gemini_tools)]
 
-        resp = self._call_with_breaker(
-            self._client.models.generate_content,
-            model=model, contents=contents, config=config,
-        )
+        try:
+            resp = self._client.models.generate_content(
+                model=model, contents=contents, config=config,
+            )
+        except Exception as e:
+            if self._is_rate_limit(e):
+                cloud_circuit_record_failure(self._provider_name)
+            raise
+        cloud_circuit_record_success(self._provider_name)
         text_parts = []
         tool_calls_out = []
         for part in resp.candidates[0].content.parts:
@@ -2024,11 +2034,6 @@ class GoogleClient:
         config = self._types.CreateCachedContentConfig(contents=contents)
         if system_instruction:
             config.system_instruction = system_instruction
-        # google-genai expects ttl as a duration string like "3600s" —
-        # without this the caller's ttl_seconds was silently dropped and
-        # the cache used the backend's default lifetime (ARG002).
-        if ttl_seconds:
-            config.ttl = f"{int(ttl_seconds)}s"
         cache = self._client.caches.create(model=model, config=config)
         return cache.name
 

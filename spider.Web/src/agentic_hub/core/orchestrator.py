@@ -137,30 +137,51 @@ SALESFORCE_PATTERNS = re.compile(
 
 
 def _keyword_classify(text: str) -> dict:
-    """Fast keyword-based classification when Opus isn't available."""
-    # Image generation — check first (specific)
+    """Confidence-scored keyword classification with structured routing.
+
+    Inspired by FinceptTerminal's QueryIntent pattern — scores each route
+    and returns the winner with a confidence value (0.0-1.0). Higher
+    confidence means more keyword matches relative to message length.
+    """
+    # Image generation — check first (specific pattern, not keyword-count)
     if IMAGE_PATTERNS.search(text):
-        return {"route": "image", "reason": "image generation request", "complexity": "medium"}
+        return {"route": "image", "reason": "image generation request",
+                "complexity": "medium", "confidence": 0.9}
 
-    code_score = len(CODE_PATTERNS.findall(text))
-    research_score = len(RESEARCH_PATTERNS.findall(text))
-    auto_score = len(AUTOMATE_PATTERNS.findall(text))
-    finance_score = len(FINANCE_PATTERNS.findall(text))
-    sf_score = len(SALESFORCE_PATTERNS.findall(text))
+    scores = {
+        "code": len(CODE_PATTERNS.findall(text)),
+        "research": len(RESEARCH_PATTERNS.findall(text)) + len(ACADEMIC_PATTERNS.findall(text)),
+        "automate": len(AUTOMATE_PATTERNS.findall(text)),
+        "finance": len(FINANCE_PATTERNS.findall(text)),
+        "salesforce": len(SALESFORCE_PATTERNS.findall(text)),
+    }
 
-    # Salesforce gets top priority — always routes to code_team (needs tools + coding)
-    if sf_score >= 1:
-        return {"route": "code", "reason": "keyword match: salesforce", "complexity": "high"}
-    # Finance gets priority when it has strong signals
-    if finance_score >= 2 or (finance_score > 0 and finance_score >= max(code_score, research_score, auto_score)):
-        return {"route": "finance", "reason": "keyword match: finance/investing", "complexity": "medium"}
-    if code_score > research_score and code_score > auto_score:
-        return {"route": "code", "reason": "keyword match: code", "complexity": "medium"}
-    if research_score > auto_score:
-        return {"route": "research", "reason": "keyword match: research", "complexity": "low"}
-    if auto_score > 0:
-        return {"route": "automate", "reason": "keyword match: automation", "complexity": "low"}
-    return {"route": "chat", "reason": "default: general conversation", "complexity": "low"}
+    total = sum(scores.values()) or 1
+    best_route = max(scores, key=scores.get)
+    best_score = scores[best_route]
+
+    # Confidence: keyword matches / total * weight
+    confidence = min(1.0, (best_score * 0.3) + (best_score / total * 0.5)) if best_score > 0 else 0.0
+
+    # Priority overrides
+    if scores["salesforce"] >= 1:
+        return {"route": "code", "reason": f"salesforce ({scores['salesforce']} keywords)",
+                "complexity": "high", "confidence": max(confidence, 0.8)}
+    if scores["finance"] >= 2 or (scores["finance"] > 0 and scores["finance"] >= best_score):
+        return {"route": "finance", "reason": f"finance ({scores['finance']} keywords)",
+                "complexity": "medium", "confidence": confidence}
+    if best_score == 0:
+        return {"route": "chat", "reason": "no keyword matches",
+                "complexity": "low", "confidence": 0.1}
+
+    # Map winning route
+    route_map = {"code": "code", "research": "research", "automate": "automate",
+                 "finance": "finance", "salesforce": "code"}
+    route = route_map.get(best_route, "chat")
+    complexity = "high" if best_score >= 5 else "medium" if best_score >= 2 else "low"
+
+    return {"route": route, "reason": f"{best_route} ({best_score} keywords, conf {confidence:.0%})",
+            "complexity": complexity, "confidence": confidence}
 
 
 class Orchestrator:

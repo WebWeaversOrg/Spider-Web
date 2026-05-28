@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Repository Overview
 
-This is a **personal workspace** — the home directory (`/home/bobbyblowssmoke`) is itself a git repo hosting several independent projects across different stacks. The root `.gitignore` uses a **whitelist approach** (`* ` + `!dir/`): everything is ignored unless explicitly allowed, so a new project directory must be added to the whitelist before it can be tracked. Only `project/`, `test/`, and `spider.Web/` are currently whitelisted — everything else in the project map below lives on disk as untracked working copies.
+This is a **personal workspace** located at `~/Desktop/Agents Downloads/` (previously the home directory itself was the git repo — it was moved here). The root `.gitignore` uses a **whitelist approach** (`*` + `!dir/`): everything is ignored unless explicitly allowed, so a new project directory must be added to the whitelist before it can be tracked. Only `project/`, `test/`, and `spider.Web/` are currently whitelisted — everything else in the project map below lives on disk as untracked working copies.
 
 When a project has its own `CLAUDE.md` (e.g. `spider.Web/CLAUDE.md`, `claude-agent-app/CLAUDE.md`) or `AGENTS.md` (`hermes-agent/AGENTS.md`, root `AGENTS.md`), **that file is authoritative for that sub-project** — prefer it over this file for per-project commands, architecture, and pitfalls.
 
@@ -51,7 +51,7 @@ sudo pacman -S --needed pyenv
 
 # Block 4 — pick up the new env
 source ~/.bashrc                # or ~/.zshrc / exec fish
-pyenv root                      # should print: /home/bobbyblowssmoke/.pyenv
+pyenv root                      # should print the PYENV_ROOT path (see ~/.bashrc)
 
 # Block 5 — install the interpreter (5–10 min compile)
 pyenv install 3.12.9
@@ -157,7 +157,7 @@ Open in Godot 4.6. Export preset is configured for Windows Desktop.
 - **uwm-integration** uses `run-local.js` as a harness that loads event JSON files from `events/` and routes to a handler — mimicking a serverless invocation pattern locally. Scripts in `package.json` are thin wrappers around this.
 - **spider.Web ↔ hermes-agent** are wired via an ACP (Agentic Client Protocol) bridge with a circuit breaker (see recent commit `c62f51b feat(spider.Web): wire Hermes ACP bridge with circuit breaker`); the circuit-breaker rules in `spider.Web/CLAUDE.md` (2× 429 → 5 min cooldown) are authoritative — do not retry-loop around it.
 - **archive_sentinel_anime** follows the 11-step pipeline in `registry.yaml`; steps are linear, and `pointer_only: true` sources (e.g. `discord`) must not be snapshotted locally.
-- **Root `package.json`** at `~/package.json` has shared deps (`axios`, `dotenv`, `xmlbuilder2`, `@openai/codex`, `nodemon`, stylelint) — it is **not** a project of its own; per-project `package.json` files take precedence.
+- **Root `package.json`** (at the repo root) has shared deps (`axios`, `dotenv`, `xmlbuilder2`, `@openai/codex`, `nodemon`, stylelint) — it is **not** a project of its own; per-project `package.json` files take precedence.
 - **Root `AGENTS.md`** was written for the removed `salesforce-backup/`. Its guidance (commit style, prettier-as-source-of-truth, `SF_USE_GENERIC_UNIX_KEYCHAIN=true`, don't commit large `.retrieved/` outputs) now applies to `sf-prod/`.
 
 ## Cross-cutting Rules
@@ -169,8 +169,52 @@ Open in Godot 4.6. Export preset is configured for Windows Desktop.
 
 ## Git Conventions
 
-- Single branch (`main`), single remote. Current working branch: `post-core-cleanup`.
+- Single branch (`main`), single remote.
 - `.gitignore` is a whitelist — to track a new project directory, add `!<dir>/` (and usually `!<dir>/**`) explicitly. Currently whitelisted: `project/`, `test/`, `spider.Web/`.
 - Commit-subject style varies by sub-project. For `sf-prod/` follow the short prefixed style documented in `AGENTS.md` (`SF: …`, `backup: …`, `deps: …`); `spider.Web/` uses Conventional Commits (`feat(spider.Web): …`, `fix: …`).
 - Git user: `emperorabraxas` (email `bobbywolf24@gmail.com` in `.gitconfig`). `pull.rebase = true`, `rerere.enabled = true`, delta is the pager with side-by-side diffs.
 - `Solution1/` has its own `.git/` — don't treat its changes as part of this repo.
+
+<!-- gitnexus:start -->
+# GitNexus — Code Intelligence
+
+This project is indexed by GitNexus as **Spider-Web** (2730 symbols, 5035 relationships, 241 execution flows). Use the GitNexus MCP tools to understand code, assess impact, and navigate safely.
+
+> If any GitNexus tool warns the index is stale, run `npx gitnexus analyze` in terminal first.
+
+## Always Do
+
+- **MUST run impact analysis before editing any symbol.** Before modifying a function, class, or method, run `gitnexus_impact({target: "symbolName", direction: "upstream"})` and report the blast radius (direct callers, affected processes, risk level) to the user.
+- **MUST run `gitnexus_detect_changes()` before committing** to verify your changes only affect expected symbols and execution flows.
+- **MUST warn the user** if impact analysis returns HIGH or CRITICAL risk before proceeding with edits.
+- When exploring unfamiliar code, use `gitnexus_query({query: "concept"})` to find execution flows instead of grepping. It returns process-grouped results ranked by relevance.
+- When you need full context on a specific symbol — callers, callees, which execution flows it participates in — use `gitnexus_context({name: "symbolName"})`.
+
+## Never Do
+
+- NEVER edit a function, class, or method without first running `gitnexus_impact` on it.
+- NEVER ignore HIGH or CRITICAL risk warnings from impact analysis.
+- NEVER rename symbols with find-and-replace — use `gitnexus_rename` which understands the call graph.
+- NEVER commit changes without running `gitnexus_detect_changes()` to check affected scope.
+
+## Resources
+
+| Resource | Use for |
+|----------|---------|
+| `gitnexus://repo/Spider-Web/context` | Codebase overview, check index freshness |
+| `gitnexus://repo/Spider-Web/clusters` | All functional areas |
+| `gitnexus://repo/Spider-Web/processes` | All execution flows |
+| `gitnexus://repo/Spider-Web/process/{name}` | Step-by-step execution trace |
+
+## CLI
+
+| Task | Read this skill file |
+|------|---------------------|
+| Understand architecture / "How does X work?" | `.claude/skills/gitnexus/gitnexus-exploring/SKILL.md` |
+| Blast radius / "What breaks if I change X?" | `.claude/skills/gitnexus/gitnexus-impact-analysis/SKILL.md` |
+| Trace bugs / "Why is X failing?" | `.claude/skills/gitnexus/gitnexus-debugging/SKILL.md` |
+| Rename / extract / split / refactor | `.claude/skills/gitnexus/gitnexus-refactoring/SKILL.md` |
+| Tools, resources, schema reference | `.claude/skills/gitnexus/gitnexus-guide/SKILL.md` |
+| Index, status, clean, wiki CLI commands | `.claude/skills/gitnexus/gitnexus-cli/SKILL.md` |
+
+<!-- gitnexus:end -->

@@ -8,9 +8,11 @@ Guardrails scale with portfolio size, not arbitrary fixed numbers.
 """
 from __future__ import annotations
 
+import json
 import logging
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
@@ -88,13 +90,49 @@ class RiskGuardrails:
     Violations = rejected. No exceptions. No overrides.
     """
 
+    _STATE_FILE = Path(__file__).resolve().parent.parent.parent.parent / "data" / "market_intel" / "_state" / "risk_state.json"
+
     def __init__(self):
         self._daily_trades: list[dict] = []
         self._daily_pnl: float = 0.0
         self._daily_gambling: float = 0.0
         self._last_trade_time: dict[str, float] = {}  # ticker -> timestamp
         self._day_start: float = 0.0
+        self._load_from_disk()
         self._reset_daily()
+
+    def _load_from_disk(self):
+        """Load persisted risk counters (survives restarts)."""
+        try:
+            if self._STATE_FILE.exists():
+                import datetime
+                data = json.loads(self._STATE_FILE.read_text())
+                saved_date = data.get("date", "")
+                if saved_date == str(datetime.date.today()):
+                    self._daily_trades = data.get("trades", [])
+                    self._daily_pnl = data.get("pnl", 0.0)
+                    self._daily_gambling = data.get("gambling", 0.0)
+                    self._day_start = data.get("day_start", time.time())
+                    logger.info("Risk state restored: %d trades, $%.2f P&L",
+                                len(self._daily_trades), self._daily_pnl)
+        except Exception as e:
+            logger.warning("Failed to load risk state: %s", e)
+
+    def _persist_to_disk(self):
+        """Save risk counters to disk."""
+        try:
+            import datetime
+            self._STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
+            data = {
+                "date": str(datetime.date.today()),
+                "trades": self._daily_trades,
+                "pnl": self._daily_pnl,
+                "gambling": self._daily_gambling,
+                "day_start": self._day_start,
+            }
+            self._STATE_FILE.write_text(json.dumps(data, indent=2, default=str))
+        except Exception as e:
+            logger.warning("Failed to persist risk state: %s", e)
 
     def _reset_daily(self):
         """Reset daily counters at midnight."""
@@ -105,6 +143,7 @@ class RiskGuardrails:
             self._daily_pnl = 0.0
             self._daily_gambling = 0.0
             self._day_start = time.time()
+            self._persist_to_disk()
 
     def check(
         self,
@@ -231,6 +270,8 @@ class RiskGuardrails:
 
         if trade.account == "gambling" or trade.strategy.startswith("bet_"):
             self._daily_gambling += trade.total_value
+
+        self._persist_to_disk()
 
     def get_status(self) -> dict:
         """Get current risk status."""

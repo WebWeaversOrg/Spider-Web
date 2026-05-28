@@ -24,6 +24,10 @@ class Settings(BaseSettings):
     pushcut_api_key: str = ""  # Pushcut API key for Apple Shortcuts triggers
     pushcut_webhook_url: str = ""  # Pushcut webhook base URL
     ifttt_webhook_key: str = ""  # IFTTT Maker webhook key (fallback)
+    ntfy_topic: str = ""  # ntfy.sh topic for phone push notifications
+    smtp_user: str = ""  # Gmail SMTP username / from address
+    smtp_app_password: str = ""  # Gmail app password
+    smtp_to: str = ""  # Notification recipient
     semantic_scholar_api_key: str = ""  # Optional — free API, key raises rate limit to 100 req/s
 
     # Plaid

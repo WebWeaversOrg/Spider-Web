@@ -1,0 +1,17 @@
+{
+  "name": "uwm-loan-import-orchestrator-stage",
+  "version": "1.0.0",
+  "description": "Stage-ready UWM Loan Import orchestrator that invokes the MISMO generator and imports XML without returning raw XML to the client.",
+  "main": "index.js",
+  "type": "commonjs",
+  "scripts": {
+    "lint": "node -c index.js",
+    "test": "node -e \"require('./index.js'); console.log('syntax ok')\""
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.883.0",
+    "@aws-sdk/client-lambda": "^3.883.0",
+    "@aws-sdk/client-secrets-manager": "^3.883.0",
+    "@aws-sdk/lib-dynamodb": "^3.883.0"
+  }
+}

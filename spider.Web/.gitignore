@@ -15,3 +15,14 @@ data/idle_research/
 data/market_intel/
 data/audit.log
 !data/spider-context.md
+
+# Daemon-generated runtime state (per-machine, regenerated on first run)
+data/benchmark_scores.json
+data/model_suggestions.json
+data/system_profile.json
+data/market_intel/pending_signals.json.bak-*
+
+# Track tests
+!tests/
+!tests/**
+tests/__pycache__/

@@ -5,6 +5,7 @@ Chat scrolls below. Spiders update in real-time as agents work.
 """
 from __future__ import annotations
 
+import asyncio
 import os
 
 import httpx
@@ -401,3 +402,6 @@ async def tui_chat():
             console.print(f"\n[red]Error: {e}[/red]")
 
         console.print()
+
+if __name__ == "__main__":
+    asyncio.run(tui_chat())

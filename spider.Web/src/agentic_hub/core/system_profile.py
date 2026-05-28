@@ -12,8 +12,11 @@ import os
 import platform
 import shutil
 import subprocess
+import time
 from datetime import datetime
 from pathlib import Path
+
+from agentic_hub.core.fs_safety import atomic_write
 
 logger = logging.getLogger(__name__)
 
@@ -23,12 +26,18 @@ STALE_HOURS = 24
 
 
 def _run(args: list[str], timeout: int = 5) -> str:
-    """Run a command and return stdout (or stderr if stdout is empty).
+    """Run a command and return stdout (or stderr if stdout is empty AND exit was clean).
+
+    Failed commands return "" — otherwise stderr from a failed probe (e.g.
+    `nvidia-smi` on a system without an NVIDIA GPU) gets misread as valid
+    output and produces false-positive hardware detection.
 
     No shell, no pipes/redirection. Callers must pass a fully-tokenized argv list.
     """
     try:
-        r = subprocess.run(args, check=False, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+        if r.returncode != 0:
+            return ""
         out = (r.stdout or "").strip()
         if out:
             return out
@@ -372,8 +381,7 @@ def crawl_system() -> dict:
         "ollama_models": _detect_ollama_models(),
     }
 
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    PROFILE_FILE.write_text(json.dumps(profile, indent=2))
+    atomic_write(PROFILE_FILE, json.dumps(profile, indent=2))
     logger.info("System profile saved to %s", PROFILE_FILE)
 
     return profile
