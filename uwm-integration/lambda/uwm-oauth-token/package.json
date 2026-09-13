@@ -11,6 +11,6 @@
   "description": "",
   "dependencies": {
     "@aws-sdk/client-secrets-manager": "^3.1008.0",
-    "axios": "^1.13.6"
+    "axios": "^1.18.0"
   }
 }

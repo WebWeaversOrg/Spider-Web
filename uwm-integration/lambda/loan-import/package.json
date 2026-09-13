@@ -8,7 +8,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-secrets-manager": "^3.1029.0",
-    "axios": "^1.13.5",
+    "axios": "^1.18.0",
     "dotenv": "^17.2.1",
     "xmlbuilder2": "^4.0.3"
   }
