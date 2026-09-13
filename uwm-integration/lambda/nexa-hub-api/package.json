@@ -31,7 +31,7 @@
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
     "serverless-http": "^4.0.0",
-    "uuid": "^10.0.0"
+    "uuid": "^14.0.2"
   },
   "devDependencies": {
     "jest": "^29.7.0",
